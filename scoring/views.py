@@ -222,7 +222,7 @@ def update_project_leaderboard_api_view(request: Request, project_id: int):
         allow_null=True, required=False
     ).run_validation(request.data.get("leaderboard_id"))
     leaderboard = (
-        get_object_or_404(Leaderboard.objects.all(), pk=leaderboard_id)
+        get_object_or_404(Leaderboard.objects.filter(project=obj), pk=leaderboard_id)
         if leaderboard_id
         else None
     )
