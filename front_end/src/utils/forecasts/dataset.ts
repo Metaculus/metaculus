@@ -11,6 +11,7 @@ import {
   QuestionType,
 } from "@/types/question";
 import { TranslationKey } from "@/types/translations";
+import { isPercentileRow } from "@/utils/forecasts/quantile_components";
 import {
   isDamperComponent,
   isUniformComponent,
@@ -277,9 +278,12 @@ export function getQuantileNumericForecastDataset(
   components: DistributionQuantileComponent,
   question: Question
 ) {
+  // Every row needs a value, and every percentile row a percentile
   if (
     !components ||
-    Object.values(components).some((quartile) => isNil(quartile.value))
+    components.some(
+      (c) => isNil(c.value) || (isPercentileRow(c) && isNil(c.quantile))
+    )
   ) {
     return {
       cdf: [],
@@ -289,11 +293,14 @@ export function getQuantileNumericForecastDataset(
 
   const cdf = generateQuantileContinuousCdf({
     // Missing percentiles are interpolated between their neighbours
-    quantiles: components.flatMap((c) =>
-      typeof c.quantile === "number" && !isNil(c.value)
-        ? [{ quantile: c.quantile, value: c.value }]
-        : []
-    ),
+    quantiles: components
+      .filter(isPercentileRow)
+      .flatMap((c) =>
+        !isNil(c.quantile) && !isNil(c.value)
+          ? [{ quantile: Number(c.quantile), value: c.value }]
+          : []
+      )
+      .sort((a, b) => a.quantile - b.quantile),
     probBelowLower:
       components.find((c) => c.quantile === Quantile.lower)?.value ?? 0,
     probAboveUpper:
