@@ -46,7 +46,9 @@ import {
   buildSliderDistributionInput,
   clearQuantileComponents,
   getNormalizedContinuousForecast,
+  getQuantileContinuousQuartiles,
   getUserContinuousQuartiles,
+  hasAdvancedInput,
   isOpenQuestionPredicted,
 } from "@/utils/forecasts/helpers";
 import {
@@ -55,7 +57,10 @@ import {
   getInitialQuantileDistributionComponents,
   getInitialSliderDistributionComponents,
 } from "@/utils/forecasts/initial_values";
-import { makeDefaultSliderComponent } from "@/utils/forecasts/slider_components";
+import {
+  fitPinnedOutOfBounds,
+  makeDefaultSliderComponent,
+} from "@/utils/forecasts/slider_components";
 import {
   getQuantilesDistributionFromSlider,
   getSliderDistributionFromQuantiles,
@@ -252,8 +257,9 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
   const handleCopy = useCallback(
     (fromOptionId: number, toOptionId: number) => {
       const fromOption = groupOptions.find((obj) => obj.id === fromOptionId);
+      const toOption = groupOptions.find((obj) => obj.id === toOptionId);
 
-      if (!fromOption) return;
+      if (!fromOption || !toOption) return;
 
       const {
         userSliderForecast,
@@ -267,7 +273,8 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
         forecastInputMode === ContinuousForecastInputType.Slider
           ? buildSliderDistributionInput(
               userSliderForecast,
-              userPinnedOutOfBounds
+              // Subquestions may have different bounds
+              fitPinnedOutOfBounds(userPinnedOutOfBounds, toOption.question)
             )
           : {
               type: ContinuousForecastInputType.Quantile,
@@ -696,6 +703,13 @@ function generateGroupOptions({
       q
     );
     const userPinnedOutOfBounds = getInitialPinnedOutOfBounds(prevForecast);
+    const userQuantileForecast = getInitialQuantileDistributionComponents(
+      q.my_forecasts?.latest,
+      prevForecast,
+      q
+    );
+    const forecastInputMode =
+      prevForecast?.type ?? ContinuousForecastInputType.Slider;
     const latest = q.aggregations[q.default_aggregation_method].latest;
     const last = q.my_forecasts?.latest;
     const wasWithdrawn = !!last?.end_time && last.end_time * 1000 < Date.now();
@@ -703,20 +717,19 @@ function generateGroupOptions({
       id: q.id,
       name: q.label,
       question: q,
-      userQuartiles: getUserContinuousQuartiles(
-        userSliderForecast,
-        q,
-        userPinnedOutOfBounds
-      ),
+      // A table forecast's slider is only a fit of it (or the default)
+      userQuartiles:
+        forecastInputMode === ContinuousForecastInputType.Quantile
+          ? getQuantileContinuousQuartiles(userQuantileForecast, q)
+          : getUserContinuousQuartiles(
+              userSliderForecast,
+              q,
+              userPinnedOutOfBounds
+            ),
       userSliderForecast,
       userPinnedOutOfBounds,
-      userQuantileForecast: getInitialQuantileDistributionComponents(
-        q.my_forecasts?.latest,
-        prevForecast,
-        q
-      ),
-      forecastInputMode:
-        prevForecast?.type ?? ContinuousForecastInputType.Slider,
+      userQuantileForecast,
+      forecastInputMode,
       communityQuartiles: latest
         ? computeQuartilesFromCDF(latest.forecast_values)
         : null,
@@ -806,19 +819,28 @@ function buildOptionForecastPayload(
 }
 
 function updateGroupOptions(groupOption: ContinuousGroupOption) {
+  const isSlider =
+    groupOption.forecastInputMode === ContinuousForecastInputType.Slider;
+  // An advanced inactive input is a separate draft: keep it as it is
+  const keepInactive = hasAdvancedInput(
+    groupOption.userSliderForecast,
+    groupOption.userPinnedOutOfBounds,
+    groupOption.userQuantileForecast
+  );
   const userSliderForecast =
-    groupOption.forecastInputMode === ContinuousForecastInputType.Slider
+    isSlider || keepInactive
       ? groupOption.userSliderForecast
       : getSliderDistributionFromQuantiles(
           groupOption.userQuantileForecast,
           groupOption.question
         );
-  const userQuantileForecast =
-    groupOption.forecastInputMode === ContinuousForecastInputType.Quantile
-      ? groupOption.userQuantileForecast.map((q) => ({
-          ...q,
-          isDirty: false,
-        }))
+  const userQuantileForecast = !isSlider
+    ? groupOption.userQuantileForecast.map((q) => ({
+        ...q,
+        isDirty: false,
+      }))
+    : keepInactive
+      ? groupOption.userQuantileForecast
       : getQuantilesDistributionFromSlider(
           groupOption.userSliderForecast,
           groupOption.question,
@@ -827,14 +849,18 @@ function updateGroupOptions(groupOption: ContinuousGroupOption) {
         );
   // A slider state derived from a table forecast has no pins
   const userPinnedOutOfBounds =
-    groupOption.forecastInputMode === ContinuousForecastInputType.Slider
-      ? groupOption.userPinnedOutOfBounds
-      : null;
-  const userQuartiles = getUserContinuousQuartiles(
-    userSliderForecast,
-    groupOption.question,
-    userPinnedOutOfBounds
-  );
+    isSlider || keepInactive ? groupOption.userPinnedOutOfBounds : null;
+  // Quartiles of the submitted forecast
+  const userQuartiles = isSlider
+    ? getUserContinuousQuartiles(
+        userSliderForecast,
+        groupOption.question,
+        userPinnedOutOfBounds
+      )
+    : getQuantileContinuousQuartiles(
+        userQuantileForecast,
+        groupOption.question
+      );
   return {
     ...groupOption,
     userSliderForecast,

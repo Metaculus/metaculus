@@ -22,7 +22,11 @@ import {
   getQuantileNumericForecastDataset,
   getSliderNumericForecastDataset,
 } from "@/utils/forecasts/dataset";
-import { makeDefaultSliderComponent } from "@/utils/forecasts/slider_components";
+import { hasAdvancedQuantileComponents } from "@/utils/forecasts/quantile_components";
+import {
+  hasAdvancedSliderComponents,
+  makeDefaultSliderComponent,
+} from "@/utils/forecasts/slider_components";
 import { computeQuartilesFromCDF, scaleInternalLocation } from "@/utils/math";
 
 export function isAllQuantileComponentsDirty(
@@ -85,6 +89,32 @@ export function getUserContinuousQuartiles(
   }
 
   return computeQuartilesFromCDF(dataset.cdf);
+}
+
+/** Internal quartiles of a table forecast, or null if it isn't valid */
+export function getQuantileContinuousQuartiles(
+  components: DistributionQuantileComponent,
+  question: Question
+) {
+  const { cdf } = getQuantileNumericForecastDataset(components, question);
+  return cdf.length ? computeQuartilesFromCDF(cdf) : null;
+}
+
+/**
+ * Whether the input state holds anything only advanced mode can show. In
+ * advanced mode the slider and table are separate drafts, so neither should
+ * be overwritten by a conversion of the other.
+ */
+export function hasAdvancedInput(
+  slider: DistributionSliderComponent[],
+  pinnedOutOfBounds: PinnedOutOfBounds | null | undefined,
+  quantile: DistributionQuantileComponent
+): boolean {
+  return (
+    hasAdvancedSliderComponents(slider) ||
+    !!pinnedOutOfBounds ||
+    hasAdvancedQuantileComponents(quantile)
+  );
 }
 
 /**

@@ -15,15 +15,12 @@ import {
   QuestionWithNumericForecasts,
 } from "@/types/question";
 import {
+  hasAdvancedInput,
   isAllQuantileComponentsDirty,
   isForecastActive,
 } from "@/utils/forecasts/helpers";
 import { getInitialQuantileDistributionComponents } from "@/utils/forecasts/initial_values";
-import { hasAdvancedQuantileComponents } from "@/utils/forecasts/quantile_components";
-import {
-  hasAdvancedSliderComponents,
-  makeDefaultSliderComponent,
-} from "@/utils/forecasts/slider_components";
+import { makeDefaultSliderComponent } from "@/utils/forecasts/slider_components";
 import {
   getQuantilesDistributionFromSlider,
   getSliderDistributionFromQuantiles,
@@ -127,10 +124,11 @@ const ContinuousInput: FC<Props> = ({
   // Advanced mode keeps its own input state, separate from regular mode:
   // toggling stashes the state of the mode being left and restores that of
   // the mode being entered. There's no conversion between them.
-  const requiresAdvanced =
-    hasAdvancedSliderComponents(sliderComponents) ||
-    !!pinnedOutOfBounds ||
-    hasAdvancedQuantileComponents(quantileComponent);
+  const requiresAdvanced = hasAdvancedInput(
+    sliderComponents,
+    pinnedOutOfBounds,
+    quantileComponent
+  );
   const [isAdvanced, setIsAdvanced] = useState(requiresAdvanced);
   const stashedStateRef = useRef<{
     regular?: InputState;

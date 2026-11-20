@@ -43,6 +43,7 @@ import {
   buildSliderDistributionInput,
   clearQuantileComponents,
   getQuantileMedianValue,
+  hasAdvancedInput,
   isForecastActive,
 } from "@/utils/forecasts/helpers";
 import {
@@ -52,9 +53,8 @@ import {
   getInitialSliderDistributionComponents,
 } from "@/utils/forecasts/initial_values";
 import {
-  hasOpenBound,
+  fitPinnedOutOfBounds,
   makeDefaultSliderComponent,
-  reconcilePinnedOutOfBounds,
 } from "@/utils/forecasts/slider_components";
 import {
   getQuantilesDistributionFromSlider,
@@ -292,7 +292,10 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
                   isDirty: true,
                 })),
                 sliderForecast: fromChoice.sliderForecast,
-                pinnedOutOfBounds: fromChoice.pinnedOutOfBounds,
+                pinnedOutOfBounds: fitPinnedOutOfBounds(
+                  fromChoice.pinnedOutOfBounds,
+                  prevChoice.question
+                ),
                 forecastInputMode: fromChoice.forecastInputMode,
                 isDirty: true,
               };
@@ -322,10 +325,8 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
                       ),
                 // The child may have different bounds than this branch
                 pinnedOutOfBounds:
-                  latest.distribution_input.type === "slider" &&
-                  latest.distribution_input.pinned_out_of_bounds &&
-                  hasOpenBound(prevChoice.question)
-                    ? reconcilePinnedOutOfBounds(
+                  latest.distribution_input.type === "slider"
+                    ? fitPinnedOutOfBounds(
                         latest.distribution_input.pinned_out_of_bounds,
                         prevChoice.question
                       )
@@ -421,12 +422,20 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
     setQuestionOptions((prev) =>
       prev.map((prevChoice) => {
         if (prevChoice.id === optionId) {
+          const sliderForecast = [
+            ...prevChoice.sliderForecast,
+            makeDefaultSliderComponent(),
+          ];
           return {
             ...prevChoice,
-            sliderForecast: [
-              ...prevChoice.sliderForecast,
-              makeDefaultSliderComponent(),
-            ],
+            sliderForecast,
+            // The new component can make an invalid distribution valid
+            value: getTableValue(
+              sliderForecast,
+              prevChoice.question,
+              ContinuousForecastInputType.Slider,
+              prevChoice.pinnedOutOfBounds
+            ),
             isDirty: true,
           };
         }
@@ -613,12 +622,21 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
           return prevChoice;
         }
 
-        const quantileForecast =
-          prevChoice.forecastInputMode === ContinuousForecastInputType.Quantile
-            ? prevChoice.quantileForecast.map((q) => ({
-                ...q,
-                isDirty: false,
-              }))
+        const isSlider =
+          prevChoice.forecastInputMode === ContinuousForecastInputType.Slider;
+        // An advanced inactive input is a separate draft: keep it as it is
+        const keepInactive = hasAdvancedInput(
+          prevChoice.sliderForecast,
+          prevChoice.pinnedOutOfBounds,
+          prevChoice.quantileForecast
+        );
+        const quantileForecast = !isSlider
+          ? prevChoice.quantileForecast.map((q) => ({
+              ...q,
+              isDirty: false,
+            }))
+          : keepInactive
+            ? prevChoice.quantileForecast
             : getQuantilesDistributionFromSlider(
                 prevChoice.sliderForecast,
                 prevChoice.question,
@@ -627,11 +645,9 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
               );
         // A slider state derived from a table forecast has no pins
         const pinnedOutOfBounds =
-          prevChoice.forecastInputMode === ContinuousForecastInputType.Slider
-            ? prevChoice.pinnedOutOfBounds
-            : null;
+          isSlider || keepInactive ? prevChoice.pinnedOutOfBounds : null;
         const sliderForecast =
-          prevChoice.forecastInputMode === ContinuousForecastInputType.Slider
+          isSlider || keepInactive
             ? prevChoice.sliderForecast
             : getSliderDistributionFromQuantiles(
                 prevChoice.quantileForecast,
@@ -649,7 +665,8 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
                 value: getTableValue(
                   sliderForecast,
                   prevChoice.question,
-                  ContinuousForecastInputType.Slider
+                  ContinuousForecastInputType.Slider,
+                  pinnedOutOfBounds
                 ),
               }
             : {
