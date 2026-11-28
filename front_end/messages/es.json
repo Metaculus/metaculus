@@ -2652,5 +2652,11 @@
   "rangeResolutionUpperBound": "Límite superior",
   "rangeResolutionPresetDay": "Día",
   "rangeResolutionPresetMonth": "Mes",
-  "rangeResolutionPresetYear": "Año"
+  "rangeResolutionPresetYear": "Año",
+  "rangeResolutionOutsideRange": "Ambos límites deben estar dentro del rango de la pregunta.",
+  "rangeResolutionInvalidOrder": "El límite inferior debe ser menor que el límite superior, con el valor de resolución entre ambos.",
+  "rangeResolutionTooNarrow": "El rango es más estrecho que el ancho mínimo.",
+  "rangeResolutionMissingValue": "Introduce también un valor de resolución arriba. La pregunta muestra ese valor; el rango solo cambia cómo se puntúa.",
+  "rangeResolutionMinWidth": "El rango debe tener al menos {width} de ancho.",
+  "rangeResolutionMinWidthLog": "Alrededor de este valor de resolución, el rango debe tener al menos {width} de ancho."
 }

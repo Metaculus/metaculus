@@ -2652,5 +2652,11 @@
   "rangeResolutionUpperBound": "Horní hranice",
   "rangeResolutionPresetDay": "Den",
   "rangeResolutionPresetMonth": "Měsíc",
-  "rangeResolutionPresetYear": "Rok"
+  "rangeResolutionPresetYear": "Rok",
+  "rangeResolutionOutsideRange": "Obě meze musí ležet v rozsahu otázky.",
+  "rangeResolutionInvalidOrder": "Dolní mez musí být menší než horní mez a hodnota rozhodnutí musí ležet mezi nimi.",
+  "rangeResolutionTooNarrow": "Rozsah je užší než minimální šířka.",
+  "rangeResolutionMissingValue": "Zadejte také hodnotu vyhodnocení výše. Otázka zobrazuje tuto hodnotu; rozsah mění pouze způsob hodnocení.",
+  "rangeResolutionMinWidth": "Rozsah musí být široký alespoň {width}.",
+  "rangeResolutionMinWidthLog": "Kolem této hodnoty vyhodnocení musí být rozsah široký alespoň {width}."
 }

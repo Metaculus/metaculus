@@ -21,10 +21,17 @@ import {
   ANNULLED_RESOLUTION,
 } from "@/constants/questions";
 import { ErrorResponse } from "@/types/fetch";
-import { Question, QuestionType } from "@/types/question";
+import {
+  DefaultInboundOutcomeCount,
+  Question,
+  QuestionType,
+} from "@/types/question";
 import { getAllOptionsHistory } from "@/utils/questions/helpers";
 
-import ResolutionRangeInputs from "./resolution_range_inputs";
+import ResolutionRangeInputs, {
+  getMinimumRangeWidth,
+  getRangeResolutionError,
+} from "./resolution_range_inputs";
 
 type Props = {
   question: Question;
@@ -121,6 +128,24 @@ const QuestionResolutionModal: FC<Props> = ({ isOpen, onClose, question }) => {
     supportsRangeResolution &&
     scoreAsRange &&
     (!resolutionLowerBound || !resolutionUpperBound);
+  const rangeQuestion = {
+    questionType: question.type as QuestionType.Numeric | QuestionType.Date,
+    scaling: question.scaling,
+    inboundOutcomeCount:
+      question.inbound_outcome_count ?? DefaultInboundOutcomeCount,
+    resolutionValue,
+  };
+  const rangeError =
+    supportsRangeResolution && scoreAsRange
+      ? getRangeResolutionError({
+          ...rangeQuestion,
+          lower: resolutionLowerBound,
+          upper: resolutionUpperBound,
+        })
+      : null;
+  const minimumRangeWidth = supportsRangeResolution
+    ? getMinimumRangeWidth(rangeQuestion)
+    : null;
 
   const resetRange = useCallback(() => {
     setValue("scoreAsRange", false);
@@ -323,6 +348,9 @@ const QuestionResolutionModal: FC<Props> = ({ isOpen, onClose, question }) => {
               questionType={
                 question.type as QuestionType.Numeric | QuestionType.Date
               }
+              scaling={question.scaling}
+              minimumWidth={minimumRangeWidth}
+              error={rangeError}
               resolutionValue={resolutionValue}
               enabled={scoreAsRange}
               lower={resolutionLowerBound}
@@ -368,7 +396,8 @@ const QuestionResolutionModal: FC<Props> = ({ isOpen, onClose, question }) => {
                 !formState.isValid ||
                 !resolutionType ||
                 isSubmitting ||
-                missingRangeBounds
+                missingRangeBounds ||
+                !!rangeError
               }
             >
               {isSubmitting ? <LoadingSpinner size="sm" /> : t("resolve")}
