@@ -2659,5 +2659,8 @@
   "rangeResolutionTooNarrow": "El rango es más estrecho que el ancho mínimo.",
   "rangeResolutionMissingValue": "Introduce también un valor de resolución arriba. La pregunta muestra ese valor; el rango solo cambia cómo se puntúa.",
   "rangeResolutionMinWidth": "El rango debe tener al menos {width} de ancho.",
-  "rangeResolutionMinWidthLog": "Alrededor de este valor de resolución, el rango debe tener al menos {width} de ancho."
+  "rangeResolutionMinWidthLog": "Alrededor de este valor de resolución, el rango debe tener al menos {width} de ancho.",
+  "resolutionRangeBounds": "{lower} a {upper}",
+  "resolutionRangeTooltip": "Los pronósticos se puntúan según su probabilidad en todo este rango, no solo en el valor de resolución. <link>Más información</link>",
+  "resolutionRangeInfoLabel": "Puntuado como un rango"
 }

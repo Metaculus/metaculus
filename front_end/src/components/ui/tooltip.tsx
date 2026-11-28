@@ -35,6 +35,8 @@ type Props = {
   placement?: Placement;
   renderInPortal?: boolean;
   variant?: TooltipVariant;
+  // "span" for use inside phrasing content, such as a <p>
+  as?: "div" | "span";
 };
 
 const Tooltip: FC<PropsWithChildren<Props>> = ({
@@ -46,6 +48,7 @@ const Tooltip: FC<PropsWithChildren<Props>> = ({
   children,
   renderInPortal = true,
   variant = "dark",
+  as: Wrapper = "div",
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const { refs, floatingStyles, context } = useFloating({
@@ -91,7 +94,7 @@ const Tooltip: FC<PropsWithChildren<Props>> = ({
   );
 
   return (
-    <div
+    <Wrapper
       className={cn("relative inline-block", className)}
       tabIndex={0}
       ref={refs.setReference}
@@ -104,7 +107,7 @@ const Tooltip: FC<PropsWithChildren<Props>> = ({
         ) : (
           TooltipNode
         ))}
-    </div>
+    </Wrapper>
   );
 };
 

@@ -2657,5 +2657,8 @@
   "rangeResolutionTooNarrow": "O intervalo é mais estreito que a largura mínima.",
   "rangeResolutionMissingValue": "Insira também um valor de resolução acima. A pergunta exibe esse valor; o intervalo só muda como ela é pontuada.",
   "rangeResolutionMinWidth": "O intervalo deve ter pelo menos {width} de largura.",
-  "rangeResolutionMinWidthLog": "Em torno deste valor de resolução, o intervalo deve ter pelo menos {width} de largura."
+  "rangeResolutionMinWidthLog": "Em torno deste valor de resolução, o intervalo deve ter pelo menos {width} de largura.",
+  "resolutionRangeBounds": "{lower} a {upper}",
+  "resolutionRangeTooltip": "As previsões são pontuadas pela probabilidade em todo este intervalo, não apenas no valor de resolução. <link>Saiba mais</link>",
+  "resolutionRangeInfoLabel": "Pontuado como um intervalo"
 }

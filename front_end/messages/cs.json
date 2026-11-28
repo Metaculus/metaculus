@@ -2659,5 +2659,8 @@
   "rangeResolutionTooNarrow": "Rozsah je užší než minimální šířka.",
   "rangeResolutionMissingValue": "Zadejte také hodnotu vyhodnocení výše. Otázka zobrazuje tuto hodnotu; rozsah mění pouze způsob hodnocení.",
   "rangeResolutionMinWidth": "Rozsah musí být široký alespoň {width}.",
-  "rangeResolutionMinWidthLog": "Kolem této hodnoty vyhodnocení musí být rozsah široký alespoň {width}."
+  "rangeResolutionMinWidthLog": "Kolem této hodnoty vyhodnocení musí být rozsah široký alespoň {width}.",
+  "resolutionRangeBounds": "{lower} až {upper}",
+  "resolutionRangeTooltip": "Předpovědi jsou hodnoceny podle pravděpodobnosti v celém tomto rozsahu, nejen v hodnotě rozhodnutí. <link>Více informací</link>",
+  "resolutionRangeInfoLabel": "Hodnoceno jako rozsah"
 }

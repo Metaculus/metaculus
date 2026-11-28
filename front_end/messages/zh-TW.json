@@ -2656,5 +2656,8 @@
   "rangeResolutionTooNarrow": "區間比最小寬度窄。",
   "rangeResolutionMissingValue": "請同時在上方輸入決議值。問題顯示該值；區間只改變評分方式。",
   "rangeResolutionMinWidth": "區間寬度必須至少為 {width}。",
-  "rangeResolutionMinWidthLog": "在此決議值附近，區間寬度必須至少為 {width}。"
+  "rangeResolutionMinWidthLog": "在此決議值附近，區間寬度必須至少為 {width}。",
+  "resolutionRangeBounds": "{lower} 至 {upper}",
+  "resolutionRangeTooltip": "預測按其在整個區間內的機率評分，而不僅是決議值處的機率。<link>了解更多</link>",
+  "resolutionRangeInfoLabel": "按區間評分"
 }

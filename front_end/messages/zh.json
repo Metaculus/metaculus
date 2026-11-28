@@ -2661,5 +2661,8 @@
   "rangeResolutionTooNarrow": "区间比最小宽度窄。",
   "rangeResolutionMissingValue": "请同时在上方输入决议值。问题显示该值；区间只改变评分方式。",
   "rangeResolutionMinWidth": "区间宽度必须至少为 {width}。",
-  "rangeResolutionMinWidthLog": "在此决议值附近，区间宽度必须至少为 {width}。"
+  "rangeResolutionMinWidthLog": "在此决议值附近，区间宽度必须至少为 {width}。",
+  "resolutionRangeBounds": "{lower} 至 {upper}",
+  "resolutionRangeTooltip": "预测按其在整个区间内的概率评分，而不仅是决议值处的概率。<link>了解更多</link>",
+  "resolutionRangeInfoLabel": "按区间评分"
 }

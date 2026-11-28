@@ -2648,5 +2648,8 @@
   "rangeResolutionTooNarrow": "The range is narrower than the minimum width.",
   "rangeResolutionMissingValue": "Enter a resolution value above as well. The question displays that value; the range only changes how it is scored.",
   "rangeResolutionMinWidth": "The range must be at least {width} wide.",
-  "rangeResolutionMinWidthLog": "Around this resolution value, the range must be at least {width} wide."
+  "rangeResolutionMinWidthLog": "Around this resolution value, the range must be at least {width} wide.",
+  "resolutionRangeBounds": "{lower} to {upper}",
+  "resolutionRangeTooltip": "Forecasts are scored on their probability across this whole range, not just at the resolution value. <link>Learn more</link>",
+  "resolutionRangeInfoLabel": "Scored as a range"
 }
