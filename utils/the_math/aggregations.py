@@ -1803,12 +1803,26 @@ def get_aggregation_history(
         if method == "geometric_mean":
             if minimize:
                 continue  # gomean is useless minimized
-            from scoring.score_math import get_geometric_means
+            from scoring.score_math import get_geometric_means, get_resolution_range
 
             geometric_means = get_geometric_means(forecasts)
+            # Scoring a range uses the geometric mean of each forecast's mass in
+            # the range, not the range's mass in the bucket-wise geometric mean.
+            resolution_range = (
+                get_resolution_range(question)
+                if question.type in QUESTION_CONTINUOUS_TYPES
+                else None
+            )
+            range_geometric_means = (
+                get_geometric_means(forecasts, resolution_range)
+                if resolution_range
+                else [None] * len(geometric_means)
+            )
             full_summary[method] = []
             previous_forecast = None
-            for gm in geometric_means:
+            for gm, range_gm in zip(
+                geometric_means, range_geometric_means, strict=True
+            ):
                 aggregate_forecast = AggregateForecast(
                     question=question,
                     method=method,
@@ -1816,6 +1830,10 @@ def get_aggregation_history(
                     start_time=datetime.fromtimestamp(gm.timestamp, tz=dt_timezone.utc),
                     end_time=None,
                     forecaster_count=gm.num_forecasters,
+                )
+                # not a model field: read by the CSV export
+                aggregate_forecast.range_probability = (
+                    float(range_gm.pmf[0]) if range_gm else None
                 )
                 if previous_forecast:
                     previous_forecast.end_time = aggregate_forecast.start_time
