@@ -1131,6 +1131,7 @@
   "clearCommentsAndCommunicationInfo": "Nossos profissionais trabalham em projetos para parceiros externos que valorizam um raciocínio claro para melhor interpretar as previsões. Selecionamos profissionais que têm um histórico de fazer comentários claros e perspicazes, e que estão dispostos a discordar de seus pares, mas de maneira educada e respeitosa.",
   "expressionOfInterestFormMessage": "Às vezes recrutamos membros proeminentes da comunidade que são ótimos em fornecer feedback construtivo sobre perguntas enviadas para se tornarem moderadores pagos. Preencha nosso <link>formulário de manifestação de interesse</link> se quiser ser considerado.",
   "dateInputDetails": "A data e hora estão no seu fuso horário local [{timezone}]",
+  "dateInputDetailsUtc": "A data e a hora estão em UTC",
   "existingQuestion": "Pergunta Existente",
   "questionId": "ID da Pergunta",
   "addQuestion": "Adicionar Pergunta",
