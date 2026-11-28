@@ -272,6 +272,8 @@ export type GraphingQuestionProps = {
   open_lower_bound?: boolean;
   open_upper_bound?: boolean;
   inbound_outcome_count?: number | null;
+  resolution_lower_bound?: string | null;
+  resolution_upper_bound?: string | null;
 };
 
 export type Question = {

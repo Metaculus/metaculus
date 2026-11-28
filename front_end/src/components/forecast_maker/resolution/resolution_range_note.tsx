@@ -21,6 +21,35 @@ type Props = {
 };
 
 /**
+ * The ⓘ explaining range resolution, with a link to the scores FAQ
+ */
+export const ResolutionRangeInfo: FC<{ iconClassName?: string }> = ({
+  iconClassName = "size-3.5 text-gray-500 hover:text-blue-800 dark:text-gray-500-dark dark:hover:text-blue-800-dark",
+}) => {
+  const t = useTranslations();
+  return (
+    <Tooltip
+      as="span"
+      showDelayMs={100}
+      variant="light"
+      className="align-baseline"
+      tooltipClassName="!max-w-[280px] !p-3 text-sm"
+      tooltipContent={t.rich("resolutionRangeTooltip", {
+        link: (chunks) => (
+          <Link href="/help/scores-faq/#range-resolution">{chunks}</Link>
+        ),
+      })}
+    >
+      <FontAwesomeIcon
+        icon={faCircleInfo}
+        aria-label={t("resolutionRangeInfoLabel")}
+        className={iconClassName}
+      />
+    </Tooltip>
+  );
+};
+
+/**
  * " (lower to upper ⓘ)" after a resolution scored as a range, or nothing
  */
 const ResolutionRangeNote: FC<Props> = ({ question }) => {
@@ -50,26 +79,7 @@ const ResolutionRangeNote: FC<Props> = ({ question }) => {
   });
   return (
     <span suppressHydrationWarning>
-      ({bounds}{" "}
-      <Tooltip
-        as="span"
-        showDelayMs={100}
-        variant="light"
-        className="align-baseline"
-        tooltipClassName="!max-w-[280px] !p-3 text-sm"
-        tooltipContent={t.rich("resolutionRangeTooltip", {
-          link: (chunks) => (
-            <Link href="/help/scores-faq/#range-resolution">{chunks}</Link>
-          ),
-        })}
-      >
-        <FontAwesomeIcon
-          icon={faCircleInfo}
-          aria-label={t("resolutionRangeInfoLabel")}
-          className="size-3.5 text-gray-500 hover:text-blue-800 dark:text-gray-500-dark dark:hover:text-blue-800-dark"
-        />
-      </Tooltip>
-      )
+      ({bounds} <ResolutionRangeInfo />)
     </span>
   );
 };
