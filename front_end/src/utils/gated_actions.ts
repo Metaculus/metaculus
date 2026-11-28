@@ -24,7 +24,13 @@ export const mapGatedActionToWire = (
     return {
       type: "forecast",
       payload: action.payload.map(
-        ({ questionId, forecastData, distributionInput, forecastEndTime }) => ({
+        ({
+          questionId,
+          forecastData,
+          distributionInput,
+          forecastEndTime,
+          resilience,
+        }) => ({
           question: questionId,
           continuous_cdf: forecastData.continuousCdf,
           probability_yes: forecastData.probabilityYes,
@@ -32,6 +38,7 @@ export const mapGatedActionToWire = (
           distribution_input: distributionInput,
           // May arrive as an ISO string when rehydrated from localStorage
           end_time: forecastEndTime,
+          resilience,
         })
       ),
     };
