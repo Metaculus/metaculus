@@ -1162,6 +1162,7 @@
   "clearCommentsAndCommunicationInfo": "我們的專業預測者在為重視清晰推理的外部合作夥伴所進行的專案中工作，以便更好地解釋預測。我們選擇擁有做出清晰和有見解評論歷史的專業預測者，並願意與他們的同行有禮貌而尊重的方式不同意意見。",
   "expressionOfInterestFormMessage": "我們有時會招募社群中優秀的成員，他們善於對提交的問題提供建設性反饋，以成爲付費版主。如果您願意考慮，請填寫我們的 <link>興趣表示表單</link>。",
   "dateInputDetails": "日期和時間顯示為您當地的時區 [{timezone}]",
+  "dateInputDetailsUtc": "日期和時間為 UTC 時間",
   "postCreateErrorMinSubquestions": "一個問題組必須至少包含一個子問題",
   "insertEquation": "插入公式",
   "choseEquationType": "選擇您要添加的公式類型。要編輯它，只需在編輯器中點擊它。",

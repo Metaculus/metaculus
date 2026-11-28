@@ -332,6 +332,7 @@ const QuestionResolutionModal: FC<Props> = ({ isOpen, onClose, question }) => {
             resolutionType === "unambiguous" &&
             unambiguousType === "knownValue" && (
               <DatetimeUtc
+                utc
                 placeholder="date resolution"
                 className="bg-transparent pl-1"
                 defaultValue={watch("resolutionValue")}

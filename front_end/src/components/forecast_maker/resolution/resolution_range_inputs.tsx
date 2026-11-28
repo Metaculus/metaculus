@@ -240,6 +240,7 @@ const ResolutionRangeInputs: FC<Props> = ({
               <label className="flex flex-col gap-1 text-sm">
                 {t("rangeResolutionLowerBound")}
                 <DatetimeUtc
+                  utc
                   key={`lower-${presetCount}`}
                   className="bg-transparent pl-1"
                   defaultValue={lower}
@@ -249,6 +250,7 @@ const ResolutionRangeInputs: FC<Props> = ({
               <label className="flex flex-col gap-1 text-sm">
                 {t("rangeResolutionUpperBound")}
                 <DatetimeUtc
+                  utc
                   key={`upper-${presetCount}`}
                   className="bg-transparent pl-1"
                   defaultValue={upper}
