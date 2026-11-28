@@ -2646,5 +2646,8 @@
   "rangeResolutionPresetYear": "年",
   "rangeResolutionOutsideRange": "上下限都必須在問題的範圍內。",
   "rangeResolutionInvalidOrder": "下限必須小於上限，且決議值必須位於兩者之間。",
-  "rangeResolutionTooNarrow": "區間寬度必須至少為問題刻度上的一個分箱。"
+  "rangeResolutionTooNarrow": "區間寬度必須至少為問題刻度上的一個分箱。",
+  "resolutionRangeBounds": "{lower} 至 {upper}",
+  "resolutionRangeTooltip": "預測按其在整個區間內的機率評分，而不僅是決議值處的機率。<link>了解更多</link>",
+  "resolutionRangeInfoLabel": "按區間評分"
 }

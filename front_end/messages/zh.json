@@ -2651,5 +2651,8 @@
   "rangeResolutionPresetYear": "年",
   "rangeResolutionOutsideRange": "上下限都必须在问题的范围内。",
   "rangeResolutionInvalidOrder": "下限必须小于上限，且决议值必须位于两者之间。",
-  "rangeResolutionTooNarrow": "区间宽度必须至少为问题刻度上的一个分箱。"
+  "rangeResolutionTooNarrow": "区间宽度必须至少为问题刻度上的一个分箱。",
+  "resolutionRangeBounds": "{lower} 至 {upper}",
+  "resolutionRangeTooltip": "预测按其在整个区间内的概率评分，而不仅是决议值处的概率。<link>了解更多</link>",
+  "resolutionRangeInfoLabel": "按区间评分"
 }

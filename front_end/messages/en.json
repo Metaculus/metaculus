@@ -2638,5 +2638,8 @@
   "rangeResolutionPresetYear": "Year",
   "rangeResolutionOutsideRange": "Both bounds must be within the question's range.",
   "rangeResolutionInvalidOrder": "The lower bound must be below the upper bound, with the resolution value between them.",
-  "rangeResolutionTooNarrow": "The range must be at least one bin of the question's scale wide."
+  "rangeResolutionTooNarrow": "The range must be at least one bin of the question's scale wide.",
+  "resolutionRangeBounds": "{lower} to {upper}",
+  "resolutionRangeTooltip": "Forecasts are scored on their probability across this whole range, not just at the resolution value. <link>Learn more</link>",
+  "resolutionRangeInfoLabel": "Scored as a range"
 }

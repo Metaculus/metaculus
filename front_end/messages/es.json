@@ -2649,5 +2649,8 @@
   "rangeResolutionPresetYear": "Año",
   "rangeResolutionOutsideRange": "Ambos límites deben estar dentro del rango de la pregunta.",
   "rangeResolutionInvalidOrder": "El límite inferior debe ser menor que el límite superior, con el valor de resolución entre ambos.",
-  "rangeResolutionTooNarrow": "El rango debe tener al menos el ancho de un intervalo de la escala de la pregunta."
+  "rangeResolutionTooNarrow": "El rango debe tener al menos el ancho de un intervalo de la escala de la pregunta.",
+  "resolutionRangeBounds": "{lower} a {upper}",
+  "resolutionRangeTooltip": "Los pronósticos se puntúan según su probabilidad en todo este rango, no solo en el valor de resolución. <link>Más información</link>",
+  "resolutionRangeInfoLabel": "Puntuado como un rango"
 }

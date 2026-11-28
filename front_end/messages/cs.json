@@ -2649,5 +2649,8 @@
   "rangeResolutionPresetYear": "Rok",
   "rangeResolutionOutsideRange": "Obě meze musí ležet v rozsahu otázky.",
   "rangeResolutionInvalidOrder": "Dolní mez musí být menší než horní mez a hodnota rozhodnutí musí ležet mezi nimi.",
-  "rangeResolutionTooNarrow": "Rozsah musí být široký alespoň jeden interval škály otázky."
+  "rangeResolutionTooNarrow": "Rozsah musí být široký alespoň jeden interval škály otázky.",
+  "resolutionRangeBounds": "{lower} až {upper}",
+  "resolutionRangeTooltip": "Předpovědi jsou hodnoceny podle pravděpodobnosti v celém tomto rozsahu, nejen v hodnotě rozhodnutí. <link>Více informací</link>",
+  "resolutionRangeInfoLabel": "Hodnoceno jako rozsah"
 }
