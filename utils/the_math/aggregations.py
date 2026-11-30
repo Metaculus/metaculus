@@ -741,7 +741,9 @@ class DecayReputationWeighted(ReputationWeighted):
             .values("id")[:1]
         )
         forecasts = Forecast.objects.filter(
-            question=self.question, author_id__in=all_forecaster_ids
+            question=self.question,
+            author_id__in=all_forecaster_ids,
+            start_time__range=time_range,
         )
         return _reputation_arrays(
             Reputation.objects.filter(

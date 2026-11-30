@@ -774,7 +774,10 @@ class TestAggregations:
     ):
         self._setup_reputation_question(question_binary)
         user = User.objects.create(username="user")
-        days = [datetime(2024, 1, day, tzinfo=dt_timezone.utc) for day in range(1, 8)]
+        days = [
+            datetime(2024, 1, day, 12, 34, 56, 789123, tzinfo=dt_timezone.utc)
+            for day in range(1, 8)
+        ]
         for value, time in enumerate(days[::2]):
             Reputation.objects.create(
                 user=user,
@@ -785,7 +788,8 @@ class TestAggregations:
             )
         # on a reputation change, and between two
         forecast_times = [days[2], days[5]]
-        for time in forecast_times:
+        # the last one is outside the history
+        for time in [*forecast_times, days[6]]:
             Forecast.objects.create(
                 question=question_binary,
                 author=user,
