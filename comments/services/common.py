@@ -16,6 +16,7 @@ from django.db.models import (
     Avg,
     FloatField,
     QuerySet,
+    Q,
 )
 from django.db.models.functions import Coalesce, Abs
 from django.utils import timezone
@@ -666,8 +667,17 @@ def publish_bot_private_comments(project: Project) -> int:
     published_count = get_publishable_bot_private_comments(project).update(
         is_private=False
     )
-    for post in Post.objects.filter(default_project=project):
-        if post.comment_count != post.get_comment_count():
-            post.update_comment_count()
+    stale_count_posts = (
+        Post.objects.filter(default_project=project)
+        .annotate(
+            public_comment_count=Count(
+                "comments",
+                filter=Q(comments__is_private=False, comments__is_soft_deleted=False),
+            )
+        )
+        .exclude(comment_count=F("public_comment_count"))
+    )
+    for post in stale_count_posts:
+        post.update_comment_count()
 
     return published_count
