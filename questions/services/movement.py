@@ -12,7 +12,7 @@ from questions.utils import get_question_movement_period, get_last_forecast_in_t
 from utils.cache import cache_per_object
 from utils.db import transaction_repeatable_read
 from utils.dtypes import flatten
-from utils.the_math.aggregations import get_aggregations_at_time
+from utils.the_math.aggregations import get_aggregations_at_times
 from utils.the_math.measures import prediction_difference_for_sorting
 from .forecasts import get_aggregated_forecasts_for_questions
 
@@ -21,29 +21,31 @@ logger = logging.getLogger(__name__)
 
 def compute_question_movement(question: Question) -> float | None:
     now = timezone.now()
+    method = question.default_aggregation_method
+    # questions that have resolved at least 7 days ago have no movement
+    resolved_long_ago = (
+        question.resolution_set_time
+        and question.resolution_set_time < now - timedelta(days=7)
+    )
+    previous = None
+    if question.open_time and not resolved_long_ago:
+        previous = now - get_question_movement_period(question)
 
-    cp_now = get_aggregations_at_time(
+    aggregations = get_aggregations_at_times(
         question,
-        now,
-        [question.default_aggregation_method],
+        [now, previous] if previous else [now],
+        [method],
         include_bots=None,
-    ).get(question.default_aggregation_method)
+    )
+    cp_now = aggregations[now].get(method)
 
     if not cp_now:
         return
 
-    if question.resolution_set_time and question.resolution_set_time < now - timedelta(
-        days=7
-    ):
-        # questions that have resolved at least 7 days ago have no movement
+    if resolved_long_ago:
         return 0.0
 
-    cp_previous = get_aggregations_at_time(
-        question,
-        now - get_question_movement_period(question),
-        [question.default_aggregation_method],
-        include_bots=None,
-    ).get(question.default_aggregation_method)
+    cp_previous = aggregations.get(previous, {}).get(method)
 
     if not cp_previous:
         return
