@@ -16,12 +16,15 @@ from tests.unit.test_questions.factories import (
 )
 
 
-def aggregate(question: Question, method: AggregationMethod, days_ago: float):
+def aggregate(
+    question: Question, method: AggregationMethod, days_ago: float, p: float = 0.6
+):
     return AggregateForecast.objects.create(
         question=question,
         method=method,
         start_time=timezone.now() - timedelta(days=days_ago),
-        forecast_values=[0.4, 0.6],
+        forecast_values=[1 - p, p],
+        centers=[1 - p, p],
     )
 
 
@@ -75,68 +78,39 @@ def test_last_aggregated_forecasts_per_question_and_method(
     assert not any(forecast.get_deferred_fields() for forecast in forecasts)
 
 
-def test_questions_cutoff_reads_cp_only_for_trimmed_cp_ordered_groups(
+def test_group_cutoff_reads_cp_only_for_trimmed_cp_ordered_groups(
     django_assert_num_queries,
 ):
-    def group_questions(count: int, **group_kwargs) -> list[Question]:
+    def group(count: int, **group_kwargs) -> list[Question]:
         group = factory_group_of_questions(**group_kwargs)
         return [
             create_question(question_type=Question.QuestionType.BINARY, group=group)
             for _ in range(count)
         ]
 
-    other = [
+    without_cp = [
         create_question(question_type=Question.QuestionType.BINARY),
-        *group_questions(2),
-        *group_questions(
-            3, graph_type=GroupOfQuestions.GroupOfQuestionsGraphType.FAN_GRAPH
-        ),
-        *group_questions(
+        *group(2),
+        *group(3, graph_type=GroupOfQuestions.GroupOfQuestionsGraphType.FAN_GRAPH),
+        *group(
             3,
             subquestions_order=GroupOfQuestions.GroupOfQuestionsSubquestionsOrder.MANUAL,
         ),
     ]
     with django_assert_num_queries(0):
-        kept = get_questions_cutoff(other, group_cutoff=2)
-    assert len(kept) == len(other) - 1
+        assert len(get_questions_cutoff(without_cp, group_cutoff=2)) == 8
 
-    cp_ordered = group_questions(3)
-    for question, probability in zip(cp_ordered, (0.2, 0.9, 0.5)):
-        AggregateForecast.objects.create(
-            question=question,
-            method=question.default_aggregation_method,
-            start_time=timezone.now() - timedelta(days=1),
-            forecast_values=[1 - probability, probability],
-            centers=[1 - probability, probability],
-        )
-    with django_assert_num_queries(1):
-        kept = get_questions_cutoff(other + cp_ordered, group_cutoff=2)
-    assert cp_ordered[0] not in kept
-    assert {cp_ordered[1], cp_ordered[2]} <= kept
-
-
-def test_group_cutoff_applies_only_to_history(django_assert_num_queries):
-    group = factory_group_of_questions()
-    questions = [
-        create_question(question_type=Question.QuestionType.BINARY, group=group)
-        for _ in range(3)
-    ]
-    for question, probability in zip(questions, (0.2, 0.9, 0.5)):
+    cp_ordered = group(3)
+    for question, p in zip(cp_ordered, (0.2, 0.9, 0.5)):
         for days_ago in (2, 1):
-            AggregateForecast.objects.create(
-                question=question,
-                method=question.default_aggregation_method,
-                start_time=timezone.now() - timedelta(days=days_ago),
-                forecast_values=[1 - probability, probability],
-                centers=[1 - probability, probability],
-            )
+            aggregate(question, question.default_aggregation_method, days_ago, p)
 
     with django_assert_num_queries(1):
-        latest = get_aggregated_forecasts_for_questions(questions, group_cutoff=2)
-    assert [len(latest[q]) for q in questions] == [1, 1, 1]
+        latest = get_aggregated_forecasts_for_questions(cp_ordered, group_cutoff=2)
+    assert [len(latest[q]) for q in cp_ordered] == [1, 1, 1]
 
     with django_assert_num_queries(3):
         history = get_aggregated_forecasts_for_questions(
-            questions, group_cutoff=2, include_cp_history=True
+            cp_ordered, group_cutoff=2, include_cp_history=True
         )
-    assert [len(history[q]) for q in questions] == [1, 2, 2]
+    assert [len(history[q]) for q in cp_ordered] == [1, 2, 2]
