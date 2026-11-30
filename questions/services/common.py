@@ -313,14 +313,16 @@ def get_questions_cutoff(
             grouped[q.group].append(q)
 
     # CP only orders groups that the cutoff trims and that aren't manually ordered
-    cp_ordered_ids = [
-        q.pk
-        for group, qs in grouped.items()
-        if len(qs) > group_cutoff
-        and group.subquestions_order
-        != GroupOfQuestions.GroupOfQuestionsSubquestionsOrder.MANUAL
-        for q in qs
-    ]
+    cp_ordered_ids = []
+    for group, qs in grouped.items():
+        if (
+            len(qs) > group_cutoff
+            and group.subquestions_order
+            != GroupOfQuestions.GroupOfQuestionsSubquestionsOrder.MANUAL
+        ):
+            for q in qs:
+                cp_ordered_ids.append(q.pk)
+
     # Django skips the query when there are no ids
     now = timezone.now()
     aggregations = dict(
