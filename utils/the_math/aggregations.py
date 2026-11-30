@@ -19,8 +19,7 @@ from typing import Any, Iterable, Sequence
 
 import numpy as np
 import sentry_sdk
-from django.db import connection
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
 
 from projects.permissions import ObjectPermission
@@ -540,18 +539,18 @@ class ReputationWeighted(Weighted):
         if question is None or all_forecaster_ids is None:
             raise ValueError("question and all_forecaster_ids must be provided")
         self.question = question
-        lookups = None
+        time_range = None
         if forecast_history:
-            lookups = set()
-            for forecast_set in forecast_history:
-                lookups.update(
-                    zip(
-                        forecast_set.forecaster_ids,
-                        self._lookup_epochs(forecast_set).tolist(),
-                    )
+            epochs = np.concatenate(
+                [self._lookup_epochs(forecast_set) for forecast_set in forecast_history]
+            )
+            if epochs.size:
+                time_range = (
+                    datetime.fromtimestamp(epochs.min(), dt_timezone.utc),
+                    datetime.fromtimestamp(epochs.max(), dt_timezone.utc),
                 )
         self.reputations: ReputationArrays = self.get_reputation_arrays(
-            all_forecaster_ids, lookups
+            all_forecaster_ids, time_range
         )
         # With the full history known up front, look every reputation up in one
         # batched pass per user rather than one search per forecast per timestep
@@ -573,10 +572,10 @@ class ReputationWeighted(Weighted):
     def get_reputation_arrays(
         self,
         all_forecaster_ids: list[int] | set[int],
-        lookups: set[tuple[int, float]] | None,
+        time_range: tuple[datetime, datetime] | None,
     ) -> ReputationArrays:
-        """lookups are the (user_id, epoch) pairs that will be looked up, when
-        known. Other lookups are unsupported, so an override may skip
+        """time_range is the (earliest, latest) timestep that will be looked up,
+        when known. Lookups outside it are unsupported, so an override may skip
         reputations that can't affect them."""
         return _reputation_arrays(
             (user_id, r.time, r.value, r.contribution)
@@ -725,36 +724,32 @@ class DecayReputationWeighted(ReputationWeighted):
     def get_reputation_arrays(
         self,
         all_forecaster_ids: list[int] | set[int],
-        lookups: set[tuple[int, float]] | None,
+        time_range: tuple[datetime, datetime] | None,
     ) -> ReputationArrays:
-        if lookups is None:
-            return _reputation_arrays(
-                Reputation.objects.filter(
-                    user_id__in=all_forecaster_ids, type=self.reputation_type
-                ).values_list("user_id", "time", "value", "contribution")
+        reputations = Reputation.objects.filter(
+            user_id__in=all_forecaster_ids, type=self.reputation_type
+        )
+        fields = ("user_id", "time", "value", "contribution")
+        if time_range is None:
+            return _reputation_arrays(reputations.values_list(*fields))
+        # only the reputation each of the question's forecasts was made with
+        at_forecast = (
+            Reputation.objects.filter(
+                user_id=OuterRef("author_id"),
+                type=self.reputation_type,
+                time__lte=OuterRef("start_time"),
             )
-        if not lookups:
-            return {}
-        user_ids, epochs = zip(*lookups)
-        times = [datetime.fromtimestamp(epoch, dt_timezone.utc) for epoch in epochs]
-        # one row per lookup, not each user's whole history in range
-        with connection.cursor() as cursor:
-            cursor.execute(
-                f"""
-                SELECT DISTINCT found.user_id, found.time, found.value,
-                    found.contribution
-                FROM unnest(%s::bigint[], %s::timestamptz[]) AS lookup (user_id, at)
-                CROSS JOIN LATERAL (
-                    SELECT user_id, time, value, contribution
-                    FROM {Reputation._meta.db_table}
-                    WHERE user_id = lookup.user_id AND type = %s AND time <= lookup.at
-                    ORDER BY time DESC
-                    LIMIT 1
-                ) found
-                """,
-                [list(user_ids), times, self.reputation_type],
-            )
-            return _reputation_arrays(cursor.fetchall())
+            .order_by("-time")
+            .values("id")[:1]
+        )
+        forecasts = Forecast.objects.filter(
+            question=self.question, author_id__in=all_forecaster_ids
+        )
+        return _reputation_arrays(
+            Reputation.objects.filter(
+                id__in=forecasts.values_list(Subquery(at_forecast))
+            ).values_list(*fields)
+        )
 
     def calculate_weights(self, forecast_set: ForecastSet) -> Weights:
         values, contributions = self.get_reputations(forecast_set)

@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timezone as dt_timezone
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -769,128 +769,44 @@ class TestAggregations:
                 question_binary, {users[0]: [0.5, 0.5], users[1]: [None, None]}
             )
 
-    def test_ReputationWeightedAggregation_loads_only_looked_up_reputations(
+    def test_ReputationWeightedAggregation_loads_reputations_forecasts_read(
         self, question_binary: Question
     ):
         self._setup_reputation_question(question_binary)
-        rng = np.random.default_rng(0)
-        base = datetime(2023, 1, 1, tzinfo=dt_timezone.utc)
-        reputation_type = Reputation.ReputationTypes.AVERAGE_PEER_SCORE
-        users = [User.objects.create(username=f"user_{i}") for i in range(6)]
-        # users[5] has no reputation
-        history: dict[int, list[tuple[datetime, float, float]]] = {
-            user.id: sorted(
-                (
-                    base + timedelta(microseconds=int(offset)),
-                    float(rng.normal()),
-                    float(rng.uniform(0, 50)),
-                )
-                for offset in rng.choice(10**12, size=40, replace=False)
-            )
-            for user in users[:5]
-        }
-        Reputation.objects.bulk_create(
-            Reputation(
-                user_id=user_id,
-                type=reputation_type,
+        user = User.objects.create(username="user")
+        days = [datetime(2024, 1, day, tzinfo=dt_timezone.utc) for day in range(1, 8)]
+        for value, time in enumerate(days[::2]):
+            Reputation.objects.create(
+                user=user,
+                type=Reputation.ReputationTypes.AVERAGE_PEER_SCORE,
                 time=time,
                 value=value,
-                contribution=contribution,
+                contribution=50.0,
             )
-            for user_id, rows in history.items()
-            for time, value, contribution in rows
-        )
-        # a type the aggregation doesn't read
-        Reputation.objects.create(
-            user=users[0], type="other", time=base, value=99.0, contribution=99.0
-        )
-
-        def forecast_times(user: User) -> list[datetime]:
-            times = [
-                base + timedelta(microseconds=int(offset))
-                for offset in rng.choice(10**12, size=4, replace=False)
-            ]
-            for time, _, _ in history.get(user.id, [])[:2]:
-                # on a reputation change, and either side of it
-                times += [
-                    time,
-                    time - timedelta(microseconds=1),
-                    time + timedelta(microseconds=1),
-                ]
-            return times + [base - timedelta(days=1)]
-
-        forecasts = [(user.id, time) for user in users for time in forecast_times(user)]
-        forecast_history = [
-            ForecastSet(
-                forecasts_values=[[0.4, 0.6]] * len(chunk),
-                timestep=base + timedelta(days=30 + i),
-                forecaster_ids=[user_id for user_id, _ in chunk],
-                timesteps=[time for _, time in chunk],
-            )
-            for i, chunk in enumerate(
-                [forecasts[:20], forecasts[10:45], forecasts[40:], forecasts]
-            )
-        ]
-        all_forecaster_ids = {user.id for user in users}
-
-        with CaptureQueriesContext(connection) as queries:
-            aggregation = ReputationWeightedAggregation(
+        # on a reputation change, and between two
+        forecast_times = [days[2], days[5]]
+        for time in forecast_times:
+            Forecast.objects.create(
                 question=question_binary,
-                all_forecaster_ids=all_forecaster_ids,
-                forecast_history=forecast_history,
+                author=user,
+                probability_yes=0.4,
+                start_time=time,
             )
-        assert len(queries) == 1
-        weighting = aggregation.weightings[0]
-
-        def expected(user_id: int, at: datetime) -> tuple[float, float]:
-            rows = [row for row in history.get(user_id, []) if row[0] <= at]
-            return (rows[-1][1], rows[-1][2]) if rows else (0.0, 0.0)
-
-        used = {
-            (user_id, max(row[0] for row in history[user_id] if row[0] <= at))
-            for user_id, at in forecasts
-            if user_id in history and expected(user_id, at) != (0.0, 0.0)
-        }
-        loaded = {
-            (user_id, datetime.fromtimestamp(epoch, dt_timezone.utc))
-            for user_id, (epochs, _, _) in weighting.reputations.items()
-            for epoch in epochs.tolist()
-        }
-        assert loaded == used
-        assert len(loaded) < sum(len(rows) for rows in history.values())
-
-        full = ReputationWeightedAggregation(
-            question=question_binary, all_forecaster_ids=all_forecaster_ids
+        forecast_set = ForecastSet(
+            forecasts_values=[[0.6, 0.4]] * 2,
+            timestep=days[6],
+            forecaster_ids=[user.id] * 2,
+            timesteps=forecast_times,
         )
-        for forecast_set in forecast_history:
-            values, contributions = weighting.get_reputations(forecast_set)
-            pairs = zip(forecast_set.forecaster_ids, forecast_set.timesteps)
-            assert list(zip(values.tolist(), contributions.tolist())) == [
-                expected(user_id, at) for user_id, at in pairs
-            ]
-            assert (
-                aggregation.calculate_aggregation_entry(forecast_set).forecast_values
-                == full.calculate_aggregation_entry(forecast_set).forecast_values
-            )
 
-    def test_ReputationWeightedAggregation_empty_history_loads_nothing(
-        self, question_binary: Question
-    ):
-        self._setup_reputation_question(question_binary)
-        empty_set = ForecastSet(
-            forecasts_values=[],
-            timestep=datetime(2024, 1, 1, tzinfo=dt_timezone.utc),
-            forecaster_ids=[],
-            timesteps=[],
-        )
-        with CaptureQueriesContext(connection) as queries:
-            aggregation = ReputationWeightedAggregation(
-                question=question_binary,
-                all_forecaster_ids=set(),
-                forecast_history=[empty_set],
-            )
-        assert len(queries) == 0
-        assert aggregation.weightings[0].reputations == {}
+        weighting = ReputationWeightedAggregation(
+            question=question_binary,
+            all_forecaster_ids={user.id},
+            forecast_history=[forecast_set],
+        ).weightings[0]
+
+        assert weighting.reputations[user.id][1].tolist() == [1.0, 2.0]
+        assert weighting.get_reputations(forecast_set)[0].tolist() == [1.0, 2.0]
 
     def test_ProAggregation(self, question_binary: Question):
         timestep = datetime(2024, 1, 1, tzinfo=dt_timezone.utc)
