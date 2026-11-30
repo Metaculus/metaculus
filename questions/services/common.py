@@ -3,7 +3,7 @@ from collections import defaultdict
 from typing import Iterable
 
 import sentry_sdk
-from django.db.models import F, Q
+from django.db.models import OuterRef, Q, Subquery
 from django.utils import timezone
 
 from coherence.models import CoherenceLink
@@ -302,19 +302,6 @@ def get_questions_cutoff(
     if not group_cutoff:
         return questions
 
-    qs = (
-        AggregateForecast.objects.filter(
-            question__in=questions, method=F("question__default_aggregation_method")
-        )
-        .filter(
-            (Q(end_time__isnull=True) | Q(end_time__gt=timezone.now())),
-            start_time__lte=timezone.now(),
-        )
-        .order_by("question_id", "-start_time")
-        .distinct("question_id")
-        .values_list("question_id", "centers")
-    )
-    aggregations = dict(qs)
     grouped = defaultdict(list)
 
     for q in questions:
@@ -324,6 +311,36 @@ def get_questions_cutoff(
             != GroupOfQuestions.GroupOfQuestionsGraphType.FAN_GRAPH
         ):
             grouped[q.group].append(q)
+
+    # CP only orders groups that the cutoff trims and that aren't manually ordered
+    cp_ordered_ids = []
+    for group, qs in grouped.items():
+        if (
+            len(qs) > group_cutoff
+            and group.subquestions_order
+            != GroupOfQuestions.GroupOfQuestionsSubquestionsOrder.MANUAL
+        ):
+            for q in qs:
+                cp_ordered_ids.append(q.pk)
+
+    # Django skips the query when there are no ids
+    now = timezone.now()
+    aggregations = dict(
+        Question.objects.filter(pk__in=cp_ordered_ids)
+        .annotate(
+            live_centers=Subquery(
+                AggregateForecast.objects.filter(
+                    Q(end_time__isnull=True) | Q(end_time__gt=now),
+                    question_id=OuterRef("pk"),
+                    method=OuterRef("default_aggregation_method"),
+                    start_time__lte=now,
+                )
+                .order_by("-start_time")
+                .values("centers")[:1]
+            )
+        )
+        .values_list("id", "live_centers")
+    )
 
     def rank_sorting_key(q: Question):
         return q.group_rank or 0
