@@ -321,26 +321,24 @@ def get_questions_cutoff(
         != GroupOfQuestions.GroupOfQuestionsSubquestionsOrder.MANUAL
         for q in qs
     ]
-    aggregations = {}
-
-    if cp_ordered_ids:
-        now = timezone.now()
-        aggregations = dict(
-            Question.objects.filter(pk__in=cp_ordered_ids)
-            .annotate(
-                live_centers=Subquery(
-                    AggregateForecast.objects.filter(
-                        question_id=OuterRef("pk"),
-                        method=OuterRef("default_aggregation_method"),
-                        start_time__lte=now,
-                    )
-                    .filter(Q(end_time__isnull=True) | Q(end_time__gt=now))
-                    .order_by("-start_time")
-                    .values("centers")[:1]
+    # Django skips the query when there are no ids
+    now = timezone.now()
+    aggregations = dict(
+        Question.objects.filter(pk__in=cp_ordered_ids)
+        .annotate(
+            live_centers=Subquery(
+                AggregateForecast.objects.filter(
+                    Q(end_time__isnull=True) | Q(end_time__gt=now),
+                    question_id=OuterRef("pk"),
+                    method=OuterRef("default_aggregation_method"),
+                    start_time__lte=now,
                 )
+                .order_by("-start_time")
+                .values("centers")[:1]
             )
-            .values_list("id", "live_centers")
         )
+        .values_list("id", "live_centers")
+    )
 
     def rank_sorting_key(q: Question):
         return q.group_rank or 0
