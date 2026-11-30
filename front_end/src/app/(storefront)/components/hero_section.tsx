@@ -4,12 +4,13 @@ import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { FC, useEffect, useRef, useState } from "react";
+import { FC, ReactNode, useEffect, useRef, useState } from "react";
 
 import { SiteStats } from "@/services/api/misc/misc.shared";
 import cn from "@/utils/core/cn";
 import { abbreviatedNumber } from "@/utils/formatters/number";
 
+import AutocastLogo from "./autocast_logo";
 import HeroFutureEvalSymbol from "./hero_futureeval_symbol";
 import HeroGlobeBackground from "./hero_globe_background";
 import LaborHubLogo from "./labor_hub_logo";
@@ -24,6 +25,7 @@ const CARD_ACCENT_COLORS = {
   futureeval: "#5EA29B", // teal
   radiant: "#FF9165", // radiant orange
   laborhub: "#F29A9A", // rose
+  autocast: "#46C22C", // autocast green
 } as const;
 
 type HoveredCard = keyof typeof CARD_ACCENT_COLORS | null;
@@ -130,6 +132,57 @@ const AccentOverlay: FC<{ accentKey: keyof typeof CARD_ACCENT_COLORS }> = ({
     />
   );
 };
+
+type BannerCardProps = {
+  href: string;
+  accentKey: keyof typeof CARD_ACCENT_COLORS;
+  glowClassName: string;
+  icon: ReactNode;
+  title: string;
+  tagline: string;
+  onHover: (card: HoveredCard) => void;
+};
+
+const BannerCard: FC<BannerCardProps> = ({
+  href,
+  accentKey,
+  glowClassName,
+  icon,
+  title,
+  tagline,
+  onHover,
+}) => (
+  <Link
+    href={href}
+    className="group relative flex flex-col gap-3 overflow-hidden rounded-lg bg-[#4c6076] p-4 no-underline backdrop-blur-[1px] transition-colors md:rounded-xl md:bg-[#4c6076]/80 md:px-6 md:py-4 md:hover:bg-[#4c6076] xl:flex-row xl:items-center xl:gap-4"
+    onMouseEnter={() => onHover(accentKey)}
+    onMouseLeave={() => onHover(null)}
+    onFocus={() => onHover(accentKey)}
+    onBlur={() => onHover(null)}
+  >
+    <AccentOverlay accentKey={accentKey} />
+    <div className={glowClassName} />
+    <div className="relative z-10 flex items-center justify-between xl:w-[170px] xl:shrink-0 xl:justify-start">
+      <div className="flex items-center gap-2 md:gap-3">
+        {icon}
+        <span className="text-sm font-semibold text-white md:text-xl">
+          {title}
+        </span>
+      </div>
+      <FontAwesomeIcon
+        icon={faArrowRight}
+        className="text-sm text-white/50 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1 xl:hidden"
+      />
+    </div>
+    <p className="relative z-10 m-0 text-xs font-normal text-white opacity-50 group-hover:opacity-80 group-focus-visible:opacity-80 md:text-sm md:opacity-60 xl:flex-1">
+      {tagline}
+    </p>
+    <FontAwesomeIcon
+      icon={faArrowRight}
+      className="relative z-10 hidden text-white/50 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1 md:text-xl xl:block"
+    />
+  </Link>
+);
 
 const HeroSection: FC<HeroSectionProps> = ({ stats }) => {
   const t = useTranslations();
@@ -252,105 +305,50 @@ const HeroSection: FC<HeroSectionProps> = ({ stats }) => {
               </Link>
             </div>
 
-            {/* FutureEval + Radiant banners */}
-            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1 md:gap-5">
-              {/* FutureEval banner */}
-              <Link
-                href="/futureeval/"
-                className="group relative flex flex-col gap-3 overflow-hidden rounded-lg bg-[#4c6076] p-4 no-underline backdrop-blur-[1px] transition-colors md:flex-row md:items-center md:gap-4 md:rounded-xl md:bg-[#4c6076]/80 md:px-6 md:py-4 md:hover:bg-[#4c6076]"
-                onMouseEnter={() => setHoveredCard("futureeval")}
-                onMouseLeave={() => setHoveredCard(null)}
-                onFocus={() => setHoveredCard("futureeval")}
-                onBlur={() => setHoveredCard(null)}
-              >
-                <AccentOverlay accentKey="futureeval" />
-                <div className="absolute -left-[33px] -top-[39px] h-[130px] w-[127px] rounded-full bg-[rgba(41,169,156,0.76)] opacity-40 blur-[51px] md:-left-[142px] md:-top-[140px] md:h-[346px] md:w-[341px]" />
-                <div className="relative z-10 flex items-center justify-between md:w-[170px] md:shrink-0 md:justify-start">
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <HeroFutureEvalSymbol className="h-4 w-auto shrink-0 md:h-6" />
-                    <span className="text-sm font-semibold text-white md:text-xl">
-                      FutureEval
-                    </span>
-                  </div>
-                  <FontAwesomeIcon
-                    icon={faArrowRight}
-                    className="text-sm text-white/50 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1 md:hidden"
-                  />
-                </div>
-                <p className="relative z-10 m-0 text-xs font-normal text-white opacity-50 group-hover:opacity-80 group-focus-visible:opacity-80  md:flex-1 md:text-sm md:opacity-60">
-                  {t("measuringForecastingAccuracyOfAI")}
-                </p>
-                <FontAwesomeIcon
-                  icon={faArrowRight}
-                  className="relative z-10 hidden text-white/50 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1 md:block md:text-xl"
-                />
-              </Link>
-
-              {/* Radiant banner */}
-              <Link
+            {/* Product and project banners: products (Autocast, Radiant) lead
+                the left column on desktop and the top row on mobile */}
+            <div className="grid grid-cols-2 gap-2.5 md:grid-flow-col md:grid-rows-2 md:gap-5">
+              <BannerCard
+                href="https://autocast.metaculus.com"
+                accentKey="autocast"
+                glowClassName="absolute -left-[33px] -top-[39px] h-[130px] w-[127px] rounded-full bg-[rgba(116,210,87,0.7)] opacity-40 blur-[51px] md:-left-[142px] md:-top-[140px] md:h-[346px] md:w-[341px]"
+                icon={
+                  <AutocastLogo className="size-4 shrink-0 text-white md:size-7" />
+                }
+                title={t("autocast")}
+                tagline={t("autocastTagline")}
+                onHover={setHoveredCard}
+              />
+              <BannerCard
                 href="https://radiant.metaculus.com"
-                className="group relative flex flex-col gap-3 overflow-hidden rounded-lg bg-[#4c6076] p-4 no-underline backdrop-blur-[1px] transition-colors md:flex-row md:items-center md:gap-4 md:rounded-xl md:bg-[#4c6076]/80 md:px-6 md:py-4 md:hover:bg-[#4c6076]"
-                onMouseEnter={() => setHoveredCard("radiant")}
-                onMouseLeave={() => setHoveredCard(null)}
-                onFocus={() => setHoveredCard("radiant")}
-                onBlur={() => setHoveredCard(null)}
-              >
-                <AccentOverlay accentKey="radiant" />
-                <div className="absolute -left-[67px] -top-[63px] h-[132px] w-[131px] rounded-full bg-[rgba(255,228,203,0.5)] opacity-40 blur-[39px] md:-left-[166px] md:-top-[156px] md:h-[346px] md:w-[341px] md:blur-[51px]" />
-                <div className="relative z-10 flex items-center justify-between md:w-[170px] md:shrink-0 md:justify-start">
-                  <div className="flex items-center gap-2 md:gap-3">
-                    <RadiantLogo className="size-4 text-white md:size-7" />
-                    <span className="text-sm font-semibold text-white md:text-xl">
-                      {t("radiant")}
-                    </span>
-                  </div>
-                  <FontAwesomeIcon
-                    icon={faArrowRight}
-                    className="text-sm text-white/50 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1 md:hidden"
-                  />
-                </div>
-                <p className="relative z-10 m-0 text-xs font-normal text-white opacity-50 group-hover:opacity-80 group-focus-visible:opacity-80  md:flex-1 md:text-sm md:opacity-60">
-                  {t("mapTheFutureBeforeYouBuildIt")}
-                </p>
-                <FontAwesomeIcon
-                  icon={faArrowRight}
-                  className="relative z-10 hidden text-white/50 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1 md:block md:text-xl"
-                />
-              </Link>
+                accentKey="radiant"
+                glowClassName="absolute -left-[67px] -top-[63px] h-[132px] w-[131px] rounded-full bg-[rgba(255,228,203,0.5)] opacity-40 blur-[39px] md:-left-[166px] md:-top-[156px] md:h-[346px] md:w-[341px] md:blur-[51px]"
+                icon={<RadiantLogo className="size-4 text-white md:size-7" />}
+                title={t("radiant")}
+                tagline={t("mapTheFutureBeforeYouBuildIt")}
+                onHover={setHoveredCard}
+              />
+              <BannerCard
+                href="/futureeval/"
+                accentKey="futureeval"
+                glowClassName="absolute -left-[33px] -top-[39px] h-[130px] w-[127px] rounded-full bg-[rgba(41,169,156,0.76)] opacity-40 blur-[51px] md:-left-[142px] md:-top-[140px] md:h-[346px] md:w-[341px]"
+                icon={
+                  <HeroFutureEvalSymbol className="h-4 w-auto shrink-0 md:h-6" />
+                }
+                title="FutureEval"
+                tagline={t("measuringForecastingAccuracyOfAI")}
+                onHover={setHoveredCard}
+              />
+              <BannerCard
+                href="/labor-hub/"
+                accentKey="laborhub"
+                glowClassName="absolute -left-[33px] -top-[39px] h-[130px] w-[127px] rounded-full bg-[rgba(242,154,154,0.76)] opacity-40 blur-[51px] md:-left-[142px] md:-top-[140px] md:h-[346px] md:w-[341px]"
+                icon={<LaborHubLogo className="size-4 text-white md:size-7" />}
+                title={t("laborHub")}
+                tagline={t("laborHubTaglineShort")}
+                onHover={setHoveredCard}
+              />
             </div>
-
-            {/* Labor Hub banner */}
-            <Link
-              href="/labor-hub/"
-              className="group relative flex w-full flex-row items-center gap-2 overflow-hidden rounded-lg bg-[#4c6076] p-4 no-underline backdrop-blur-[1px] transition-colors md:gap-4 md:rounded-xl md:bg-[#4c6076]/80 md:px-6 md:py-4 md:hover:bg-[#4c6076]"
-              onMouseEnter={() => setHoveredCard("laborhub")}
-              onMouseLeave={() => setHoveredCard(null)}
-              onFocus={() => setHoveredCard("laborhub")}
-              onBlur={() => setHoveredCard(null)}
-            >
-              <AccentOverlay accentKey="laborhub" />
-              <div className="absolute -left-[33px] -top-[39px] h-[130px] w-[127px] rounded-full bg-[rgba(242,154,154,0.76)] opacity-40 blur-[51px] md:-left-[142px] md:-top-[140px] md:h-[346px] md:w-[341px]" />
-              <div className="relative z-10 flex items-center gap-2 md:w-[170px] md:shrink-0 md:gap-3">
-                <LaborHubLogo className="size-4 text-white md:size-7" />
-                <span className="text-sm font-semibold text-white md:text-xl">
-                  {t("laborHub")}
-                </span>
-              </div>
-              <div className="relative z-10 ml-auto flex items-center gap-2 md:contents md:gap-4">
-                <p className="m-0 text-xs font-normal text-white opacity-50 group-hover:opacity-80 group-focus-visible:opacity-80 md:flex-1 md:text-sm md:opacity-60">
-                  <span className="md:hidden">
-                    {t("laborHubTaglineMobile")}
-                  </span>
-                  <span className="hidden md:inline">
-                    {t("laborHubTagline")}
-                  </span>
-                </p>
-                <FontAwesomeIcon
-                  icon={faArrowRight}
-                  className="text-sm text-white/50 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1 md:text-xl"
-                />
-              </div>
-            </Link>
           </div>
         </div>
       </section>
