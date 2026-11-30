@@ -22,30 +22,25 @@ logger = logging.getLogger(__name__)
 def compute_question_movement(question: Question) -> float | None:
     now = timezone.now()
     method = question.default_aggregation_method
-    # questions that have resolved at least 7 days ago have no movement
-    resolved_long_ago = (
-        question.resolution_set_time
-        and question.resolution_set_time < now - timedelta(days=7)
-    )
-    previous = None
-    if question.open_time and not resolved_long_ago:
-        previous = now - get_question_movement_period(question)
+    times = [now]
+    if question.open_time:
+        times.append(now - get_question_movement_period(question))
 
     aggregations = get_aggregations_at_times(
-        question,
-        [now, previous] if previous else [now],
-        [method],
-        include_bots=None,
+        question, times, [method], include_bots=None
     )
     cp_now = aggregations[now].get(method)
 
     if not cp_now:
         return
 
-    if resolved_long_ago:
+    if question.resolution_set_time and question.resolution_set_time < now - timedelta(
+        days=7
+    ):
+        # questions that have resolved at least 7 days ago have no movement
         return 0.0
 
-    cp_previous = aggregations.get(previous, {}).get(method)
+    cp_previous = aggregations[times[-1]].get(method)
 
     if not cp_previous:
         return
