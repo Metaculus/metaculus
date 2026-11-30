@@ -726,18 +726,16 @@ class DecayReputationWeighted(ReputationWeighted):
         all_forecaster_ids: list[int] | set[int],
         time_range: tuple[datetime, datetime] | None,
     ) -> ReputationArrays:
-        reputations = Reputation.objects.filter(
-            user_id__in=all_forecaster_ids, type=self.reputation_type
-        )
+        reputations = Reputation.objects.filter(type=self.reputation_type)
         fields = ("user_id", "time", "value", "contribution")
         if time_range is None:
-            return _reputation_arrays(reputations.values_list(*fields))
+            return _reputation_arrays(
+                reputations.filter(user_id__in=all_forecaster_ids).values_list(*fields)
+            )
         # only the reputation each of the question's forecasts was made with
         at_forecast = (
-            Reputation.objects.filter(
-                user_id=OuterRef("author_id"),
-                type=self.reputation_type,
-                time__lte=OuterRef("start_time"),
+            reputations.filter(
+                user_id=OuterRef("author_id"), time__lte=OuterRef("start_time")
             )
             .order_by("-time")
             .values("id")[:1]
