@@ -512,13 +512,12 @@ def get_aggregated_forecasts_for_questions(
     if aggregated_forecast_qs is None:
         aggregated_forecast_qs = AggregateForecast.objects.exclude_shadow_aggregations()
 
-    questions_to_fetch = get_questions_cutoff(questions, group_cutoff=group_cutoff)
-
     aggregated_forecasts = set(
         get_last_aggregated_forecasts_for_questions(questions, aggregated_forecast_qs)
     )
 
     if include_cp_history:
+        questions_to_fetch = get_questions_cutoff(questions, group_cutoff=group_cutoff)
         # Fetch full aggregation history with lightweight objects
         aggregated_forecasts |= set(
             aggregated_forecast_qs.filter(question__in=questions_to_fetch)

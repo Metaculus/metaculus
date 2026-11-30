@@ -5,7 +5,10 @@ from django.utils import timezone
 
 from questions.models import AggregateForecast, GroupOfQuestions, Question
 from questions.services.common import get_questions_cutoff
-from questions.services.forecasts import get_last_aggregated_forecasts_for_questions
+from questions.services.forecasts import (
+    get_aggregated_forecasts_for_questions,
+    get_last_aggregated_forecasts_for_questions,
+)
 from questions.types import AggregationMethod
 from tests.unit.test_questions.factories import (
     create_question,
@@ -110,3 +113,30 @@ def test_questions_cutoff_reads_cp_only_for_trimmed_cp_ordered_groups(
         kept = get_questions_cutoff(other + cp_ordered, group_cutoff=2)
     assert cp_ordered[0] not in kept
     assert {cp_ordered[1], cp_ordered[2]} <= kept
+
+
+def test_group_cutoff_applies_only_to_history(django_assert_num_queries):
+    group = factory_group_of_questions()
+    questions = [
+        create_question(question_type=Question.QuestionType.BINARY, group=group)
+        for _ in range(3)
+    ]
+    for question, probability in zip(questions, (0.2, 0.9, 0.5)):
+        for days_ago in (2, 1):
+            AggregateForecast.objects.create(
+                question=question,
+                method=question.default_aggregation_method,
+                start_time=timezone.now() - timedelta(days=days_ago),
+                forecast_values=[1 - probability, probability],
+                centers=[1 - probability, probability],
+            )
+
+    with django_assert_num_queries(1):
+        latest = get_aggregated_forecasts_for_questions(questions, group_cutoff=2)
+    assert [len(latest[q]) for q in questions] == [1, 1, 1]
+
+    with django_assert_num_queries(3):
+        history = get_aggregated_forecasts_for_questions(
+            questions, group_cutoff=2, include_cp_history=True
+        )
+    assert [len(history[q]) for q in questions] == [1, 2, 2]
