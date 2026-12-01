@@ -8,6 +8,7 @@ import googleLight from "@/app/(main)/aib/assets/ai-models/google.svg?url";
 import kimiLight from "@/app/(main)/aib/assets/ai-models/kimi-icon.svg?url";
 import metaLight from "@/app/(main)/aib/assets/ai-models/meta.svg?url";
 import minimaxLight from "@/app/(main)/aib/assets/ai-models/minimax.svg?url";
+import mistralLight from "@/app/(main)/aib/assets/ai-models/mistral.svg?url";
 import nvidiaLight from "@/app/(main)/aib/assets/ai-models/nvidia.svg?url";
 import openaiLight from "@/app/(main)/aib/assets/ai-models/openai.svg?url";
 import openaiDark from "@/app/(main)/aib/assets/ai-models/openai_dark.svg?url";
@@ -75,6 +76,12 @@ function detectFamily(username: string, model?: string) {
     return "thinking_machines";
   if (u.startsWith("metac-exa") || m.startsWith("exa")) return "exa";
   if (u.includes("minimax") || m.startsWith("minimax")) return "minimax";
+  if (
+    /mistral|magistral|ministral|mixtral|codestral|devstral|pixtral/.test(
+      `${u} ${m}`
+    )
+  )
+    return "mistral";
 
   return "other";
 }
@@ -106,6 +113,7 @@ export const FAMILY_METADATA: Readonly<
   },
   exa: { label: "Exa", iconLight: exaLight },
   minimax: { label: "MiniMax", iconLight: minimaxLight },
+  mistral: { label: "Mistral", iconLight: mistralLight },
   other: { label: "Other" },
 };
 
