@@ -542,17 +542,21 @@ def get_aggregated_forecasts_for_questions(
     aggregated_forecast_qs: QuerySet[AggregateForecast] | None = None,
     include_cp_history: bool = False,
 ):
-    # Only the default queryset is cached
-    if aggregated_forecast_qs is not None or not settings.AGGREGATE_CACHE_ENABLED:
-        return fetch_aggregated_forecasts_for_questions(
-            questions, group_cutoff, aggregated_forecast_qs, include_cp_history
-        )
+    questions = list(questions)
+    # Cache keys don't encode the queryset
+    if aggregated_forecast_qs is None and settings.AGGREGATE_CACHE_ENABLED:
+        try:
+            return get_cached_aggregated_forecasts(
+                fetch_aggregated_forecasts_for_questions,
+                questions,
+                group_cutoff=group_cutoff,
+                include_cp_history=include_cp_history,
+            )
+        except Exception:
+            logger.exception("Aggregate forecasts cache failed")
 
-    return get_cached_aggregated_forecasts(
-        fetch_aggregated_forecasts_for_questions,
-        questions,
-        group_cutoff=group_cutoff,
-        include_cp_history=include_cp_history,
+    return fetch_aggregated_forecasts_for_questions(
+        questions, group_cutoff, aggregated_forecast_qs, include_cp_history
     )
 
 
@@ -672,7 +676,7 @@ def build_question_forecasts(
         AggregateForecast.objects.bulk_update(overwriters, fields, batch_size=50)
         AggregateForecast.objects.filter(id__in=to_delete).delete()
         AggregateForecast.objects.bulk_create(to_create, batch_size=50)
-        transaction.on_commit(lambda: bump_version(question.id))
+        bump_version(question.id)
 
 
 def rebuild_question_aggregations(question: Question):

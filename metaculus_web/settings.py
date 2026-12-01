@@ -401,7 +401,6 @@ CACHES = {
         "LOCATION": REDIS_CACHE_URL or f"{REDIS_URL}/0?{REDIS_URL_CONFIG}",
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
-            "COMPRESSOR": "django_redis.compressors.zlib.ZlibCompressor",
         },
     }
 }

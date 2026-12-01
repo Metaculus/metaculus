@@ -300,7 +300,12 @@ class NotificationTypeSimilarPostsMixin:
                 Post.objects.filter(pk__in=similar_post_ids)
                 .select_related("question")
                 .only(
-                    "id", "title", "forecasters_count", "question__id", "question__type"
+                    "id",
+                    "title",
+                    "forecasters_count",
+                    "question__id",
+                    "question__type",
+                    "question__default_aggregation_method",
                 )
             )
 

@@ -7,8 +7,10 @@ from django.test import override_settings
 from django.utils import timezone
 
 from questions.models import AggregateForecast, Question
-from questions.services.aggregate_cache import bump_version
-from questions.services.forecasts import get_aggregated_forecasts_for_questions
+from questions.services.forecasts import (
+    build_question_forecasts,
+    get_aggregated_forecasts_for_questions,
+)
 from questions.types import AggregationMethod
 from tests.unit.test_questions.factories import create_question
 
@@ -80,15 +82,30 @@ def test_cached_rows_match_db(questions, django_assert_num_queries, include_cp_h
     assert len(from_db[questions[0].pk]) == (5 if include_cp_history else 2)
 
 
-def test_version_bump_reads_fresh_rows(questions):
-    fetch(questions, include_cp_history=True)
-    AggregateForecast.objects.filter(question=questions[0]).update(centers=[0.1, 0.9])
-    stale = fetch(questions, include_cp_history=True)
-    assert {f[3][1] for f in stale[questions[0].pk]} != {0.9}
+def test_rebuild_reads_fresh_rows(questions, django_capture_on_commit_callbacks):
+    cached = fetch(questions, include_cp_history=True)
+    with django_capture_on_commit_callbacks(execute=True):
+        build_question_forecasts(questions[0])
 
-    bump_version(questions[0].pk)
     fresh = fetch(questions, include_cp_history=True)
-    assert {f[3][1] for f in fresh[questions[0].pk]} == {0.9}
+    assert fresh != cached
+    with override_settings(AGGREGATE_CACHE_ENABLED=False):
+        assert fresh == fetch(questions, include_cp_history=True)
+
+
+def test_default_method_change_reads_fresh_rows(questions):
+    fetch(questions, include_cp_history=True)
+    questions[0].default_aggregation_method = AggregationMethod.REPUTATION_WEIGHTED
+    questions[0].save()
+
+    methods = {f[1] for f in fetch(questions, include_cp_history=True)[questions[0].pk]}
+    assert AggregationMethod.REPUTATION_WEIGHTED in methods
+
+
+def test_cache_failure_reads_db(questions):
+    from_db = fetch(questions, include_cp_history=True)
+    with patch.object(cache, "get_many", side_effect=ConnectionError):
+        assert fetch(questions, include_cp_history=True) == from_db
 
 
 def test_started_future_row_reads_db(questions):

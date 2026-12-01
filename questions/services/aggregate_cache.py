@@ -1,9 +1,11 @@
+import pickle
 import time
 import zlib
 from collections import defaultdict
 from typing import Callable, Iterable
 
 from django.core.cache import cache
+from django.db import transaction
 from django.db.models import DEFERRED, Min
 from django.utils import timezone
 
@@ -21,7 +23,11 @@ def _version_key(question_id: int) -> str:
 
 
 def bump_version(question_id: int) -> None:
-    cache.set(_version_key(question_id), time.time_ns(), TTL_SECONDS)
+    # Before commit, a reader could store the old rows under the new version
+    transaction.on_commit(
+        lambda: cache.set(_version_key(question_id), time.time_ns(), TTL_SECONDS),
+        robust=True,
+    )
 
 
 def _pack(forecast: AggregateForecast) -> tuple:
@@ -33,6 +39,14 @@ def _unpack(values: tuple) -> AggregateForecast:
     return AggregateForecast.from_db(
         "default", FIELDS, [DEFERRED if value is ... else value for value in values]
     )
+
+
+def _dump(entry: tuple) -> bytes:
+    return zlib.compress(pickle.dumps(entry, pickle.HIGHEST_PROTOCOL))
+
+
+def _load(data: bytes | None) -> tuple:
+    return pickle.loads(zlib.decompress(data)) if data else (None, None, None)
 
 
 def get_cached_aggregated_forecasts(
@@ -54,7 +68,12 @@ def get_cached_aggregated_forecasts(
     keys = {}
     for q in questions:
         kind = "history" if q in with_history else "latest"
-        keys[q] = (_version_key(q.pk), f"aggregates:{SCHEMA}:{kind}:{q.pk}")
+        # The default method decides which rows the default queryset returns
+        method = q.default_aggregation_method
+        keys[q] = (
+            _version_key(q.pk),
+            f"aggregates:{SCHEMA}:{kind}:{method}:{q.pk}",
+        )
     stored = cache.get_many([key for pair in keys.values() for key in pair])
     # Set before the rows are read, so a build during the read outdates them
     new_versions = {
@@ -68,7 +87,7 @@ def get_cached_aggregated_forecasts(
 
     forecasts, misses = defaultdict(list), []
     for q, (version_key, rows_key) in keys.items():
-        version, rows, valid_until = stored.get(rows_key, (None, None, None))
+        version, rows, valid_until = _load(stored.get(rows_key))
         if version != stored[version_key] or (valid_until and valid_until <= since):
             misses.append(q)
         elif rows:
@@ -87,10 +106,12 @@ def get_cached_aggregated_forecasts(
         entries = {}
         for q in misses:
             version_key, rows_key = keys[q]
-            entries[rows_key] = (
-                stored[version_key],
-                [_pack(forecast) for forecast in forecasts.get(q, [])],
-                next_starts.get(q.pk),
+            entries[rows_key] = _dump(
+                (
+                    stored[version_key],
+                    [_pack(forecast) for forecast in forecasts.get(q, [])],
+                    next_starts.get(q.pk),
+                )
             )
         cache.set_many(entries, TTL_SECONDS)
 
