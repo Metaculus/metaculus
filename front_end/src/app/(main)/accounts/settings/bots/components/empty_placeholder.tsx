@@ -10,7 +10,7 @@ const EmptyPlaceholder: FC = () => {
       {t.rich("myBotsEmpty", {
         link: (chunks) => (
           <Link
-            href="https://www.metaculus.com/notebooks/38928/ai-benchmark-resources/#want-to-join-the-ai-forecasting-benchmark"
+            href="https://www.metaculus.com/notebooks/38928/bot-tournament-resources-page/#want-to-join-the-ai-forecasting-benchmark"
             target="_blank"
             rel="noopener noreferrer"
           >

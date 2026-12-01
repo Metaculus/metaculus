@@ -72,7 +72,7 @@ const FutureEvalSubmitSteps: React.FC = () => {
     <>
       Build your bot using our premade template in the{" "}
       <Link
-        href="/notebooks/38928/futureeval-resources-page/#want-to-join-the-ai-forecasting-benchmark"
+        href="/notebooks/38928/bot-tournament-resources-page/#want-to-join-the-ai-forecasting-benchmark"
         className="underline"
         target="_blank"
         rel="noopener noreferrer"
@@ -332,12 +332,12 @@ const FutureEvalTournamentOverview: React.FC = () => {
           FE_COLORS.textSubheading
         )}
       >
-        To read more about each tournament, see our{" "}
+        For bot tournament rules, scoring, and setup instructions, see our{" "}
         <Link
-          href="/notebooks/38928/ai-benchmark-resources/"
+          href="/notebooks/38928/bot-tournament-resources-page/"
           className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
         >
-          resources page
+          rules &amp; bot-maker guide
         </Link>
         .
       </p>
@@ -352,24 +352,24 @@ const FutureEvalResources: React.FC = () => {
   const RESOURCES_DATA = [
     {
       icon: faBook,
-      title: "Resources Page",
+      title: "Rules & Bot-Maker Guide",
       description:
-        "Everything you need to know about our bot tournaments including competition rules and set up instructions",
-      href: "/notebooks/38928/futureeval-resources-page/",
+        "Competition rules, how bots are scored, and setup instructions for our bot tournaments",
+      href: "/notebooks/38928/bot-tournament-resources-page/",
     },
     {
       icon: faBookOpen,
       title: "Research Highlights",
       description:
         "Key findings, methodology papers, human baseline comparisons, and experiments",
-      href: "/notebooks/38928/futureeval-resources-page/#research-reports-and-overview-of-the-field",
+      href: "/notebooks/38928/bot-tournament-resources-page/#research-reports-and-overview-of-the-field",
     },
     {
       icon: faTrophy,
       title: "Open Source Bots",
       description:
         "Start with a leg up by building off of what others have built and learning from past successes",
-      href: "/notebooks/38928/futureeval-resources-page/#open-source-bots",
+      href: "/notebooks/38928/bot-tournament-resources-page/#open-source-bots",
     },
   ] as const;
 

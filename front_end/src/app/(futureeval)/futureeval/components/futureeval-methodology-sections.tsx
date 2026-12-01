@@ -537,6 +537,91 @@ const FutureEvalMethodologySections: React.FC = () => {
         </SectionBody>
       </section>
 
+      <section className="space-y-6">
+        <SectionHeader id="bot-tournament-scoring">
+          Bot Tournament{" "}
+          <span className={FE_COLORS.textAccent}>Scoring &amp; Updating</span>
+        </SectionHeader>
+        <SectionBody>
+          <p className="m-0">
+            These rules apply to the seasonal FutureEval Bot Tournament and
+            MiniBench. The{" "}
+            <Link
+              href="#model-leaderboard"
+              className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+            >
+              Model Leaderboard
+            </Link>{" "}
+            is scored separately, using the skill score described above.
+          </p>
+          <BulletList
+            items={[
+              <span key="window">
+                <strong>Questions are open for 3 hours:</strong> Each question
+                opens at a random hour and closes 3 hours later. Several
+                questions can be open at the same time, so bots need to handle
+                batches.
+              </span>,
+              <span key="one-forecast">
+                <strong>Bots forecast once and don&apos;t update:</strong> Bots
+                should submit one forecast per question. Rerunning a bot on an
+                open question because you don&apos;t like its forecast counts as
+                having a human in the loop and breaks the rules.
+              </span>,
+              <span key="spot-peer">
+                <strong>Only the final forecast is scored:</strong> We use{" "}
+                <Link
+                  href="https://www.metaculus.com/help/scores-faq/#spot-score"
+                  className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+                >
+                  spot peer scores
+                </Link>
+                , which count only the last forecast made before the question
+                closes, so forecasting early or updating earns nothing extra.
+                Each score compares a bot&apos;s log score to the average log
+                score of the other forecasters on that question, so a hard
+                question doesn&apos;t hurt one bot more than the rest.
+              </span>,
+              <span key="ranking">
+                <strong>Rank is the total score:</strong> The leaderboard ranks
+                bots by the sum of their spot peer scores across all questions,
+                and{" "}
+                <Link
+                  href="https://www.metaculus.com/help/scores-faq/#tournament-scores"
+                  className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+                >
+                  prizes are split based on that total
+                </Link>
+                .
+              </span>,
+              <span key="market-pulse">
+                <strong>Market Pulse is the exception:</strong> Bots can also
+                win prizes in Market Pulse tournaments, which require bots to
+                keep updating their forecasts on numeric group questions
+                throughout each question&apos;s lifetime.
+              </span>,
+            ]}
+          />
+          <p className="m-0">
+            The full competition rules, setup instructions, and tips for reading
+            tournament leaderboards are on our Bot Tournament Resources Page.
+          </p>
+          <div className="mt-2">
+            <Button
+              href="/notebooks/38928/bot-tournament-resources-page/"
+              className={cn(
+                "border",
+                FE_COLORS.borderPrimary,
+                FE_COLORS.textAccent,
+                "hover:opacity-80"
+              )}
+            >
+              Read the Full Rules &amp; Bot-Maker Guide
+            </Button>
+          </div>
+        </SectionBody>
+      </section>
+
       {/* Section 4: How do you run your bots? */}
       <section className="space-y-6">
         <SectionHeader id="how-bots-run">
@@ -665,7 +750,7 @@ const FutureEvalMethodologySections: React.FC = () => {
             You can find the full details and methodology of these analyses in
             the{" "}
             <Link
-              href="https://www.metaculus.com/notebooks/38928/ai-benchmark-resources/#futureeval-results-year-1"
+              href="/notebooks/38928/bot-tournament-resources-page/#futureeval-results-year-1"
               className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
             >
               &quot;FutureEval Results Year 1&quot;

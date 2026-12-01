@@ -6,7 +6,7 @@ import FutureEvalScreen from "../components/futureeval-screen";
 export const metadata = {
   title: "Methodology | FutureEval | Metaculus",
   description:
-    "Learn about FutureEval's methodology for measuring AI forecasting accuracy. Understand how we benchmark AI systems against human pro forecasters.",
+    "Learn about FutureEval's methodology for measuring AI forecasting accuracy, including how bot tournaments are scored and how we benchmark AI systems against human pro forecasters.",
 };
 
 export default async function FutureEvalMethodologyPage() {

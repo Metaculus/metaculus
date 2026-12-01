@@ -44,7 +44,7 @@ export default async function MiniBenchPage() {
                 {t("minibenchBackToAIB")}
               </Button>
               <Button
-                href="/notebooks/38928/ai-benchmark-resources/"
+                href="/notebooks/38928/bot-tournament-resources-page/"
                 variant="primary"
                 size="md"
               >
@@ -62,7 +62,7 @@ export default async function MiniBenchPage() {
               <p className="m-0 leading-relaxed">{t("minibenchAboutP2")}</p>
               <p className="m-0 leading-relaxed">
                 <Link
-                  href="/notebooks/38928/ai-benchmark-resources/#what-do-the-tournaments-look-like"
+                  href="/notebooks/38928/bot-tournament-resources-page/#what-do-the-tournaments-look-like"
                   className="text-blue-700 dark:text-blue-700-dark"
                 >
                   {t("FABReadMore")}
