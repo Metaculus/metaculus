@@ -20,7 +20,9 @@ import thinkingMachinesLight from "@/app/(main)/aib/assets/ai-models/thinking-ma
 import xLight from "@/app/(main)/aib/assets/ai-models/x.svg?url";
 import xDark from "@/app/(main)/aib/assets/ai-models/x_dark.svg?url";
 import zaiLight from "@/app/(main)/aib/assets/ai-models/zai.png";
+import { METAC_COLORS } from "@/constants/colors";
 import type { LeaderboardEntry } from "@/types/scoring";
+import type { ThemeColor } from "@/types/theme";
 
 export type IconLike = StaticImageData | string;
 
@@ -89,7 +91,16 @@ function detectFamily(username: string, model?: string) {
 export type Family = ReturnType<typeof detectFamily>;
 
 export const FAMILY_METADATA: Readonly<
-  Record<Family, { label: string; iconLight?: IconLike; iconDark?: IconLike }>
+  Record<
+    Family,
+    {
+      label: string;
+      iconLight?: IconLike;
+      iconDark?: IconLike;
+      // Fixed chart color; otherwise one is assigned from the option palette
+      color?: ThemeColor;
+    }
+  >
 > = {
   anthropic: {
     label: "Anthropic",
@@ -113,7 +124,11 @@ export const FAMILY_METADATA: Readonly<
   },
   exa: { label: "Exa", iconLight: exaLight },
   minimax: { label: "MiniMax", iconLight: minimaxLight },
-  mistral: { label: "Mistral", iconLight: mistralLight },
+  mistral: {
+    label: "Mistral",
+    iconLight: mistralLight,
+    color: METAC_COLORS["mc-option-light"][14],
+  },
   other: { label: "Other" },
 };
 
