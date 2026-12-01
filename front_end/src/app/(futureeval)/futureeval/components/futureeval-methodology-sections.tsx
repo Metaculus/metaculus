@@ -584,13 +584,14 @@ const FutureEvalMethodologySections: React.FC = () => {
               </span>,
               <span key="ranking">
                 <strong>Rank is the total score:</strong> The leaderboard ranks
-                bots by the sum of their spot peer scores across all questions,
-                and{" "}
+                bots by the sum of their spot peer scores across all questions.
+                Each score is multiplied by its question&apos;s weight first, so
+                some questions count for less than a full question.{" "}
                 <Link
                   href="https://www.metaculus.com/help/scores-faq/#tournament-scores"
                   className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
                 >
-                  prizes are split based on that total
+                  Prizes are split based on that total
                 </Link>
                 .
               </span>,
