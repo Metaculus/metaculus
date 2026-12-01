@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from typing import cast, Iterable, Literal
 
 import sentry_sdk
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import (
     BigIntegerField,
@@ -38,6 +39,7 @@ from utils.the_math.aggregations import (
     METHODS_ALWAYS_INCLUDING_BOTS,
     get_aggregation_history,
 )
+from .aggregate_cache import bump_version, get_cached_aggregated_forecasts
 from .common import get_questions_cutoff
 from ..cache import average_coverage_cache_key
 from ..constants import QuestionStatus
@@ -492,7 +494,7 @@ def get_last_aggregated_forecasts_for_questions(
 
 
 @sentry_sdk.trace
-def get_aggregated_forecasts_for_questions(
+def fetch_aggregated_forecasts_for_questions(
     questions: Iterable[Question],
     group_cutoff: int = None,
     aggregated_forecast_qs: QuerySet[AggregateForecast] | None = None,
@@ -531,6 +533,27 @@ def get_aggregated_forecasts_for_questions(
         forecasts_by_question[question_map[forecast.question_id]].append(forecast)
 
     return forecasts_by_question
+
+
+@sentry_sdk.trace
+def get_aggregated_forecasts_for_questions(
+    questions: Iterable[Question],
+    group_cutoff: int = None,
+    aggregated_forecast_qs: QuerySet[AggregateForecast] | None = None,
+    include_cp_history: bool = False,
+):
+    # Only the default queryset is cached
+    if aggregated_forecast_qs is not None or not settings.AGGREGATE_CACHE_ENABLED:
+        return fetch_aggregated_forecasts_for_questions(
+            questions, group_cutoff, aggregated_forecast_qs, include_cp_history
+        )
+
+    return get_cached_aggregated_forecasts(
+        fetch_aggregated_forecasts_for_questions,
+        questions,
+        group_cutoff=group_cutoff,
+        include_cp_history=include_cp_history,
+    )
 
 
 def get_user_last_forecasts_map(
@@ -649,6 +672,7 @@ def build_question_forecasts(
         AggregateForecast.objects.bulk_update(overwriters, fields, batch_size=50)
         AggregateForecast.objects.filter(id__in=to_delete).delete()
         AggregateForecast.objects.bulk_create(to_create, batch_size=50)
+        transaction.on_commit(lambda: bump_version(question.id))
 
 
 def rebuild_question_aggregations(question: Question):
