@@ -71,7 +71,7 @@ const people: Person[] = [
   {
     userId: 276406,
     name: "Cole Sussmeier",
-    position: "AI Research Engineer",
+    position: "Research Engineer",
     imgSrc: "https://cdn.metaculus.com/about/cole_sussmeier.webp",
     introduction:
       "Prior to joining Metaculus, Cole worked in data science consulting and specialized in time series forecasting. He also won a gold medal in the Bridgewater x Metaculus 2026 forecasting tournament. Cole holds a Master of Science in data analytics from Binghamton University, where he also studied business and mathematics for his bachelor's degree. Cole is passionate about forecasting systems, snowboarding, and factory automation games.",
@@ -102,13 +102,26 @@ const people: Person[] = [
   {
     userId: 228596,
     name: "Ben Wilson",
-    position: "AI Research Engineer",
+    position: "Research Engineer",
     imgSrc: "https://cdn.metaculus.com/Ben-Wilson.webp",
     introduction:
-      "Ben is an AI Research Engineer focused on improving good judgment and forecasting. Currently running FutureEval (https://metaculus.com/futureeval) and working on various research projects for improving AI forecasting and decision making. He has a passion for philosophy and enjoys improvising on the piano.",
+      "Ben is a Research Engineer focused on improving good judgment and forecasting. Currently running FutureEval (https://metaculus.com/futureeval) and working on various research projects for improving AI forecasting and decision making. He has a passion for philosophy and enjoys improvising on the piano.",
     socials: [
       {
         link: "https://www.linkedin.com/in/wilsonbenjamin1000/",
+        platform: "LinkedIn",
+      },
+    ],
+  },
+  {
+    name: "Jaden Earl",
+    position: "Research Engineer",
+    imgSrc: "https://cdn.metaculus.com/about/jaden_earl.webp",
+    introduction:
+      "Jaden is a Research Engineer at Metaculus exploring how forecasts can be made more useful for decision-makers, with a focus on using AI forecasters to map out forecaster reasoning, grade rationales, and make conditional forecasts. Before joining Metaculus, Jaden was a statistician at a hardware startup and a supply chain analyst at Tesla, where he forecast raw material shortages for electric vehicle production. Jaden also tries, sometimes unsuccessfully, to apply behavioral economics and probability theory to his surfing.",
+    socials: [
+      {
+        link: "https://www.linkedin.com/in/jaden-earl/",
         platform: "LinkedIn",
       },
     ],
@@ -353,6 +366,7 @@ const groups: Groups = {
     "Elis Popescu",
     "Hlib Kononenko",
     "Ben Wilson",
+    "Jaden Earl",
     "Nikita Oleinykof",
     "Luke Sabor",
     "Nikitas Angeletos Chrysaitis",
