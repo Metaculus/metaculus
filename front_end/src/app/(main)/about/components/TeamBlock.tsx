@@ -175,7 +175,7 @@ const people: Person[] = [
   },
   {
     name: "Molly Hickman",
-    position: "Technical Product Manager",
+    position: "Senior Manager, Forecasting Partnerships",
     imgSrc: "https://cdn.metaculus.com/molly.webp",
     introduction:
       "Molly is a computer scientist specializing in crowdsourced intelligence. She previously worked at the MITRE Corporation, focusing on testing and evaluation for forecasting projects. At the Forecasting Research Institute, Molly concentrated on developing metrics and methods to identify the most impactful questions. She forecasts as part of the Samotsvety team and as a Pro at INFER.",
