@@ -1,7 +1,8 @@
 import re
 from html import unescape
 
-from django.utils.html import strip_tags
+from django.utils.html import escape, strip_tags
+from django.utils.safestring import SafeString, mark_safe
 from markdown import markdown
 
 from comments.utils import USERNAME_PATTERN
@@ -21,15 +22,35 @@ def beautify_mentions(text: str) -> str:
     return re.sub(r"@\((.*?)\)", r"@\1", text)
 
 
+def _comment_plain_text(text: str) -> str:
+    # remove_markdown leaves entities such as &amp; in place; decode them so the
+    # text is truly plain
+    return unescape(remove_markdown(text))
+
+
+def _truncate_comment_preview(text: str, max_chars: int) -> str:
+    preview = text[:max_chars] + "..." if len(text) > max_chars else text
+    # Replace @(...) with @...
+    return beautify_mentions(preview)
+
+
+def generate_comment_preview_text(text: str, max_chars: int = 80) -> str:
+    """
+    Plain-text preview of a comment, for places that are not HTML, like email subjects.
+    """
+
+    return _truncate_comment_preview(_comment_plain_text(text), max_chars)
+
+
 def generate_email_comment_preview_text(
     text: str, username: str = None, max_chars: int = 80
-) -> tuple[str, bool]:
+) -> tuple[SafeString, bool]:
     """
-    Generate a preview of email comment text with mention highlighting.
+    Generate an HTML preview of email comment text with mention highlighting.
     """
 
     placeholder = "..."
-    text = remove_markdown(text)
+    text = _comment_plain_text(text)
 
     # Find all matches and check for the username mention
     matches = list(re.finditer(USERNAME_PATTERN, text))
@@ -46,10 +67,7 @@ def generate_email_comment_preview_text(
         )
 
     if not mention_match:
-        # No mention found, truncate text if necessary
-        preview_text = text[:max_chars] + placeholder if len(text) > max_chars else text
-        # Replace @(...) with @...
-        return beautify_mentions(preview_text), False
+        return escape(_truncate_comment_preview(text, max_chars)), False
 
     mention = f"@{mention_match.group(1)}"
 
@@ -64,12 +82,14 @@ def generate_email_comment_preview_text(
     if end < len(text):
         preview += placeholder
 
-    # Highlight the mention in the preview
-    preview = re.sub(re.escape(mention), f"<b>{mention}</b>", preview)
+    # Highlight the mention in the escaped preview, so <b> is the only markup in it
+    preview = escape(preview)
+    escaped_mention = escape(mention)
+    preview = preview.replace(escaped_mention, f"<b>{escaped_mention}</b>")
     # Replace @(...) with @...
     preview = beautify_mentions(preview)
 
-    return preview, True
+    return mark_safe(preview), True
 
 
 def _normalise_whitespace_keep_newlines(text: str) -> str:
