@@ -676,7 +676,13 @@ def build_question_forecasts(
         AggregateForecast.objects.bulk_update(overwriters, fields, batch_size=50)
         AggregateForecast.objects.filter(id__in=to_delete).delete()
         AggregateForecast.objects.bulk_create(to_create, batch_size=50)
-        bump_version(question.id)
+        # Only staff read a shadow method that isn't the default, and they bypass
+        # the cache
+        if (
+            aggregation_method not in SHADOW_AGGREGATION_METHODS
+            or aggregation_method == question.default_aggregation_method
+        ):
+            bump_version(question.id)
 
 
 def rebuild_question_aggregations(question: Question):
