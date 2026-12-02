@@ -25,7 +25,7 @@ from utils.models import get_by_pk_or_slug
 from utils.requests import is_internal_request
 from utils.the_math.aggregations import get_aggregations_at_time
 from questions.constants import QuestionStatus
-from questions.models import Forecast, Question
+from questions.models import AggregateForecast, Forecast, Question
 from questions.serializers.common import (
     ForecastWriteSerializer,
     ForecastWithdrawSerializer,
@@ -37,6 +37,7 @@ from questions.serializers.common import (
 )
 from questions.services.forecasts import (
     create_forecast_bulk,
+    get_aggregated_forecasts_for_questions,
     validate_and_create_forecasts,
     withdraw_forecast_bulk,
 )
@@ -61,7 +62,17 @@ def question_detail_api_view(request, pk: int):
             question,
             post=question.get_post(),
             aggregate_forecasts=(
-                question.aggregate_forecasts.order_by("start_time") if with_cp else None
+                get_aggregated_forecasts_for_questions(
+                    [question],
+                    aggregated_forecast_qs=(
+                        AggregateForecast.objects.all()
+                        if request.user.is_staff
+                        else None
+                    ),
+                    include_cp_history=True,
+                ).get(question, [])
+                if with_cp
+                else None
             ),
             current_user=request.user,
             minimize=minimize,
@@ -292,11 +303,13 @@ def bulk_forecast_and_comment_api_view(request):
     now = timezone.now()
     errors = []
 
-    # Validate forecasts and resolve question IDs to Question objects
+    # Validate forecasts and resolve question IDs to Question objects. Questions
+    # the user can't view are left out, so they fail like ones that don't exist
     questions_map = {
         q.pk: q
         for q in Question.objects.filter(
-            pk__in=[f["question"] for f in forecasts_data]
+            pk__in=[f["question"] for f in forecasts_data],
+            post__in=Post.objects.filter_permission(user=user),
         ).select_related("post")
     }
 
@@ -485,7 +498,7 @@ def questions_community_predictions(request) -> Response:
             time=ts,
             aggregation_methods=[method],
             include_stats=True,
-            include_bots=question.include_bots_in_aggregates,
+            include_bots=None,
         )
         agg = aggs.get(method)
 

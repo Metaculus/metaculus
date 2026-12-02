@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Count, QuerySet, Q, F, Exists, OuterRef
 from django.utils import timezone
@@ -9,7 +10,11 @@ from django_better_admin_arrayfield.models.fields import ArrayField
 from sql_util.aggregates import SubqueryAggregate
 
 from questions.constants import QuestionStatus
-from questions.types import AggregationMethod, OptionsHistoryType
+from questions.types import (
+    SHADOW_AGGREGATION_METHODS,
+    AggregationMethod,
+    OptionsHistoryType,
+)
 from scoring.constants import ScoreTypes
 from users.models import User
 from utils.models import TimeStampedModel, TranslatedModel
@@ -306,6 +311,31 @@ class Question(TimeStampedModel, TranslatedModel):  # type: ignore
             and self.open_time >= self.scheduled_resolve_time
         ):
             raise ValidationError("Scheduled Resolve Time must be after open_time")
+
+        if (
+            self.post_id
+            and self.post.curation_status == self.post.CurationStatus.APPROVED
+            and (error := self.get_missing_dates_error())
+        ):
+            raise ValidationError(error)
+
+    def get_missing_dates_error(self) -> str | None:
+        missing = [
+            self._meta.get_field(field).verbose_name
+            for field in (
+                "open_time",
+                "cp_reveal_time",
+                "scheduled_close_time",
+                "scheduled_resolve_time",
+            )
+            if getattr(self, field) is None
+        ]
+
+        if missing:
+            return (
+                f'Approved question "{self.label or self.title}" is missing: '
+                f"{', '.join(missing)}"
+            )
 
     def save(self, **kwargs):
         # Ensure resolution is always null or non-empty string
@@ -701,6 +731,21 @@ class Forecast(models.Model):
         blank=True,
     )
 
+    resilience: float | None = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0.0), MaxValueValidator(1.0)],
+        help_text=(
+            "Optional, forecaster-reported resilience of this forecast: how little "
+            "they expect it to move if they learned more. 0 = no relevant "
+            "information (e.g. a question in a language they can't read, "
+            "forecast 0.5 out of ignorance); 1 = fully informed (e.g. 0.5 on a "
+            "fair coin flip). This is the weight of evidence behind the forecast, "
+            "NOT how extreme or certain the probability is: a 50% forecast can "
+            "have resilience 1 and a 99% forecast can have resilience 0."
+        ),
+    )
+
     class Meta:
         indexes = [
             models.Index(fields=["author", "question", "start_time"]),
@@ -711,6 +756,11 @@ class Forecast(models.Model):
             models.CheckConstraint(
                 check=Q(end_time__isnull=True) | Q(end_time__gt=F("start_time")),
                 name="end_time_after_start_time",
+            ),
+            models.CheckConstraint(
+                check=Q(resilience__isnull=True)
+                | Q(resilience__gte=0.0, resilience__lte=1.0),
+                name="forecast_resilience_between_0_and_1",
             ),
         ]
 
@@ -773,6 +823,13 @@ class Forecast(models.Model):
 class AggregateForecastQuerySet(QuerySet):
     def filter_default_aggregation(self):
         return self.filter(method=F("question__default_aggregation_method"))
+
+    def exclude_shadow_aggregations(self):
+        # A shadow method that is the question's own default isn't a shadow there
+        return self.exclude(
+            Q(method__in=SHADOW_AGGREGATION_METHODS)
+            & ~Q(method=F("question__default_aggregation_method"))
+        )
 
 
 class AggregateForecast(models.Model):

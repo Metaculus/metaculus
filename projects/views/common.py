@@ -1,3 +1,5 @@
+from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponse
 from django.views.decorators.cache import cache_page
 from rest_framework import serializers, status
@@ -7,6 +9,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from comments.models import KeyFactor
+from comments.services.key_factors.deletion import delete_key_factors
 from posts.models import Post
 from posts.serializers import serialize_posts_many_forecast_flow, serialize_post
 from projects.models import Project
@@ -30,7 +34,7 @@ from projects.services.common import (
     get_project_permission_for_user,
     invite_user_to_project,
     get_site_main_project,
-    get_project_timeline_data,
+    get_timeline_data_for_projects,
     get_feed_project_tiles,
 )
 from projects.services.subscriptions import subscribe_project, unsubscribe_project
@@ -41,6 +45,7 @@ from users.services.common import get_users_by_usernames
 from utils.csv_utils import export_data_for_questions
 from utils.models import get_by_pk_or_slug
 from utils.tasks import email_data_task
+from utils.translation import defer_unused_translations
 from utils.views import validate_data_request
 
 
@@ -159,7 +164,7 @@ def tournaments_list_api_view(request: Request):
         request.query_params.get("show_on_services_page")
     )
 
-    qs = (
+    qs = defer_unused_translations(
         get_projects_qs(
             user=request.user,
             permission=permission,
@@ -210,8 +215,7 @@ def feed_project_tiles_api_view(request: Request):
 def minibench_tournaments_api_view(request: Request):
     qs = (
         get_projects_qs(user=request.user)
-        .filter_tournament()
-        .filter(slug__icontains="minibench")
+        .filter_minibench()
         .prefetch_related("primary_leaderboard")
     )
 
@@ -233,7 +237,7 @@ def tournament_by_slug_api_view(request: Request, slug: str):
     data["questions_count_including_subquestions"] = (
         counts["questions_count_including_subquestions"] if counts else 0
     )
-    data["timeline"] = get_project_timeline_data(obj)
+    data["timeline"] = get_timeline_data_for_projects([obj.id]).get(obj.id)
     data["forecasts_count"] = obj.forecasts_count
     data["forecasters_count"] = obj.forecasters_count
     data["followers_count"] = obj.followers_count
@@ -316,9 +320,19 @@ def project_delete_api_view(request: Request, project_id: int):
     permission = get_project_permission_for_user(obj, user=request.user)
     ObjectPermission.can_edit_project(permission, raise_exception=True)
 
-    Question.objects.filter(post__default_project=obj).delete()
-    Post.objects.filter(default_project=obj).delete()
-    obj.delete()
+    # One transaction, so a protected question rolls back the key factor cleanup
+    with transaction.atomic():
+        delete_key_factors(
+            KeyFactor.objects.filter(
+                Q(comment__on_post__default_project=obj)
+                | Q(comment__on_project=obj)
+                | Q(question__post__default_project=obj)
+            )
+        )
+        Question.objects.filter(post__default_project=obj).delete()
+        Post.objects.filter(default_project=obj).delete()
+        obj.delete()
+
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 

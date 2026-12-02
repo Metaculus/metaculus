@@ -11,6 +11,7 @@ from comments.models import Comment, KeyFactor
 from notifications.constants import MailingTags
 from notifications.models import Notification
 from notifications.utils import (
+    generate_comment_preview_text,
     generate_email_comment_preview_text,
     generate_email_notebook_preview_text,
 )
@@ -217,16 +218,9 @@ class NotificationTypeBase:
         mailing_tag: MailingTags = None,
         **kwargs,
     ):
-        """
-        Schedules a notification to be sent using a cron job.
+        """Single choke point for cron notifications; filter recipients here."""
 
-        Convention: this is the single choke point for all cron-scheduled
-        notification types. Inactive users are skipped here rather than in
-        each subclass' callers. Non-scheduled email senders rely on their
-        callers to filter recipient querysets.
-        """
-
-        if not recipient.is_active:
+        if not recipient.is_active or not recipient.email:
             return
 
         # Skip notification sending if it was ignored
@@ -306,7 +300,12 @@ class NotificationTypeSimilarPostsMixin:
                 Post.objects.filter(pk__in=similar_post_ids)
                 .select_related("question")
                 .only(
-                    "id", "title", "forecasters_count", "question__id", "question__type"
+                    "id",
+                    "title",
+                    "forecasters_count",
+                    "question__id",
+                    "question__type",
+                    "question__default_aggregation_method",
                 )
             )
 
@@ -377,21 +376,22 @@ class NotificationNewComments(NotificationTypeSimilarPostsMixin, NotificationTyp
         return _("Questions Have New Comments")
 
     @classmethod
-    def _generate_previews(cls, recipient_username, new_comment_ids: list[int]):
-        """
-        Extracts comments list from new_comment_ids
-        """
-
-        comments = (
-            (
-                Comment.objects.filter(is_soft_deleted=False)
-                .filter(pk__in=new_comment_ids)
-                .order_by("-created_at")
-            )
+    def _get_comments(cls, new_comment_ids: list[int]) -> list[Comment]:
+        return list(
+            Comment.objects.filter(is_soft_deleted=False, pk__in=new_comment_ids)
+            .order_by("-created_at")
             .select_related("author", "on_post")
-            .only("id", "text", "author__username", "on_post__title")
+            .only(
+                "id",
+                "text",
+                "author__username",
+                "on_post__title",
+                "on_post__notebook_id",
+            )
         )
 
+    @classmethod
+    def _generate_previews(cls, recipient_username, comments: list[Comment]):
         data = []
 
         for comment in comments:
@@ -439,18 +439,18 @@ class NotificationNewComments(NotificationTypeSimilarPostsMixin, NotificationTyp
         serialized_notifications = []
 
         for post_id, params in cls._merge_notifications_params(notifications).items():
+            comments = cls._get_comments(params["new_comment_ids"])
             preview_comments = cls._generate_previews(
-                recipient.username, params["new_comment_ids"]
+                recipient.username, comments[: cls.comments_to_display]
             )
 
-            # Limit total comments
-            comments_count = len(preview_comments)
+            comments_count = len(comments)
             read_more_count = comments_count - cls.comments_to_display
 
             serialized_notifications.append(
                 {
                     **params,
-                    "comments": preview_comments[: cls.comments_to_display],
+                    "comments": preview_comments,
                     "comments_count": comments_count,
                     "read_more_count": read_more_count if read_more_count > 0 else 0,
                 }
@@ -764,7 +764,7 @@ def send_comment_report_notification_to_staff(
         [x.email for x in recipients],
         _(
             f"Comment report: {comment.author.username} - "
-            f"{generate_email_comment_preview_text(comment.text, max_chars=40)[0]}"
+            f"{generate_comment_preview_text(comment.text, max_chars=40)}"
         ),
         "emails/comment_report.html",
         context={
@@ -777,7 +777,7 @@ def send_comment_report_notification_to_staff(
                 )[0],
                 "comment_url": build_post_comment_url(comment.on_post, comment.id),
                 "reporter": reporter,
-                "reason": reason,
+                "reason": CommentReportType(reason).label,
             },
         },
     )
@@ -797,7 +797,7 @@ def send_key_factor_report_notification_to_staff(
         [x.email for x in recipients],
         _(
             f"Key Factor report: {comment.author.username} - "
-            f"{generate_email_comment_preview_text(key_factor.get_label(), max_chars=40)[0]}"
+            f"{generate_comment_preview_text(key_factor.get_label(), max_chars=40)}"
         ),
         "emails/key_factor_report.html",
         context={
@@ -807,7 +807,7 @@ def send_key_factor_report_notification_to_staff(
                 "key_factor": key_factor,
                 "comment_url": build_post_comment_url(comment.on_post, comment.id),
                 "reporter": reporter,
-                "reason": reason,
+                "reason": CommentReportType(reason).label,
             },
         },
     )

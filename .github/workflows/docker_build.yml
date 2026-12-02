@@ -71,6 +71,20 @@ on:
         type: string
         default: "release dramatiq_worker django_cron web"
 
+      # Build a commit other than the triggering one. PR previews pass the
+      # PR's head here, because PR Preview Maintenance dispatches from main.
+      commit_sha:
+        description: "Commit to build (defaults to the triggering commit)"
+        required: false
+        type: string
+        default: ""
+
+      branch:
+        description: "Branch for tags and cache scope (defaults to the triggering branch)"
+        required: false
+        type: string
+        default: ""
+
     outputs:
       image_name:
         description: "Full image name (without tag)"
@@ -115,12 +129,44 @@ jobs:
       heroku_targets: ${{ inputs.heroku_targets }}
 
     steps:
+      # Take scripts from the commit this workflow file came from, not the one
+      # being built: a PR branch can predate a script. The code checkout below
+      # turns sparse mode off and replaces these files.
+      - name: Checkout workflow scripts
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Compute image name and branch prefix
+        id: vars
+        env:
+          BRANCH_REF: ${{ inputs.branch || github.head_ref || github.ref_name }}
+          # Use PR branch HEAD for PRs, otherwise default SHA
+          COMMIT_SHA: ${{ inputs.commit_sha || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Image name must be lowercase for ghcr.io
+          IMAGE_NAME="ghcr.io/${{ github.repository }}"
+          IMAGE_NAME_LOWER="$(printf '%s' "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+          echo "image_name=${IMAGE_NAME_LOWER}" >> $GITHUB_OUTPUT
+
+          # Compute branch prefix for SHA tag
+          # - For PRs: use head_ref (source branch)
+          # - For pushes: use ref_name
+          BRANCH_SLUG="$(bash .github/scripts/slugify_branch.sh "$BRANCH_REF" 60)"
+          echo "branch_slug=${BRANCH_SLUG}" >> $GITHUB_OUTPUT
+          echo "Branch slug: ${BRANCH_SLUG}"
+
+          # Short SHA for tags (7 chars, matching git's default)
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
+          echo "commit_sha=${COMMIT_SHA}" >> $GITHUB_OUTPUT
+
       - name: Checkout code
         uses: actions/checkout@v6
         with:
           # Use PR branch HEAD (not merge commit) for consistent caching
           # Falls back to github.sha for non-PR events (push, workflow_dispatch)
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.commit_sha || github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -139,30 +185,6 @@ jobs:
           registry: registry.heroku.com
           username: _
           password: ${{ secrets.HEROKU_API_KEY }}
-
-      - name: Compute image name and branch prefix
-        id: vars
-        env:
-          BRANCH_REF: ${{ github.head_ref || github.ref_name }}
-          # Use PR branch HEAD for PRs, otherwise default SHA
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          # Image name must be lowercase for ghcr.io
-          IMAGE_NAME="ghcr.io/${{ github.repository }}"
-          IMAGE_NAME_LOWER="$(printf '%s' "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
-          echo "image_name=${IMAGE_NAME_LOWER}" >> $GITHUB_OUTPUT
-
-          # Compute branch prefix for SHA tag
-          # - For PRs: use head_ref (source branch)
-          # - For pushes: use ref_name
-          BRANCH_SLUG="$(bash .github/scripts/slugify_branch.sh "$BRANCH_REF" 60)"
-          echo "branch_slug=${BRANCH_SLUG}" >> $GITHUB_OUTPUT
-          echo "Branch slug: ${BRANCH_SLUG}"
-
-          # Short SHA for tags (7 chars, matching git's default)
-          SHORT_SHA="${COMMIT_SHA:0:7}"
-          echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
-          echo "commit_sha=${COMMIT_SHA}" >> $GITHUB_OUTPUT
 
       # Use docker/metadata-action for tag generation and OCI labels
       # See: https://github.com/docker/metadata-action
@@ -188,11 +210,14 @@ jobs:
 
       - name: Compute cache scope
         id: cache
+        env:
+          # A preview dispatched from main must not write the main cache
+          TARGET_BRANCH: ${{ inputs.branch || github.ref_name }}
         run: |
           BRANCH_SLUG="${{ steps.vars.outputs.branch_slug }}"
 
           # Determine if this is the main branch (writes to main cache)
-          if [ "${{ github.ref_name }}" = "main" ] || [ "${{ github.ref_name }}" = "master" ]; then
+          if [ "${TARGET_BRANCH}" = "main" ] || [ "${TARGET_BRANCH}" = "master" ]; then
             echo "cache_write_tag=buildcache-main" >> $GITHUB_OUTPUT
           else
             echo "cache_write_tag=buildcache-${BRANCH_SLUG}" >> $GITHUB_OUTPUT

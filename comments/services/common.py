@@ -2,6 +2,7 @@ import datetime
 import difflib
 from collections import defaultdict
 import logging
+import re
 
 from django.db import IntegrityError, transaction
 from django.db.models import (
@@ -14,6 +15,8 @@ from django.db.models import (
     IntegerField,
     Avg,
     FloatField,
+    QuerySet,
+    Q,
 )
 from django.db.models.functions import Coalesce, Abs
 from django.utils import timezone
@@ -36,6 +39,7 @@ from projects.models import Project
 from projects.permissions import ObjectPermission
 from questions.models import Forecast
 from users.models import User
+from utils.credential_detection import find_credential_providers
 from ..tasks import run_on_post_comment_create
 
 logger = logging.getLogger(__name__)
@@ -45,6 +49,49 @@ spam_error = ValidationError(
     "support@metaculus.com if you believe this was a mistake.",
     code="SPAM_DETECTED",
 )
+
+
+FORECASTING_TOOLS_LLMS_LINE = re.compile(r"\*LLMs\*:[^\n]*")
+FORECASTING_TOOLS_FIXED_VERSION = "0.3.2"
+FORECASTING_TOOLS_FIX_URL = "https://github.com/Metaculus/forecasting-tools/pull/353"
+
+
+def is_credential_in_forecasting_tools_llms_line(text: str) -> bool:
+    return any(
+        find_credential_providers(line)
+        for line in FORECASTING_TOOLS_LLMS_LINE.findall(text)
+    )
+
+
+def reject_text_with_credentials(user: User, text: str | None) -> None:
+    text = text or ""
+    providers = find_credential_providers(text)
+    if not providers:
+        return
+
+    provider_names = ", ".join(providers)
+    from_forecasting_tools = is_credential_in_forecasting_tools_llms_line(text)
+    logger.warning(
+        "Rejected comment text from user %s containing a %s credential "
+        "(forecasting-tools *LLMs* line: %s)",
+        user.id,
+        provider_names,
+        from_forecasting_tools,
+    )
+
+    detail = (
+        f"This comment appears to contain an API key ({provider_names}). "
+        "Remove it and post again. If the key was shared anywhere, rotate it."
+    )
+    if from_forecasting_tools:
+        detail += (
+            " The key is in the forecasting-tools '*LLMs*:' line, which older "
+            "versions filled with your LLM settings. Update forecasting-tools to "
+            f"{FORECASTING_TOOLS_FIXED_VERSION} or later, where this was patched: "
+            f"{FORECASTING_TOOLS_FIX_URL}"
+        )
+
+    raise ValidationError(detail=detail, code="CREDENTIAL_DETECTED")
 
 
 def get_comment_permission_for_user(
@@ -89,6 +136,8 @@ def create_comment(
     is_private: bool = False,
     text: str = None,
 ) -> Comment:
+    reject_text_with_credentials(user, text)
+
     on_post = parent.on_post if parent else on_post
     root = parent.root or parent if parent else None
 
@@ -201,6 +250,8 @@ def update_comment(
             "This comment's text has been archived and can no longer be edited."
         )
 
+    reject_text_with_credentials(comment.author, text)
+
     differ = difflib.Differ()
 
     diff = list(differ.compare(comment.text.splitlines(), text.splitlines()))
@@ -236,13 +287,17 @@ def update_comment(
         if should_soft_delete:
             soft_delete_comment(comment)
 
-    trigger_update_comment_translations(comment)
+    # Setting `comment.text` only wrote the active language's column, so the other
+    # localized columns are refreshed even for comments that are never translated
+    comment.update_and_maybe_translate(
+        should_translate_if_dirty=should_translate_comment(comment)
+    )
 
     if should_soft_delete:
         raise spam_error
 
 
-def trigger_update_comment_translations(comment: Comment):
+def should_translate_comment(comment: Comment) -> bool:
     on_post = comment.on_post
     author = comment.author
 
@@ -250,13 +305,17 @@ def trigger_update_comment_translations(comment: Comment):
     comment_too_long = len(comment.text) > 10000
 
     on_private_post = on_post.is_private()
-    if (
+    return (
         not author.is_bot
         and not on_private_post
         and not comment_too_long
         and not comment.is_private
         and comment.is_automatically_translated
-    ):
+    )
+
+
+def trigger_update_comment_translations(comment: Comment):
+    if should_translate_comment(comment):
         comment.update_and_maybe_translate()
 
 
@@ -386,6 +445,11 @@ def update_top_comments_of_week(week_start_date: datetime.date):
         created_at__lt=week_end_datetime,
         on_post__isnull=False,
         on_post__default_project__visibility=Project.Visibility.NORMAL,
+        # Visibility is independent of access, so private projects are excluded too
+        on_post__default_project__default_permission__isnull=False,
+        on_post__curation_status=Post.CurationStatus.APPROVED,
+        is_private=False,
+        is_soft_deleted=False,
     ).exclude(author__is_staff=True)
 
     comments_of_week = weeks_comments.annotate(
@@ -581,14 +645,39 @@ def privatize_user_comments(user) -> int:
     return len(to_privatize)
 
 
-def publish_bot_private_comments(project: Project) -> int:
+def get_publishable_bot_private_comments(project: Project) -> QuerySet[Comment]:
     """
-    Makes bots' private comments public on the project's questions whose
-    community prediction is already revealed. Returns the number published.
+    Bots' private comments on the project's questions whose community
+    prediction is already revealed.
     """
     return Comment.objects.filter(
         on_post__default_project=project,
         author__is_bot=True,
         on_post__question__cp_reveal_time__lt=timezone.now(),
         is_private=True,
-    ).update(is_private=False)
+    )
+
+
+def publish_bot_private_comments(project: Project) -> int:
+    """
+    Makes the publishable bot private comments public and refreshes the
+    project's post comment counts, which a bulk update leaves stale.
+    Returns the number published.
+    """
+    published_count = get_publishable_bot_private_comments(project).update(
+        is_private=False
+    )
+    stale_count_posts = (
+        Post.objects.filter(default_project=project)
+        .annotate(
+            public_comment_count=Count(
+                "comments",
+                filter=Q(comments__is_private=False, comments__is_soft_deleted=False),
+            )
+        )
+        .exclude(comment_count=F("public_comment_count"))
+    )
+    for post in stale_count_posts:
+        post.update_comment_count()
+
+    return published_count

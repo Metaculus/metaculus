@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 
 import { buildMarkdownRewrites } from "./src/agent_markdown/routes.mjs";
@@ -76,8 +76,18 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: "/aib/contest-rules/",
+        destination: "/notebooks/28751/futureeval-competition-rules/",
+        permanent: true,
+      },
+      {
         source: "/pro-forecasters",
         destination: "/services/pro-forecasters/",
+        permanent: true,
+      },
+      {
+        source: "/security.txt",
+        destination: "/.well-known/security.txt",
         permanent: true,
       },
     ];

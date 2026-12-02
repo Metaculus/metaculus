@@ -1,11 +1,12 @@
 from admin_auto_filters.filters import AutocompleteFilterFactory
+from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse, path
-from django.utils.html import format_html
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html, format_html_join
 
 from posts.models import Post, Notebook
 from posts.services.common import soft_delete_post, trigger_update_post_translations
@@ -14,14 +15,30 @@ from posts.tasks import run_post_generate_history_snapshot
 from projects.models import Project
 from projects.services.subscriptions import notify_post_added_to_project
 from questions.models import Question
-from questions.services.forecasts import build_question_forecasts
+from questions.services.forecasts import rebuild_question_aggregations
 from utils.csv_utils import export_all_data_for_questions
 from utils.models import CustomTranslationAdmin
 from utils.translation import automatic_translations_enabled
 
 
+class PostAdminForm(forms.ModelForm):
+    class Meta:
+        model = Post
+        fields = "__all__"
+
+    def _post_clean(self):
+        super()._post_clean()
+
+        # self.instance holds the submitted values only after _post_clean
+        try:
+            self.instance.validate_approved_questions_dates()
+        except ValidationError as e:
+            self.add_error(None, e)
+
+
 @admin.register(Post)
 class PostAdmin(CustomTranslationAdmin):
+    form = PostAdminForm
     list_display = [
         "title",
         "author",
@@ -67,35 +84,33 @@ class PostAdmin(CustomTranslationAdmin):
         explanation = explain_post_hotness(obj)
 
         def render_components(items):
-            html = ["<ul style='margin-left: 0;'>"]
+            rows = []
             for comp in items or []:
                 score = comp.get("score", None)
-                html.append("<li style='list-style: disc;'>")
+                row = format_html("<strong>{}</strong>", comp.get("label", ""))
 
                 if isinstance(score, (int, float)):
-                    html.append(
-                        f"<strong>{comp.get('label', '')}</strong>: {score:.2f}"
-                    )
-                else:
-                    html.append(f"<strong>{comp.get('label', '')}</strong>")
+                    row = format_html("{}: {}", row, f"{score:.2f}")
 
                 # NEW: prefer 'children' (new schema), fallback to 'components' (old)
                 children = comp.get("children") or comp.get("components")
                 if children:
-                    html.append(render_components(children))
+                    row = format_html("{}{}", row, render_components(children))
 
-                html.append("</li>")
-            html.append("</ul>")
-            return "".join(html)
+                rows.append((row,))
 
-        components_html = render_components(explanation.get("components", []))
+            return format_html(
+                "<ul style='margin-left: 0;'>{}</ul>",
+                format_html_join("", "<li style='list-style: disc;'>{}</li>", rows),
+            )
 
-        full_html = f"""
-            <p><strong>Total Hotness:</strong> {explanation.get("hotness", 0):.2f}</p>
-            <p><strong>Components:</strong></p>
-            {components_html}
-        """
-        return mark_safe(full_html)
+        return format_html(
+            "<p><strong>Total Hotness:</strong> {}</p>"
+            "<p><strong>Components:</strong></p>"
+            "{}",
+            f"{explanation.get('hotness', 0):.2f}",
+            render_components(explanation.get("components", [])),
+        )
 
     hotness_explanation.short_description = "Hotness Explanation"
 
@@ -179,7 +194,7 @@ class PostAdmin(CustomTranslationAdmin):
     def rebuild_aggregation_history(self, request, queryset: QuerySet[Post]):
         for post in queryset:
             for question in post.get_questions():
-                build_question_forecasts(question)
+                rebuild_question_aggregations(question)
 
     def mark_as_deleted(self, request, queryset: QuerySet[Post]):
         updated = 0
@@ -229,6 +244,7 @@ class PostAdmin(CustomTranslationAdmin):
             old_default_project_id = form.initial.get("default_project")
 
         super().save_model(request, obj, form, change)
+        obj.sync_question_post_fk()
 
         if (
             old_default_project_id is not None

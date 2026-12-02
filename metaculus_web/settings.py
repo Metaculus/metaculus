@@ -88,6 +88,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "utils.middlewares.HealthCheckMiddleware",
+    "utils.db_egress.DbEgressSamplingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -102,6 +103,7 @@ MIDDLEWARE = [
     "utils.middlewares.middleware_alpha_access_check",
     "utils.middlewares.AuthenticationRequiredMiddleware",
     "utils.middlewares.IsStaffQueryParamRequiredMiddleware",
+    "utils.middlewares.ShadowAggregationsMiddleware",
 ]
 
 if DEBUG:
@@ -140,7 +142,11 @@ WSGI_APPLICATION = "metaculus_web.wsgi.application"
 
 DATABASES = {
     "default": {
-        **dj_database_url.config(conn_max_age=600, default="postgres:///metaculus"),
+        **dj_database_url.config(
+            conn_max_age=600,
+            default="postgres:///metaculus",
+            engine="utils.db_backend",
+        ),
     },
 }
 
@@ -522,6 +528,9 @@ SHELL_PLUS_IMPORTS = [
     "from datetime import datetime, timedelta, timezone as dt_timezone",
 ]
 
+# Fraction of requests logging DB wire bytes per query shape, see utils/db_egress.py
+DB_EGRESS_SAMPLE_RATE = float(os.environ.get("DB_EGRESS_SAMPLE_RATE", 0))
+
 # Sentry config
 SENTRY_DNS = os.environ.get("SENTRY_DNS")
 SENTRY_SAMPLE_RATE = float(os.environ.get("SENTRY_SAMPLE_RATE", 0.15))
@@ -646,4 +655,20 @@ CHECK_FOR_SPAM_IN_COMMENTS_AND_POSTS = (
 
 WEEKLY_TOP_COMMENTS_SEND_EMAILS = (
     os.environ.get("WEEKLY_TOP_COMMENTS_SEND_EMAILS", "false").lower() == "true"
+)
+
+FUTUREEVAL_COMMENT_REMINDERS_SEND_EMAILS = (
+    os.environ.get("FUTUREEVAL_COMMENT_REMINDERS_SEND_EMAILS", "false").lower()
+    == "true"
+)
+
+# Kill switch for building aggregations that shadow the default one (see
+# questions.types.SHADOW_AGGREGATION_METHODS) without being shown to users
+SHADOW_AGGREGATIONS_ENABLED = (
+    os.environ.get("SHADOW_AGGREGATIONS_ENABLED", "false").lower() == "true"
+)
+
+# Caches aggregate forecast rows in the default cache
+AGGREGATE_CACHE_ENABLED = (
+    os.environ.get("AGGREGATE_CACHE_ENABLED", "true").lower() == "true"
 )

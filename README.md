@@ -127,7 +127,7 @@ cd front_end
 nvm install
 nvm use
 ```
-This will automatically use the version specified in `front_end/.nvmrc` (currently 24.12.0).
+This will automatically use the version specified in `front_end/.nvmrc` (currently 24.22.3).
 Then install Bun:
 ```bash
 curl -fsSL https://bun.com/install | bash
@@ -244,32 +244,6 @@ By default, we use the Mailgun provider.
 
 
 # Bug Bounty
-Our bug bounty system classifies vulnerabilities as one of the following:
-- hard to exploit 
-	- i.e. it would take hundreds of hours of expensive compute and luck
-	- e.g. doing a DDOS attack and repeatedly accessing a specific endpoint leads to an error log being returned by the endpoint. In 1/100 cases that log might contain a user password. 
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability, the rules of engagement, and bounty payouts.
 
-- easy to exploit 
-	- i.e. it can be done reliably and in a short amount of time
-	- e.g. the user admin with password admin can access the admin panel
-
-- limited in scope 
-	- i.e. it would have only minimal effects on privacy/security
-	- e.g. you can see private first and last name data from all users that have created tournaments 
-
-- broad in scope 
-	- i.e. it would affect most users and leak significant amounts of information—or give a lot of control to the attacker. 
-	- e.g. you can inspect the HTML of user profile pages and see the user's password in plain text
-
-Bounty payouts: 
-- Vulnerabilities that are hard to exploit and limited in scope: $200
-- Vulnerabilities that are hard to exploit, but broad in scope—or that are limited in scope, but easy to exploit: $400
-- Vulnerabilities that are easy to exploit and broad in scope: $2000
-
-Please email all such vulnerabilities to: `support [at] metaculus [.com]` with the subject `Security Vulnerability`
-
-Note: This bug bounty system begins September 10th, 2024. Before that point we will still award $100 for security vulnerabilities, but we expect an internal audit to catch most of these.
-
-Note: The first reporter receives the bounty. If multiple reports occur within a few minutes of each other, the prize will be split.
-
-Note: Making the exploit public will annul the bounty.
+Do not test against our live systems without contacting us first. Report privately to `support [at] metaculus [.com]` with the subject `Security Vulnerability`.

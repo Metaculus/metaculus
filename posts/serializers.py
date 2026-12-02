@@ -2,7 +2,7 @@ import logging
 from typing import Union, Iterable
 
 from django.db import models
-from django.db.models import QuerySet
+from django.db.models import Prefetch, QuerySet
 from django.template.defaultfilters import slugify
 from django.utils import timezone
 from rest_framework import serializers
@@ -47,6 +47,7 @@ from questions.services.movement import (
 )
 from users.models import User
 from utils.dtypes import flatten, generate_map_from_list
+from utils.translation import defer_unused_translations
 from utils.serializers import SerializerKeyLookupMixin
 from .models import Notebook, Post, PostSubscription, PostUserSnapshot
 from .utils import get_post_slug
@@ -255,7 +256,11 @@ class PostFilterSerializer(SerializerKeyLookupMixin, serializers.Serializer):
             raise ValidationError("Project does not exist")
 
     def validate_news_type(self, values: list[str]):
-        news_types = Project.objects.filter_news_category().filter(slug__in=values)
+        news_types = (
+            Project.objects.filter_news_category()
+            .filter(slug__in=values)
+            .only("id", "slug")
+        )
         slugs = {obj.slug for obj in news_types}
 
         for value in values:
@@ -277,7 +282,11 @@ class PostFilterSerializer(SerializerKeyLookupMixin, serializers.Serializer):
             raise ValidationError("Community does not exist")
 
     def validate_leaderboard_tags(self, values: list[str]):
-        tags = Project.objects.filter_leaderboard_tags().filter(slug__in=values)
+        tags = (
+            Project.objects.filter_leaderboard_tags()
+            .filter(slug__in=values)
+            .only("id", "slug")
+        )
         slugs = {obj.slug for obj in tags}
 
         for value in values:
@@ -467,6 +476,41 @@ def serialize_post(
     return serialized_data
 
 
+def exclude_conditionals_with_hidden_questions(
+    posts: list[Post], user: User | None
+) -> list[Post]:
+    """
+    A conditional embeds its condition and child questions, which live on other
+    posts, so it's only shown to users who can view both of those posts
+    """
+
+    linked_post_ids = {
+        question.post_id
+        for post in posts
+        if post.conditional_id
+        for question in (post.conditional.condition, post.conditional.condition_child)
+    }
+
+    if not linked_post_ids:
+        return posts
+
+    visible_post_ids = set(
+        Post.objects.filter_permission(user=user)
+        .filter(id__in=linked_post_ids)
+        .values_list("id", flat=True)
+    )
+
+    return [
+        post
+        for post in posts
+        if not post.conditional_id
+        or (
+            post.conditional.condition.post_id in visible_post_ids
+            and post.conditional.condition_child.post_id in visible_post_ids
+        )
+    ]
+
+
 def serialize_post_many(
     posts: Union[QuerySet[Post], list[Post], list[int] | set[int]],
     with_cp: bool = False,
@@ -480,6 +524,8 @@ def serialize_post_many(
     include_conditional_cps: bool = False,
     include_average_scores: bool = False,
     include_user_forecasts: bool = False,
+    include_coherence: bool = True,
+    include_cp_scores: bool = True,
 ) -> list[dict]:
     current_user = (
         current_user if current_user and not current_user.is_anonymous else None
@@ -489,22 +535,33 @@ def serialize_post_many(
 
     qs = (
         qs.annotate_user_permission(user=current_user)
-        .prefetch_questions()
-        .select_related(
-            "conditional__condition__post",
-            "conditional__condition_child__post",
-            "default_project__primary_leaderboard",
-            "author",
-            "notebook",
+        .prefetch_questions(with_condition_posts=True)
+        .prefetch_related(
+            Prefetch(
+                "notebook", queryset=defer_unused_translations(Notebook.objects.all())
+            ),
+            Prefetch("author", queryset=User.objects.only("id", "username")),
+            Prefetch("coauthors", queryset=User.objects.only("id", "username")),
+            Prefetch(
+                "default_project",
+                queryset=defer_unused_translations(
+                    Project.objects.select_related("primary_leaderboard")
+                ),
+            ),
         )
-        .prefetch_related("coauthors")
     )
+    qs = defer_unused_translations(qs, "question")
 
     if current_user:
         qs = qs.annotate_user_vote(current_user)
 
     if with_cp:
-        qs = qs.prefetch_questions_scores()
+        # Staff always get shadow aggregations and their scores, so the question
+        # page can flip to them without a request
+        qs = qs.prefetch_questions_scores(
+            include_shadow_aggregations=bool(current_user and current_user.is_staff),
+            empty=not include_cp_scores,
+        )
 
         if current_user and include_user_forecasts:
             qs = qs.prefetch_user_forecasts(current_user.id)
@@ -517,6 +574,7 @@ def serialize_post_many(
 
     # Restore the original ordering
     posts = sorted(qs.all(), key=lambda obj: ids.index(obj.id))
+    posts = exclude_conditionals_with_hidden_questions(posts, current_user)
     aggregate_forecasts = {}
     questions = flatten([p.get_questions() for p in posts])
 
@@ -534,6 +592,13 @@ def serialize_post_many(
             questions,
             group_cutoff=group_cutoff,
             include_cp_history=include_cp_history,
+            # Staff always get shadow aggregations, so the question page can
+            # flip to them without a request
+            aggregated_forecast_qs=(
+                AggregateForecast.objects.all()
+                if current_user and current_user.is_staff
+                else None
+            ),
         )
 
     comment_key_factors_map = {}
@@ -545,20 +610,22 @@ def serialize_post_many(
             serialize_key_factors_many(
                 KeyFactor.objects.for_posts(posts)
                 .filter_active()
+                .filter_public_comments()
                 .order_by("-votes_score"),
                 current_user=current_user,
             ),
             key=lambda x: x["post"]["id"],
         )
 
-        if current_user:
-            coherence_links_map = serialize_coherence_links_questions_map(
+        if include_coherence:
+            if current_user:
+                coherence_links_map = serialize_coherence_links_questions_map(
+                    questions, current_user
+                )
+
+            coherence_link_aggs_map = serialize_aggregate_coherence_links_questions_map(
                 questions, current_user
             )
-
-        coherence_link_aggs_map = serialize_aggregate_coherence_links_questions_map(
-            questions, current_user
-        )
 
     question_movements = {}
     if include_movements:
@@ -709,6 +776,7 @@ def serialize_posts_many_forecast_flow(
         Post.objects.filter(id__in=ids).prefetch_questions(),
         key=lambda obj: ids.index(obj.id),
     )
+    posts = exclude_conditionals_with_hidden_questions(posts, current_user)
 
     questions = flatten([p.get_questions() for p in posts])
     now = timezone.now()

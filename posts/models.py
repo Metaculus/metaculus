@@ -1,5 +1,6 @@
 from itertools import chain
 
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.db.models import (
@@ -29,8 +30,10 @@ from questions.models import (
     GroupOfQuestions,
     Forecast,
 )
+from questions.types import SHADOW_AGGREGATION_METHODS
 from scoring.models import Score, ArchivedScore
 from users.models import User
+from utils.db_backend import DeferredByDefaultMixin, deferred_by_default
 from utils.models import TimeStampedModel, TranslatedModel
 
 
@@ -84,26 +87,47 @@ class PostQuerySet(models.QuerySet):
 
         return self.prefetch_related(*prefetches)
 
-    def prefetch_questions(self):
-        return self.prefetch_related(
-            # Group Of Questions
-            "group_of_questions__questions__group"
-        ).select_related(
-            "question",
-            # Conditional
-            "conditional__condition",
-            "conditional__condition_child",
-            "conditional__question_yes",
-            "conditional__question_no",
+    def prefetch_questions(self, with_condition_posts: bool = False):
+        conditionals = Conditional.objects.select_related(
+            "condition", "condition_child", "question_yes", "question_no"
         )
 
-    def prefetch_questions_scores(self):
+        if with_condition_posts:
+            conditionals = conditionals.select_related(
+                "condition__post", "condition_child__post"
+            )
+
+        return self.select_related("question").prefetch_related(
+            # Must precede every other conditional__* lookup
+            Prefetch("conditional", queryset=conditionals),
+            # Group Of Questions
+            "group_of_questions__questions__group",
+        )
+
+    def prefetch_questions_scores(
+        self, include_shadow_aggregations: bool = False, empty: bool = False
+    ):
+        """Prefetches the questions' scores for their default aggregation method,
+        and for the shadow aggregation methods if `include_shadow_aggregations`
+        (staff only, so the question page can show either).
+        `empty` caches no scores without a query, so serializers skip them."""
+        scores_filter = Q(aggregation_method=F("question__default_aggregation_method"))
+        if include_shadow_aggregations:
+            scores_filter |= Q(aggregation_method__in=SHADOW_AGGREGATION_METHODS)
+        scores = Score.objects.none() if empty else Score.objects.all()
         question_relations = [
             "question",
             "conditional__question_yes",
             "conditional__question_no",
             "group_of_questions__questions",
         ]
+        if empty:
+            # Conditional serialization also reads these questions' scores, which
+            # the default path loads lazily
+            question_relations += [
+                "conditional__condition",
+                "conditional__condition_child",
+            ]
 
         return self.prefetch_related(
             *chain.from_iterable(
@@ -111,15 +135,11 @@ class PostQuerySet(models.QuerySet):
                     [
                         Prefetch(
                             f"{rel}__scores",
-                            Score.objects.filter(
-                                aggregation_method=F(
-                                    "question__default_aggregation_method"
-                                )
-                            ),
+                            scores.filter(scores_filter),
                         ),
                         Prefetch(
                             f"{rel}__archived_scores",
-                            Score.objects.filter(
+                            scores.filter(
                                 aggregation_method=F(
                                     "question__default_aggregation_method"
                                 )
@@ -307,10 +327,7 @@ class PostQuerySet(models.QuerySet):
     # Permissions
     #
     def annotate_user_permission(self, user: User = None):
-        from projects.services.common import get_site_main_project
-
         user_id = user.id if user else None
-        site_main_project = get_site_main_project()
 
         # Annotate with user-specific permission or project's default permission
         qs = self.annotate(
@@ -364,7 +381,7 @@ class PostQuerySet(models.QuerySet):
                 Q(_user_permission__isnull=False)
                 & (
                     (
-                        Q(default_project_id=site_main_project.pk)
+                        Q(default_project__type=Project.ProjectTypes.SITE_MAIN)
                         & Q(curation_status=Post.CurationStatus.PENDING)
                     )
                     | Q(
@@ -496,9 +513,7 @@ class PostQuerySet(models.QuerySet):
         )
 
 
-class PostManager(models.Manager.from_queryset(PostQuerySet)):
-    def get_queryset(self) -> PostQuerySet:
-        return super().get_queryset().defer("embedding_vector")
+PostManager = models.Manager.from_queryset(PostQuerySet)
 
 
 class Notebook(TranslatedModel):
@@ -515,7 +530,7 @@ class Notebook(TranslatedModel):
         return f"Notebook for {self.post} by {self.post.author}"
 
 
-class Post(TimeStampedModel, TranslatedModel):  # type: ignore
+class Post(DeferredByDefaultMixin, TimeStampedModel, TranslatedModel):  # type: ignore
     # typing
     id: int
     votes: QuerySet["Vote"]
@@ -603,11 +618,13 @@ class Post(TimeStampedModel, TranslatedModel):  # type: ignore
     )
     resolved = models.BooleanField(default=False, editable=False)
 
-    embedding_vector = VectorField(
-        help_text="Vector embeddings of the Post content",
-        null=True,
-        blank=True,
-        editable=False,
+    embedding_vector = deferred_by_default(
+        VectorField(
+            help_text="Vector embeddings of the Post content",
+            null=True,
+            blank=True,
+            editable=False,
+        )
     )
 
     preview_image_generated_at = models.DateTimeField(null=True, blank=True)
@@ -750,6 +767,8 @@ class Post(TimeStampedModel, TranslatedModel):  # type: ignore
                     [
                         self.conditional.condition.open_time,
                         self.conditional.condition_child.open_time,
+                        self.conditional.question_yes.open_time,
+                        self.conditional.question_no.open_time,
                     ],
                 ),
                 default=None,
@@ -944,6 +963,19 @@ class Post(TimeStampedModel, TranslatedModel):  # type: ignore
         exclude.add("embedding_vector")
 
         return super().clean_fields(exclude=exclude)
+
+    def validate_approved_questions_dates(self):
+        if self.curation_status != self.CurationStatus.APPROVED:
+            return
+
+        errors = [
+            error
+            for question in self.get_questions()
+            if (error := question.get_missing_dates_error())
+        ]
+
+        if errors:
+            raise ValidationError(errors)
 
     def is_private(self):
         return self.default_project.default_permission is None

@@ -20,8 +20,13 @@ from questions.models import (
 )
 from questions.serializers.aggregate_forecasts import serialize_question_aggregations
 from questions.services.multiple_choice_handlers import get_all_options_from_history
-from questions.types import OptionsHistoryType, QuestionMovement
+from questions.types import (
+    SHADOW_AGGREGATION_METHODS,
+    OptionsHistoryType,
+    QuestionMovement,
+)
 from users.models import User
+from utils.middlewares import shows_shadow_aggregations
 from utils.the_math.formulas import (
     get_scaled_quartiles_from_cdf,
     unscaled_location_to_scaled_location,
@@ -352,9 +357,7 @@ class GroupOfQuestionsUpdateSerializer(GroupOfQuestionsWriteSerializer):
 class ForecastSerializer(serializers.ModelSerializer):
     quartiles = serializers.SerializerMethodField()
     scaling = serializers.SerializerMethodField()
-    options = serializers.ListField(
-        child=serializers.CharField(), source="question.options"
-    )
+    options = serializers.SerializerMethodField()
     question_type = serializers.CharField(source="question.type")
     question_unit = serializers.CharField(source="question.unit")
 
@@ -371,6 +374,14 @@ class ForecastSerializer(serializers.ModelSerializer):
             "question_type",
             "question_unit",
         )
+
+    def get_options(self, forecast: Forecast) -> list[str] | None:
+        # Multiple choice PMFs are indexed against every option the question has
+        # ever had, not just the current ones, so labels must match that list.
+        question = forecast.question
+        if question.options_history:
+            return get_all_options_from_history(question.options_history)
+        return question.options
 
     def get_quartiles(self, forecast: Forecast):
         question = forecast.question
@@ -406,6 +417,7 @@ class MyForecastSerializer(serializers.ModelSerializer):
             "centers",
             "interval_upper_bounds",
             "distribution_input",
+            "resilience",
         )
 
     def get_start_time(self, forecast: Forecast):
@@ -451,6 +463,10 @@ class ForecastWriteSerializer(serializers.ModelSerializer):
 
     distribution_input = serializers.JSONField(allow_null=True, required=False)
 
+    resilience = serializers.FloatField(
+        min_value=0.0, max_value=1.0, allow_null=True, required=False
+    )
+
     class Meta:
         model = Forecast
         fields = (
@@ -461,6 +477,7 @@ class ForecastWriteSerializer(serializers.ModelSerializer):
             "percentiles",
             "distribution_input",
             "end_time",
+            "resilience",
         )
 
     def binary_validation(self, probability_yes):
@@ -691,6 +708,11 @@ def serialize_question(
         question, aggregate_forecasts, full_forecast_values, minimize
     )
     serialized_data["average_coverage"] = question_average_coverage
+    # Staff who asked to see shadow aggregations see them in place of the default
+    if shows_shadow_aggregations(current_user):
+        for method in SHADOW_AGGREGATION_METHODS:
+            if serialized_data["aggregations"].get(method, {}).get("history"):
+                serialized_data["default_aggregation_method"] = method
 
     if question_movement:
         if default_agg := serialized_data["aggregations"].get(

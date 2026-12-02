@@ -12,8 +12,9 @@ from social_django.models import UserSocialAuth
 
 from authentication.jwt_session import credential_lock, revoke_all_user_tokens
 from authentication.models import ApiKey
-from comments.models import Comment
+from comments.models import Comment, KeyFactor
 from comments.services.common import soft_delete_comment
+from comments.services.key_factors.deletion import delete_key_factors
 from notifications.constants import MailingTags
 from posts.models import Post
 from posts.services.common import get_post_permission_for_user
@@ -25,6 +26,10 @@ from projects.models import Project, ProjectUserPermission
 from projects.permissions import ObjectPermission
 from users.models import User, UserCampaignRegistration
 from users.serializers import UserPrivateSerializer
+from users.services.spam_detection import (
+    send_bot_deactivation_email,
+    send_deactivation_email,
+)
 from utils.cache import cached_singleton
 
 
@@ -257,6 +262,25 @@ def mark_user_as_spam(user: User) -> None:
 
 
 @transaction.atomic
+def deactivate_spam_profile(profile: User, rejected_data: dict) -> None:
+    """
+    Deactivates a profile whose update was rejected as spam, keeping the rejected
+    bio and website so staff can review the flag.
+    """
+    profile.bio = rejected_data.get("bio", profile.bio)
+    profile.website = rejected_data.get("website", profile.website)
+    mark_user_as_spam(profile)
+
+    owner = profile.bot_owner
+    if owner:
+        transaction.on_commit(
+            lambda: send_bot_deactivation_email(owner.email, profile.username)
+        )
+    else:
+        transaction.on_commit(lambda: send_deactivation_email(profile.email))
+
+
+@transaction.atomic
 def clean_user_data_delete(user: User) -> None:
     # Update User object
     user.is_active = False
@@ -287,7 +311,9 @@ def clean_user_data_delete(user: User) -> None:
     user.save()
 
     # Comments
-    user.comment_set.filter(is_private=True).delete()
+    private_comments = user.comment_set.filter(is_private=True)
+    delete_key_factors(KeyFactor.objects.filter(comment__in=private_comments))
+    private_comments.delete()
     # don't touch public comments
 
     # Token
@@ -297,6 +323,9 @@ def clean_user_data_delete(user: User) -> None:
     UserSocialAuth.objects.filter(user=user).delete()
 
     def hard_delete_post(post: Post):
+        delete_key_factors(
+            KeyFactor.objects.filter(Q(comment__on_post=post) | Q(question__post=post))
+        )
         if question := post.question:
             question.delete()
         if group_of_questions := post.group_of_questions:

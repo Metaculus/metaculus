@@ -4,8 +4,18 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from typing import cast, Iterable, Literal
 
 import sentry_sdk
+from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q, QuerySet, Subquery, OuterRef, Count
+from django.db.models import (
+    BigIntegerField,
+    Count,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+)
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -25,7 +35,11 @@ from users.constants import ApiForecastingAccess
 from users.models import User
 from utils.cache import cache_per_object
 from utils.frontend import build_frontend_url
-from utils.the_math.aggregations import get_aggregation_history
+from utils.the_math.aggregations import (
+    METHODS_ALWAYS_INCLUDING_BOTS,
+    get_aggregation_history,
+)
+from .aggregate_cache import bump_version, get_cached_aggregated_forecasts
 from .common import get_questions_cutoff
 from ..cache import average_coverage_cache_key
 from ..constants import QuestionStatus
@@ -36,7 +50,7 @@ from ..models import (
     AggregateForecast,
     UserForecastNotification,
 )
-from ..types import AggregationMethod
+from ..types import SHADOW_AGGREGATION_METHODS, AggregationMethod
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +190,6 @@ def after_forecast_actions(question: Question, user: User):
 
     # Update cache
     PostUserSnapshot.update_last_forecast_date(post, user)
-    post.update_forecasts_count()
 
     # Auto-subscribe user to CP changes
     if (
@@ -195,7 +208,36 @@ def after_forecast_actions(question: Question, user: User):
     # rollback can't leave workers rebuilding aggregates for rolled-back forecasts.
     from questions.tasks import run_build_question_forecasts
 
-    transaction.on_commit(lambda: run_build_question_forecasts.send(question.id))
+    from questions.tasks import queue_shadow_aggregations
+
+    if counts_toward_aggregates(question, user):
+        transaction.on_commit(lambda: run_build_question_forecasts.send(question.id))
+    elif any(
+        counts_toward_aggregates(question, user, method)
+        for method in SHADOW_AGGREGATION_METHODS
+    ):
+        # This runs in a web process, so the worker checks the kill switch
+        transaction.on_commit(
+            lambda: queue_shadow_aggregations(question.id, check_enabled=False)
+        )
+
+
+def counts_toward_aggregates(
+    question: Question, user: User, method: AggregationMethod | None = None
+) -> bool:
+    """Whether the user's forecasts are part of the question's stored `method`
+    aggregate (default: its default one), mirroring get_aggregation_history's
+    default filtering. Forecasts that aren't can't change it, so they don't
+    trigger a rebuild."""
+    method = method or question.default_aggregation_method
+    if user.exclude_from_aggregations:
+        return False
+    if user.is_bot:
+        return user.is_primary_bot and (
+            question.include_bots_in_aggregates
+            or method in METHODS_ALWAYS_INCLUDING_BOTS
+        )
+    return True
 
 
 def create_forecast_bulk(
@@ -422,16 +464,37 @@ def get_last_aggregated_forecasts_for_questions(
     # whether it is still live. Closed/resolved questions keep their final CP this way,
     # and — crucially — this row is fully loaded, so serializing it with full=True does
     # not trigger a deferred-field reload against the (heavy, deferred) CP history.
-    return (
-        aggregated_forecast_qs.filter(question__in=questions)
-        .filter(start_time__lte=timezone.now())
-        .order_by("question_id", "method", "-start_time")
-        .distinct("question_id", "method")
+    # One index probe per (question, method) instead of sorting every history row
+    now = timezone.now()
+    newest_ids = [
+        Subquery(
+            AggregateForecast.objects.filter(
+                question_id=OuterRef("pk"), method=method, start_time__lte=now
+            )
+            .order_by("-start_time")
+            .values("id")[:1]
+        )
+        for method in AggregationMethod
+    ]
+    latest_ids = (
+        Question.objects.filter(pk__in=[question.pk for question in questions])
+        .annotate(
+            latest_id=Func(
+                *newest_ids,
+                template="unnest(ARRAY[%(expressions)s])",
+                output_field=BigIntegerField(),
+            )
+        )
+        .values("latest_id")
+    )
+
+    return aggregated_forecast_qs.filter(id__in=latest_ids).order_by(
+        "question_id", "method", "-start_time"
     )
 
 
 @sentry_sdk.trace
-def get_aggregated_forecasts_for_questions(
+def fetch_aggregated_forecasts_for_questions(
     questions: Iterable[Question],
     group_cutoff: int = None,
     aggregated_forecast_qs: QuerySet[AggregateForecast] | None = None,
@@ -449,15 +512,14 @@ def get_aggregated_forecasts_for_questions(
     questions = list(questions)
     question_map = {q.pk: q for q in questions}
     if aggregated_forecast_qs is None:
-        aggregated_forecast_qs = AggregateForecast.objects.all()
-
-    questions_to_fetch = get_questions_cutoff(questions, group_cutoff=group_cutoff)
+        aggregated_forecast_qs = AggregateForecast.objects.exclude_shadow_aggregations()
 
     aggregated_forecasts = set(
         get_last_aggregated_forecasts_for_questions(questions, aggregated_forecast_qs)
     )
 
     if include_cp_history:
+        questions_to_fetch = get_questions_cutoff(questions, group_cutoff=group_cutoff)
         # Fetch full aggregation history with lightweight objects
         aggregated_forecasts |= set(
             aggregated_forecast_qs.filter(question__in=questions_to_fetch)
@@ -471,6 +533,31 @@ def get_aggregated_forecasts_for_questions(
         forecasts_by_question[question_map[forecast.question_id]].append(forecast)
 
     return forecasts_by_question
+
+
+@sentry_sdk.trace
+def get_aggregated_forecasts_for_questions(
+    questions: Iterable[Question],
+    group_cutoff: int = None,
+    aggregated_forecast_qs: QuerySet[AggregateForecast] | None = None,
+    include_cp_history: bool = False,
+):
+    questions = list(questions)
+    # Cache keys don't encode the queryset
+    if aggregated_forecast_qs is None and settings.AGGREGATE_CACHE_ENABLED:
+        try:
+            return get_cached_aggregated_forecasts(
+                fetch_aggregated_forecasts_for_questions,
+                questions,
+                group_cutoff=group_cutoff,
+                include_cp_history=include_cp_history,
+            )
+        except Exception:
+            logger.exception("Aggregate forecasts cache failed")
+
+    return fetch_aggregated_forecasts_for_questions(
+        questions, group_cutoff, aggregated_forecast_qs, include_cp_history
+    )
 
 
 def get_user_last_forecasts_map(
@@ -560,35 +647,57 @@ def build_question_forecasts(
         question,
         aggregation_methods=[aggregation_method],
         minimize=True,
-        include_bots=question.include_bots_in_aggregates,
+        include_bots=None,
         include_stats=True,
     )[aggregation_method]
 
     with transaction.atomic():
         # overwrite old history with new history, minimizing the amount deleted and created
-        previous_history = list(
-            question.aggregate_forecasts.filter(method=aggregation_method).order_by(
-                "start_time"
-            )
+        previous_ids = list(
+            question.aggregate_forecasts.filter(method=aggregation_method)
+            .order_by("start_time")
+            .values_list("id", flat=True)
         )
         to_overwrite, to_delete = (
-            previous_history[: len(aggregation_history)],
-            previous_history[len(aggregation_history) :],
+            previous_ids[: len(aggregation_history)],
+            previous_ids[len(aggregation_history) :],
         )
         overwriters, to_create = (
             aggregation_history[: len(to_overwrite)],
             aggregation_history[len(to_overwrite) :],
         )
-        for new, old in zip(overwriters, to_overwrite):
-            new.id = old.id
+        for new, old_id in zip(overwriters, to_overwrite):
+            new.id = old_id
         fields = [
             field.name
             for field in AggregateForecast._meta.get_fields()
             if not field.primary_key
         ]
         AggregateForecast.objects.bulk_update(overwriters, fields, batch_size=50)
-        AggregateForecast.objects.filter(id__in=[old.id for old in to_delete]).delete()
+        AggregateForecast.objects.filter(id__in=to_delete).delete()
         AggregateForecast.objects.bulk_create(to_create, batch_size=50)
+        # Only staff read a shadow method that isn't the default, and they bypass
+        # the cache
+        if (
+            aggregation_method not in SHADOW_AGGREGATION_METHODS
+            or aggregation_method == question.default_aggregation_method
+        ):
+            bump_version(question.id)
+
+
+def rebuild_question_aggregations(question: Question):
+    """
+    Rebuilds the default aggregation inline and queues the shadow ones, for
+    callers that change forecasts without going through run_build_question_forecasts
+    """
+    build_question_forecasts(question)
+
+    from questions.tasks import queue_shadow_aggregations
+
+    # This can run in a web process, so the worker checks the kill switch
+    transaction.on_commit(
+        lambda: queue_shadow_aggregations(question.id, check_enabled=False)
+    )
 
 
 def validate_and_create_forecasts(

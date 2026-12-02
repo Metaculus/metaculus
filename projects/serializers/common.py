@@ -6,6 +6,7 @@ from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from posts.models import Post
 from projects.models import Project, ProjectUserPermission, ProjectIndex
 from projects.serializers.communities import CommunitySerializer
 from projects.services.cache import get_projects_questions_count_cached
@@ -182,8 +183,10 @@ def serialize_projects(
 
 
 def validate_categories(lookup_field: str, lookup_values: list):
-    categories = Project.objects.filter_category().filter(
-        **{f"{lookup_field}__in": lookup_values}
+    categories = (
+        Project.objects.filter_category()
+        .filter(**{f"{lookup_field}__in": lookup_values})
+        .only("id", "slug")
     )
     lookup_values_fetched = {getattr(obj, lookup_field) for obj in categories}
 
@@ -204,8 +207,10 @@ def validate_tournaments(lookup_values: list):
         else:
             slug_values.append(value)
 
-    tournaments = Project.objects.filter_tournament().filter(
-        Q(**{"slug__in": slug_values}) | Q(pk__in=id_values)
+    tournaments = (
+        Project.objects.filter_tournament()
+        .filter(Q(**{"slug__in": slug_values}) | Q(pk__in=id_values))
+        .only("id", "slug")
     )
 
     lookup_values_fetched = {obj.slug for obj in tournaments}
@@ -247,7 +252,9 @@ class ProjectUserSerializer(serializers.ModelSerializer):
 
 
 def serialize_index_data(index: ProjectIndex):
-    index_posts = index.post_weights.all()
+    index_posts = index.post_weights.filter(
+        post__in=Post.objects.filter_public().filter_published()
+    )
 
     if index.type == ProjectIndex.IndexType.MULTI_YEAR:
         data = get_multi_year_index_data(index)
