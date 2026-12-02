@@ -18,7 +18,7 @@ export default function AIProductsTerms() {
       </h1>
 
       <p className={styles.paragraph}>
-        <b>Effective Date:</b> October 28, 2026
+        <b>Effective Date:</b> December 3, 2026
       </p>
 
       <p className={styles.paragraph}>
@@ -451,7 +451,7 @@ export default function AIProductsTerms() {
         Terms and the Privacy Policy. Input that you submit directly to the
         Autocast API using an API key, and the Output returned in response, are
         retained only so that you can retrieve the forecast and are deleted from
-        active systems no later than [N days] after the forecast completes, and
+        active systems no later than 3 days after the forecast completes, and
         from backups on our normal backup rotation. Metaculus does not use that
         Input or Output for the purposes in Section 6.3(d). This paragraph does
         not apply to Input submitted through the Autocast web interface or MCP

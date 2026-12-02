@@ -11,7 +11,7 @@ export default function TermsOfUse() {
     <PageWrapper>
       <h1 className="mb-6 text-3xl font-bold">Terms of Use</h1>
 
-      <p className="mb-4">Last Modified: October 28, 2026</p>
+      <p className="mb-4">Last Modified: December 3, 2026</p>
 
       <p className="mb-4 font-bold">Welcome to Metaculus!</p>
 

@@ -18,7 +18,7 @@ export default function AIProductsPrivacy() {
       </h1>
 
       <p className={styles.paragraph}>
-        <b>Effective Date:</b> October 28, 2026
+        <b>Effective Date:</b> December 3, 2026
       </p>
 
       <p className={styles.paragraph}>
@@ -214,7 +214,7 @@ export default function AIProductsPrivacy() {
         of deletion or account closure and from backups on our normal rotation.
         We keep Input submitted directly to the Autocast API using an API key,
         and the Output returned in response, only so that you can retrieve the
-        forecast. We delete them from our active systems no later than [N days]
+        forecast. We delete them from our active systems no later than 3 days
         after the forecast completes and from backups on our normal rotation,
         and we do not use them to improve the Covered Products.
       </p>

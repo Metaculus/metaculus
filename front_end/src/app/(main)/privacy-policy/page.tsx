@@ -20,7 +20,7 @@ export default function PrivacyPolicy() {
       <h1 className="mb-6 text-3xl font-bold">Metaculus Privacy Policy</h1>
 
       <p className={styles.paragraph}>
-        <b>Effective Date:</b> October 28, 2026
+        <b>Effective Date:</b> December 3, 2026
       </p>
 
       <p className={styles.paragraph}>
