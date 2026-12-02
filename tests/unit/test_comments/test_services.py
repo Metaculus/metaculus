@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 import pytest  # noqa
+from django.utils import timezone
 from django.utils.translation import override
 from freezegun import freeze_time
 from rest_framework.exceptions import ValidationError
@@ -14,6 +17,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from comments.services.common import (
     create_comment,
+    publish_bot_private_comments,
     soft_delete_comment,
     update_comment,
 )
@@ -26,12 +30,14 @@ from comments.services.key_factors.common import (
 from comments.services.feed import get_comments_feed
 from comments.services.notifications import notify_mentioned_users
 from posts.models import Post, PostUserSnapshot
+from projects.models import Project
 from projects.permissions import ObjectPermission
+from questions.models import Question
 from tests.unit.test_comments.factories import factory_comment, factory_key_factor
 from tests.unit.test_posts.factories import factory_post
 from tests.unit.test_projects.factories import factory_project
 from tests.unit.test_questions.conftest import *  # noqa
-from tests.unit.test_questions.factories import factory_forecast
+from tests.unit.test_questions.factories import create_question, factory_forecast
 from tests.unit.test_users.factories import factory_user
 from tests.unit.utils import datetime_aware
 
@@ -493,3 +499,26 @@ def test_comments_feed_search_leaves_search_vector_unloaded(user1, post):
 
     assert found == [match]
     assert "text_original_search_vector" in found[0].get_deferred_fields()
+
+
+def test_publish_bot_private_comments_refreshes_stale_comment_counts():
+    project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
+    question = create_question(
+        question_type=Question.QuestionType.BINARY,
+        cp_reveal_time=timezone.now() - timedelta(days=1),
+    )
+    post = factory_post(question=question, default_project=project)
+    bot = factory_user(username="bot", is_bot=True)
+    factory_comment(author=bot, on_post=post, is_private=True)
+    factory_comment(author=bot, on_post=post, is_private=False)
+    Post.objects.filter(pk=post.pk).update(comment_count=0)
+
+    assert publish_bot_private_comments(project) == 1
+    post.refresh_from_db()
+    assert post.comment_count == 2
+
+    Post.objects.filter(pk=post.pk).update(comment_count=0)
+
+    assert publish_bot_private_comments(project) == 0
+    post.refresh_from_db()
+    assert post.comment_count == 2

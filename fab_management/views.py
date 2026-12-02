@@ -4,7 +4,8 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render
 
-from comments.services.common import publish_bot_private_comments
+from comments.services.common import get_publishable_bot_private_comments
+from comments.tasks import job_publish_bot_private_comments
 from projects.models import Project
 
 from .utils import submit_questions
@@ -58,10 +59,11 @@ def fab_management_view(request):
                     )
                 case "publish_comments":
                     tournament = Project.objects.get(pk=tournament_id)
-                    count = publish_bot_private_comments(tournament)
+                    count = get_publishable_bot_private_comments(tournament).count()
+                    job_publish_bot_private_comments.send(tournament.id)
                     messages.info(
                         request,
-                        f"Published {count} bot (🤖) private notes from questions with CP visible",
+                        f"Publishing {count} bot (🤖) private notes from questions with CP visible in the background",
                     )
 
         except Exception as e:

@@ -15,6 +15,8 @@ from django.db.models import (
     IntegerField,
     Avg,
     FloatField,
+    QuerySet,
+    Q,
 )
 from django.db.models.functions import Coalesce, Abs
 from django.utils import timezone
@@ -643,14 +645,39 @@ def privatize_user_comments(user) -> int:
     return len(to_privatize)
 
 
-def publish_bot_private_comments(project: Project) -> int:
+def get_publishable_bot_private_comments(project: Project) -> QuerySet[Comment]:
     """
-    Makes bots' private comments public on the project's questions whose
-    community prediction is already revealed. Returns the number published.
+    Bots' private comments on the project's questions whose community
+    prediction is already revealed.
     """
     return Comment.objects.filter(
         on_post__default_project=project,
         author__is_bot=True,
         on_post__question__cp_reveal_time__lt=timezone.now(),
         is_private=True,
-    ).update(is_private=False)
+    )
+
+
+def publish_bot_private_comments(project: Project) -> int:
+    """
+    Makes the publishable bot private comments public and refreshes the
+    project's post comment counts, which a bulk update leaves stale.
+    Returns the number published.
+    """
+    published_count = get_publishable_bot_private_comments(project).update(
+        is_private=False
+    )
+    stale_count_posts = (
+        Post.objects.filter(default_project=project)
+        .annotate(
+            public_comment_count=Count(
+                "comments",
+                filter=Q(comments__is_private=False, comments__is_soft_deleted=False),
+            )
+        )
+        .exclude(comment_count=F("public_comment_count"))
+    )
+    for post in stale_count_posts:
+        post.update_comment_count()
+
+    return published_count

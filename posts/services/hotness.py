@@ -7,6 +7,7 @@ from typing import Sequence
 from django.db.models import Prefetch
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from comments.models import Comment
 from misc.models import PostArticle
@@ -224,10 +225,10 @@ def _compute_hotness_questions(post: Post) -> tuple[float, list]:
 
     return best_score, [
         {
-            "label": (
-                f'<a href="{reverse("admin:questions_question_change", args=[q_best.id])}" target="_blank">'
-                f"{q_best.title}"
-                f"</a>"
+            "label": format_html(
+                '<a href="{}" target="_blank">{}</a>',
+                reverse("admin:questions_question_change", args=[q_best.id]),
+                q_best.title,
             ),
             "score": best_score,
             "children": best_components,

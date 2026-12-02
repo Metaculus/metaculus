@@ -6,8 +6,7 @@ from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse, path
-from django.utils.html import format_html
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html, format_html_join
 
 from posts.models import Post, Notebook
 from posts.services.common import soft_delete_post, trigger_update_post_translations
@@ -85,35 +84,33 @@ class PostAdmin(CustomTranslationAdmin):
         explanation = explain_post_hotness(obj)
 
         def render_components(items):
-            html = ["<ul style='margin-left: 0;'>"]
+            rows = []
             for comp in items or []:
                 score = comp.get("score", None)
-                html.append("<li style='list-style: disc;'>")
+                row = format_html("<strong>{}</strong>", comp.get("label", ""))
 
                 if isinstance(score, (int, float)):
-                    html.append(
-                        f"<strong>{comp.get('label', '')}</strong>: {score:.2f}"
-                    )
-                else:
-                    html.append(f"<strong>{comp.get('label', '')}</strong>")
+                    row = format_html("{}: {}", row, f"{score:.2f}")
 
                 # NEW: prefer 'children' (new schema), fallback to 'components' (old)
                 children = comp.get("children") or comp.get("components")
                 if children:
-                    html.append(render_components(children))
+                    row = format_html("{}{}", row, render_components(children))
 
-                html.append("</li>")
-            html.append("</ul>")
-            return "".join(html)
+                rows.append((row,))
 
-        components_html = render_components(explanation.get("components", []))
+            return format_html(
+                "<ul style='margin-left: 0;'>{}</ul>",
+                format_html_join("", "<li style='list-style: disc;'>{}</li>", rows),
+            )
 
-        full_html = f"""
-            <p><strong>Total Hotness:</strong> {explanation.get("hotness", 0):.2f}</p>
-            <p><strong>Components:</strong></p>
-            {components_html}
-        """
-        return mark_safe(full_html)
+        return format_html(
+            "<p><strong>Total Hotness:</strong> {}</p>"
+            "<p><strong>Components:</strong></p>"
+            "{}",
+            f"{explanation.get('hotness', 0):.2f}",
+            render_components(explanation.get("components", [])),
+        )
 
     hotness_explanation.short_description = "Hotness Explanation"
 
