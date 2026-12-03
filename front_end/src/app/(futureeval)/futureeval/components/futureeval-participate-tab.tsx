@@ -352,7 +352,7 @@ const FutureEvalResources: React.FC = () => {
   const RESOURCES_DATA = [
     {
       icon: faBook,
-      title: "Resources Page",
+      title: "Rules & Bot-Maker Guide",
       description:
         "Everything you need to know about our bot tournaments including competition rules and set up instructions",
       href: "/notebooks/38928/bot-tournament-resources-page/",
