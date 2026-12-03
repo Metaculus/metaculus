@@ -120,7 +120,7 @@ const AiBenchmarkingTournamentPage: FC<Props> = ({ primaryBotToken }) => {
             )}
             <div className="flex flex-col gap-3">
               <Link
-                href="/notebooks/38928/ai-benchmark-resources/"
+                href="/notebooks/38928/bot-tournament-resources-page/"
                 className="flex w-full items-center gap-4 rounded bg-white p-4 no-underline transition-all hover:bg-blue-500/40 dark:bg-blue-100-dark dark:hover:bg-blue-600/40 md:p-5 min-[1920px]:p-6"
               >
                 <FontAwesomeIcon
