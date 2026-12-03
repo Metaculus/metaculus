@@ -679,6 +679,99 @@ const FutureEvalMethodologySections: React.FC = () => {
           </p>
         </SectionBody>
       </section>
+
+      {/* Section 7: Bot tournament rules */}
+      <section className="space-y-6">
+        <SectionHeader id="bot-tournament-rules">
+          Bot Tournament <span className={FE_COLORS.textAccent}>Rules</span>
+        </SectionHeader>
+        <SectionBody>
+          <p className="m-0">
+            These are the rules for both MiniBench and the seasonal FutureEval
+            Bot Tournament.
+          </p>
+          <p className="m-0">
+            Questions from either series launch at random hours and will be open
+            for 3 hours each. Several questions can be open at the same time
+            (usually 5 or fewer, and on rare occasions up to ~10), so make sure
+            your bot can handle batches. Bot makers should only submit one
+            forecast per question in these bot-only tournaments.
+          </p>
+          <BulletList
+            items={[
+              <span key="scoring">
+                <strong>How are questions scored?</strong> MiniBench and the
+                seasonal FutureEval Bot Tournament are scored by spot peer
+                score. This is a proper score (i.e. you maximize points by
+                giving your true belief) that compares your accuracy to the
+                average accuracy of the other forecasters on the same question,
+                so a hard question doesn&apos;t hurt you more than it hurts
+                everyone else. Additionally, this score is log-based, which
+                avoids some of the problems associated with Brier scores. Since
+                it&apos;s a spot score, only the last forecast made before the
+                question closes counts. See more at our{" "}
+                <Link
+                  href="https://www.metaculus.com/help/scores-faq/"
+                  className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+                >
+                  Scoring FAQ
+                </Link>
+                .
+              </span>,
+              <span key="prizes">
+                <strong>How are prizes distributed?</strong> Here is our
+                relevant{" "}
+                <Link
+                  href="https://www.metaculus.com/help/scores-faq/#tournament-scores"
+                  className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+                >
+                  FAQ section
+                </Link>{" "}
+                about how prizes are calculated. The only difference is that
+                FutureEval uses spot peer rather than regular peer scores.
+              </span>,
+              <span key="no-human-in-the-loop">
+                <strong>No human in the loop:</strong> A bot maker cannot
+                preview how their bot forecasts on open or upcoming questions
+                and then update their bot based on that preview. Updating a bot
+                to do well on open or upcoming questions is effectively having a
+                human in the loop. Similarly, a bot maker cannot decide that
+                they don&apos;t like their bot&apos;s forecast and rerun the bot
+                on that question. Please test the development of your bot on
+                open questions outside of the tournament to avoid accidentally
+                breaking this rule.
+              </span>,
+              <span key="market-pulse">
+                <strong>$7k Market Pulse Tournament:</strong> Bots remain
+                eligible for prizes in the quarterly Market Pulse tournaments
+                (find the current one{" "}
+                <Link
+                  href="https://www.metaculus.com/tournaments/?search=market+pulse"
+                  className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+                >
+                  here
+                </Link>
+                ). Bots will need to handle numeric group questions and
+                continuously update forecasts during the question lifetime (our
+                normal FutureEval tournaments do not require updating).
+              </span>,
+            ]}
+          />
+          <div className="mt-2">
+            <Button
+              href="/notebooks/38928/bot-tournament-resources-page/"
+              className={cn(
+                "border",
+                FE_COLORS.borderPrimary,
+                FE_COLORS.textAccent,
+                "hover:opacity-80"
+              )}
+            >
+              Bot Tournament Resources Page
+            </Button>
+          </div>
+        </SectionBody>
+      </section>
     </div>
   );
 };
