@@ -1,4 +1,8 @@
-import { replaceEmbedsWithLinks } from "../markdown";
+import {
+  isAllowedIframeSrc,
+  isSafeInlineStyle,
+  replaceEmbedsWithLinks,
+} from "../markdown";
 
 const ORIGIN = "https://www.metaculus.com";
 
@@ -35,5 +39,64 @@ describe("replaceEmbedsWithLinks", () => {
     const markdown = '<EmbeddedQuestion id={1" onload="alert(1)} />';
 
     expect(replaceEmbedsWithLinks(markdown, ORIGIN)).toBe(markdown);
+  });
+});
+
+describe("isAllowedIframeSrc", () => {
+  it.each([
+    "https://ourworldindata.org/grapher/life-expectancy",
+    "https://fred.stlouisfed.org/graph/graph-landing.php?g=1",
+    "https://datawrapper.dwcdn.net/abc12/1/",
+    "https://www.google.com/maps/d/u/0/embed?mid=1",
+    "https://www.google.com/maps/embed/v1/place?q=x",
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1/pubhtml",
+    "https://tradingeconomics.com/embed/?s=usgg10yr",
+    "https://www.metaculus.com/questions/embed/123/",
+    "https://metaculus.com/questions/embed/123/",
+    "/questions/embed/123/?theme=dark",
+  ])("allows %s", (src) => {
+    expect(isAllowedIframeSrc(src)).toBe(true);
+  });
+
+  it.each([
+    "https://attacker.invalid/login",
+    "https://ourworldindata.org.attacker.invalid/",
+    "https://attacker.invalid/?https://ourworldindata.org/",
+    "http://ourworldindata.org/grapher/life-expectancy",
+    "//attacker.invalid/login",
+    "data:text/html,<h1>hi</h1>",
+    "javascript:alert(1)",
+    // Only the embed area of a path-limited site
+    "https://www.google.com/search?q=x",
+    "https://www.google.com/maps",
+    "https://www.google.com/maps/../forms/d/e/1/viewform",
+    "https://www.google.com/maps/%2e%2e/forms/d/e/1/viewform",
+    "https://docs.google.com/forms/d/e/1/viewform",
+    "https://docs.google.com/spreadsheets/d/e/../../../forms/d/e/1/viewform",
+    "https://tradingeconomics.com/login",
+  ])("rejects %s", (src) => {
+    expect(isAllowedIframeSrc(src)).toBe(false);
+  });
+});
+
+describe("isSafeInlineStyle", () => {
+  it.each([
+    "color: red",
+    "width: 100%; height: 600px; border: 0px none;",
+    "position: relative",
+    "position: static",
+  ])("allows %s", (style) => {
+    expect(isSafeInlineStyle(style)).toBe(true);
+  });
+
+  it.each([
+    "position: fixed; top: 0; left: 0",
+    "color: red; POSITION : FIXED",
+    "position: sticky",
+    "position: absolute; inset: 0",
+    "position: var(--x, fixed)",
+    "--p: fixed; position: var(--p)",
+  ])("rejects %s", (style) => {
+    expect(isSafeInlineStyle(style)).toBe(false);
   });
 });

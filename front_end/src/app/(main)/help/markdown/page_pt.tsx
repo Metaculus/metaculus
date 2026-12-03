@@ -1,5 +1,7 @@
 import Image from "next/image";
 
+import { IFRAME_EMBED_SOURCES } from "@/constants/iframe_embeds";
+
 import PageWrapper from "../../components/pagewrapper";
 
 export const metadata = {
@@ -415,12 +417,9 @@ def hello_world():
           lista limitada de sites confiáveis, incluindo atualmente:
         </p>
         <ul className="ml-5 list-disc">
-          <li>afdc.energy.gov</li>
-          <li>data.worldbank.org</li>
-          <li>finance.yahoo.com</li>
-          <li>fred.stlouisfed.org</li>
-          <li>ourworldindata.org</li>
-          <li>www.eia.gov</li>
+          {IFRAME_EMBED_SOURCES.map((source) => (
+            <li key={source}>{source}</li>
+          ))}
           <li>metaculus.com</li>
         </ul>
         <p>

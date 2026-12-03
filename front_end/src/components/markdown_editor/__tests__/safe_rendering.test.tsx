@@ -171,11 +171,39 @@ const MARKUP_CASES: MarkupCase[] = [
   ],
   [
     "iframe srcdoc",
-    '<iframe src="https://example.com/embed" srcdoc="payload"></iframe>',
+    '<iframe src="https://ourworldindata.org/grapher/x" srcdoc="payload"></iframe>',
     (editor) => {
       const iframe = editor.querySelector("iframe");
-      expect(iframe?.getAttribute("src")).toBe("https://example.com/embed");
+      expect(iframe?.getAttribute("src")).toBe(
+        "https://ourworldindata.org/grapher/x"
+      );
       expect(iframe?.hasAttribute("srcdoc")).toBe(false);
+    },
+  ],
+  [
+    "iframe from a site outside the embed allowlist",
+    '<iframe src="https://attacker.invalid/login" width="600"></iframe>',
+    (editor) => {
+      const iframe = editor.querySelector("iframe");
+      expect(iframe?.hasAttribute("src")).toBe(false);
+      expect(iframe?.getAttribute("width")).toBe("600");
+    },
+  ],
+  [
+    "iframe from a lookalike of an allowed site",
+    '<iframe src="https://ourworldindata.org.attacker.invalid/"></iframe>',
+    (editor) =>
+      expect(editor.querySelector("iframe")?.hasAttribute("src")).toBe(false),
+  ],
+  [
+    "element pinned over the page",
+    '<div style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh">overlay</div>',
+    (editor) => {
+      const overlay = [...editor.querySelectorAll("div")].find(
+        (div) => div.textContent === "overlay"
+      );
+      expect(overlay).toBeDefined();
+      expect(overlay?.hasAttribute("style")).toBe(false);
     },
   ],
   [
