@@ -44,6 +44,7 @@ export type BotDetails = {
   display_name?: string;
   display_in_leaderboard: boolean;
   include_in_calculations?: boolean;
+  is_agent?: boolean;
 };
 
 export enum ExclusionStatuses {
