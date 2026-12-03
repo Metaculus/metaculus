@@ -1126,7 +1126,9 @@ class TestPublishProjectBotComments:
         )
         return factory_post(question=question, default_project=project)
 
-    def test_publishes_bot_private_comments_with_revealed_cp(self, staff_client, user1):
+    def test_publishes_bot_private_comments_with_revealed_cp(
+        self, transactional_db, staff_client, user1, await_queue
+    ):
         project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
         other_project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
         bot = factory_user(username="bot", is_bot=True)
@@ -1154,8 +1156,13 @@ class TestPublishProjectBotComments:
             )
         )
 
-        assert response.status_code == 200
+        assert response.status_code == 202
         assert response.data == {"published_count": 1}
+
+        await_queue()
+
+        revealed_post.refresh_from_db()
+        assert revealed_post.comment_count == 1
         for comment in (
             bot_comment,
             human_comment,

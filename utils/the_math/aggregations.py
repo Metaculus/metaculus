@@ -19,7 +19,7 @@ from typing import Any, Iterable, Sequence
 
 import numpy as np
 import sentry_sdk
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, OuterRef, Q, QuerySet, Subquery
 from django.utils import timezone
 
 from projects.permissions import ObjectPermission
@@ -726,25 +726,30 @@ class DecayReputationWeighted(ReputationWeighted):
         all_forecaster_ids: list[int] | set[int],
         time_range: tuple[datetime, datetime] | None,
     ) -> ReputationArrays:
-        reputations = Reputation.objects.filter(
-            user_id__in=all_forecaster_ids, type=self.reputation_type
-        )
+        reputations = Reputation.objects.filter(type=self.reputation_type)
         fields = ("user_id", "time", "value", "contribution")
         if time_range is None:
-            return _reputation_arrays(reputations.values_list(*fields))
-        earliest, latest = time_range
-        # each user's reputation as of the earliest lookup, then every change
-        # until the latest one
-        starting = (
-            reputations.filter(time__lte=earliest)
-            .order_by("user_id", "-time")
-            .distinct("user_id")
-            .values_list(*fields)
+            return _reputation_arrays(
+                reputations.filter(user_id__in=all_forecaster_ids).values_list(*fields)
+            )
+        # only the reputation each of the question's forecasts was made with
+        at_forecast = (
+            reputations.filter(
+                user_id=OuterRef("author_id"), time__lte=OuterRef("start_time")
+            )
+            .order_by("-time")
+            .values("id")[:1]
         )
-        changes = reputations.filter(time__gt=earliest, time__lte=latest).values_list(
-            *fields
+        forecasts = Forecast.objects.filter(
+            question=self.question,
+            author_id__in=all_forecaster_ids,
+            start_time__range=time_range,
         )
-        return _reputation_arrays(chain(starting, changes))
+        return _reputation_arrays(
+            Reputation.objects.filter(
+                id__in=forecasts.values_list(Subquery(at_forecast))
+            ).values_list(*fields)
+        )
 
     def calculate_weights(self, forecast_set: ForecastSet) -> Weights:
         values, contributions = self.get_reputations(forecast_set)

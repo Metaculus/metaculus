@@ -11,6 +11,7 @@ from comments.models import Comment, KeyFactor
 from notifications.constants import MailingTags
 from notifications.models import Notification
 from notifications.utils import (
+    generate_comment_preview_text,
     generate_email_comment_preview_text,
     generate_email_notebook_preview_text,
 )
@@ -299,7 +300,12 @@ class NotificationTypeSimilarPostsMixin:
                 Post.objects.filter(pk__in=similar_post_ids)
                 .select_related("question")
                 .only(
-                    "id", "title", "forecasters_count", "question__id", "question__type"
+                    "id",
+                    "title",
+                    "forecasters_count",
+                    "question__id",
+                    "question__type",
+                    "question__default_aggregation_method",
                 )
             )
 
@@ -758,7 +764,7 @@ def send_comment_report_notification_to_staff(
         [x.email for x in recipients],
         _(
             f"Comment report: {comment.author.username} - "
-            f"{generate_email_comment_preview_text(comment.text, max_chars=40)[0]}"
+            f"{generate_comment_preview_text(comment.text, max_chars=40)}"
         ),
         "emails/comment_report.html",
         context={
@@ -791,7 +797,7 @@ def send_key_factor_report_notification_to_staff(
         [x.email for x in recipients],
         _(
             f"Key Factor report: {comment.author.username} - "
-            f"{generate_email_comment_preview_text(key_factor.get_label(), max_chars=40)[0]}"
+            f"{generate_comment_preview_text(key_factor.get_label(), max_chars=40)}"
         ),
         "emails/key_factor_report.html",
         context={
