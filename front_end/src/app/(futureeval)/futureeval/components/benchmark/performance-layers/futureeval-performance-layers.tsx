@@ -17,7 +17,7 @@ const BOT_RELEASE_CUTOFF = new Date("2024-01-01");
 type ToggleDefinition = {
   key: LayerKey;
   label: string;
-  swatch: "dot" | "diamond" | "square" | "smallDot" | "dash";
+  swatch: "dot" | "diamond" | "square" | "smallDot" | "dash" | "dottedLine";
   colorClass: string;
   hasData: (layers: PerformanceLayers) => boolean;
 };
@@ -60,11 +60,21 @@ const TOGGLES: ToggleDefinition[] = [
   },
   {
     key: "pros",
-    label: "Pro Forecasters",
+    label: "Pro team",
     swatch: "dash",
     colorClass: "border-purple-700 dark:border-purple-700-dark",
     hasData: (layers) =>
       layers.humanBaselines.some((baseline) => baseline.kind === "pros"),
+  },
+  {
+    key: "individualPros",
+    label: "Individual Pro",
+    swatch: "dottedLine",
+    colorClass: "border-purple-700 dark:border-purple-700-dark",
+    hasData: (layers) =>
+      layers.humanBaselines.some(
+        (baseline) => baseline.kind === "individualPros"
+      ),
   },
   {
     key: "community",
@@ -90,6 +100,7 @@ const ALL_VISIBLE: Record<LayerKey, boolean> = {
   topCustomBots: true,
   otherCustomBots: true,
   pros: true,
+  individualPros: true,
   community: true,
   trend: true,
 };
@@ -100,6 +111,7 @@ const SWATCH_CLASSES: Record<ToggleDefinition["swatch"], string> = {
   square: "h-2.5 w-2.5",
   smallDot: "h-1.5 w-1.5 rounded-full opacity-60",
   dash: "h-0 w-4 border-t-2 border-dashed",
+  dottedLine: "h-0 w-4 border-t-2 border-dotted",
 };
 
 type Props = { entries: LeaderboardEntry[] };

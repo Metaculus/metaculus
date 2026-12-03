@@ -35,6 +35,7 @@ export type LayerKey =
   | "topCustomBots"
   | "otherCustomBots"
   | "pros"
+  | "individualPros"
   | "community"
   | "trend";
 
@@ -335,8 +336,8 @@ export function PerformanceLayersChart({
     geometry,
   ]);
 
-  const baselines = layers.humanBaselines.filter((baseline) =>
-    baseline.kind === "pros" ? visible.pros : visible.community
+  const baselines = layers.humanBaselines.filter(
+    (baseline) => visible[baseline.kind]
   );
 
   const xTicks = useMemo(() => {
@@ -547,7 +548,8 @@ export function PerformanceLayersChart({
                 data: {
                   stroke: getThemeColor(LAYER_COLORS.human),
                   strokeWidth: 1.5,
-                  strokeDasharray: "6,5",
+                  strokeDasharray:
+                    baseline.kind === "individualPros" ? "2,3" : "6,5",
                 },
               }}
             />
@@ -556,7 +558,10 @@ export function PerformanceLayersChart({
             <VictoryLabel
               key={`label-${baseline.kind}`}
               x={padding.left + 6}
-              y={geometry.toPxY(baseline.score) - 8}
+              y={
+                geometry.toPxY(baseline.score) +
+                (baseline.kind === "individualPros" ? 12 : -8)
+              }
               text={`${baseline.name} ${baseline.score.toFixed(1)}`}
               style={{
                 fontSize,

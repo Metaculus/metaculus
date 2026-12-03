@@ -1,6 +1,9 @@
 import type { BotDetails, LeaderboardEntry } from "@/types/scoring";
 
-import { buildPerformanceLayers } from "../layer-data";
+import {
+  INDIVIDUAL_PRO_AGGREGATION_METHOD,
+  buildPerformanceLayers,
+} from "../layer-data";
 
 const CUTOFF = new Date("2024-01-01");
 
@@ -200,10 +203,14 @@ describe("buildPerformanceLayers", () => {
     ]);
   });
 
-  it("reads the Pro and Community aggregates as human baselines", () => {
+  it("reads the Pro team, individual Pro and Community aggregates as human baselines", () => {
     const layers = buildPerformanceLayers(
       [
         entry({ aggregation_method: "Pro Aggregate", score: 29.5 }),
+        entry({
+          aggregation_method: INDIVIDUAL_PRO_AGGREGATION_METHOD,
+          score: 26.9,
+        }),
         entry({ aggregation_method: "Community Aggregate", score: 11.7 }),
         entry({
           aggregation_method: "Community Aggregate",
@@ -215,10 +222,15 @@ describe("buildPerformanceLayers", () => {
     );
 
     expect(
-      layers.humanBaselines.map((baseline) => [baseline.kind, baseline.score])
+      layers.humanBaselines.map((baseline) => [
+        baseline.kind,
+        baseline.name,
+        baseline.score,
+      ])
     ).toEqual([
-      ["pros", 29.5],
-      ["community", 11.7],
+      ["pros", "Pro team", 29.5],
+      ["individualPros", "Individual Pro (average)", 26.9],
+      ["community", "Community Prediction", 11.7],
     ]);
   });
 });

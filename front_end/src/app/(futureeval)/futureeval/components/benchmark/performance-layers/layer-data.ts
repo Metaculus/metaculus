@@ -33,8 +33,16 @@ export type AgentPair = {
   singlePrompt: ScoredPoint | null;
 };
 
+export const INDIVIDUAL_PRO_AGGREGATION_METHOD = "Individual Pro Average";
+
+const HUMAN_BASELINE_NAMES = {
+  pros: "Pro team",
+  individualPros: "Individual Pro (average)",
+  community: "Community Prediction",
+} as const;
+
 export type HumanBaseline = {
-  kind: "community" | "pros";
+  kind: keyof typeof HUMAN_BASELINE_NAMES;
   name: string;
   score: number;
 };
@@ -170,11 +178,17 @@ export function buildPerformanceLayers(
     .map((entry) => toScoredPoint(entry, entry.user?.username ?? ""))
     .sort((a, b) => b.score - a.score);
 
-  const humanBaselines = getDisplayableAggregates(entries).flatMap((entry) => {
-    const kind = aggregateKind(entry);
-    if (kind !== "community" && kind !== "pros") return [];
-    return [{ kind, name: entryLabel(entry), score: entry.score }];
-  });
+  const humanBaselines = getDisplayableAggregates(entries).flatMap(
+    (entry): HumanBaseline[] => {
+      const kind =
+        entry.aggregation_method === INDIVIDUAL_PRO_AGGREGATION_METHOD
+          ? "individualPros"
+          : aggregateKind(entry);
+      if (kind !== "community" && kind !== "pros" && kind !== "individualPros")
+        return [];
+      return [{ kind, name: HUMAN_BASELINE_NAMES[kind], score: entry.score }];
+    }
+  );
 
   return {
     models: models.map((point) => ({
