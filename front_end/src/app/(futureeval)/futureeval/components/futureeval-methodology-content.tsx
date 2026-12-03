@@ -39,6 +39,10 @@ const FutureEvalMethodologyContent: React.FC = () => {
       icon: faTrophy,
       title: "Bot Tournaments",
       linkHref: "/futureeval/participate",
+      secondaryLink: {
+        label: "Competition rules",
+        href: "/notebooks/38928/bot-tournament-resources-page/#competition-rules",
+      },
       content: (
         <p>
           We run open tournaments where developers enter AI-powered forecasting
@@ -109,6 +113,9 @@ const FutureEvalMethodologyContent: React.FC = () => {
             icon={card.icon}
             title={card.title}
             linkHref={card.linkHref}
+            secondaryLink={
+              "secondaryLink" in card ? card.secondaryLink : undefined
+            }
           >
             {card.content}
           </FutureEvalIdeaCard>
@@ -125,12 +132,14 @@ type IdeaCardProps = PropsWithChildren<{
   icon: IconDefinition;
   title?: string;
   linkHref?: string;
+  secondaryLink?: { label: string; href: string };
 }>;
 
 const FutureEvalIdeaCard: React.FC<IdeaCardProps> = ({
   icon,
   title,
   linkHref,
+  secondaryLink,
   children,
 }) => {
   return (
@@ -155,14 +164,26 @@ const FutureEvalIdeaCard: React.FC<IdeaCardProps> = ({
       >
         {children}
       </div>
-      {linkHref && (
-        <Link
-          href={linkHref}
-          className={cn("mt-3", FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
-          aria-label={`Learn more about ${title}`}
-        >
-          Learn more
-        </Link>
+      {(linkHref || secondaryLink) && (
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
+          {linkHref && (
+            <Link
+              href={linkHref}
+              className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+              aria-label={`Learn more about ${title}`}
+            >
+              Learn more
+            </Link>
+          )}
+          {secondaryLink && (
+            <Link
+              href={secondaryLink.href}
+              className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
+            >
+              {secondaryLink.label}
+            </Link>
+          )}
+        </div>
       )}
     </div>
   );

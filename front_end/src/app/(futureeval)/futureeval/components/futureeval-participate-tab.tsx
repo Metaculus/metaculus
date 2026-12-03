@@ -332,12 +332,12 @@ const FutureEvalTournamentOverview: React.FC = () => {
           FE_COLORS.textSubheading
         )}
       >
-        For bot tournament rules, scoring, and setup instructions, see our{" "}
+        To read more about each tournament, see our{" "}
         <Link
           href="/notebooks/38928/bot-tournament-resources-page/"
           className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
         >
-          rules &amp; bot-maker guide
+          resources page
         </Link>
         .
       </p>
@@ -352,9 +352,9 @@ const FutureEvalResources: React.FC = () => {
   const RESOURCES_DATA = [
     {
       icon: faBook,
-      title: "Rules & Bot-Maker Guide",
+      title: "Resources Page",
       description:
-        "Competition rules, how bots are scored, and setup instructions for our bot tournaments",
+        "Everything you need to know about our bot tournaments including competition rules and set up instructions",
       href: "/notebooks/38928/bot-tournament-resources-page/",
     },
     {
