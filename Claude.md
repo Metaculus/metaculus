@@ -18,6 +18,9 @@ This is a Django + Next.js monorepo. Python/Django backend lives in the root dir
 - Frontend tests: `mock.module()` from `bun:test` is unhoisted and process-wide. Register it before anything that reads the mock at load time (then `await import(...)` the code under test), and prefer real modules where practical. A file importing anything from `bun:test` imports every test global it uses from there.
 - For any frontend content visible to the user, use the translation mechanism used across the whole frontend. `const t = useTranslations()` and then `t("stringKey")` while adding the "stringKey" to all the corresponding language files in `front_end/messages/`: `en.json`, `es.json`, `cs.json`, `pt.json`, `zh.json`, `zh-TW.json`.
 
+# Security
+- If you find a vulnerability, follow `SECURITY.md`: report it privately, and test only against a local setup you run yourself. Never use exposed credentials or secrets to access any system.
+
 # Workflow
 - When connected to an IDE, or have access to a tmux session running node/uv, check terminal outputs first. If a dev server is already running for the project, do not run a build. Instead, read the dev server terminal output for any latest errors and use those for feedback.
 - When done making code changes, run the relevant linters and formatters based on which files you edited:

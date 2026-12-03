@@ -667,3 +667,8 @@ FUTUREEVAL_COMMENT_REMINDERS_SEND_EMAILS = (
 SHADOW_AGGREGATIONS_ENABLED = (
     os.environ.get("SHADOW_AGGREGATIONS_ENABLED", "false").lower() == "true"
 )
+
+# Caches aggregate forecast rows in the default cache
+AGGREGATE_CACHE_ENABLED = (
+    os.environ.get("AGGREGATE_CACHE_ENABLED", "true").lower() == "true"
+)

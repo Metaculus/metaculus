@@ -85,6 +85,11 @@ const nextConfig = {
         destination: "/services/pro-forecasters/",
         permanent: true,
       },
+      {
+        source: "/security.txt",
+        destination: "/.well-known/security.txt",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

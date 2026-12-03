@@ -13,3 +13,6 @@ DATABASES = {
 }
 
 TEST = True
+
+# Tests write aggregates without committing, so cached rows would go stale
+AGGREGATE_CACHE_ENABLED = False

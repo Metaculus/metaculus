@@ -769,6 +769,49 @@ class TestAggregations:
                 question_binary, {users[0]: [0.5, 0.5], users[1]: [None, None]}
             )
 
+    def test_ReputationWeightedAggregation_loads_reputations_forecasts_read(
+        self, question_binary: Question
+    ):
+        self._setup_reputation_question(question_binary)
+        user = User.objects.create(username="user")
+        days = [
+            datetime(2024, 1, day, 12, 34, 56, 789123, tzinfo=dt_timezone.utc)
+            for day in range(1, 8)
+        ]
+        for value, time in enumerate(days[::2]):
+            Reputation.objects.create(
+                user=user,
+                type=Reputation.ReputationTypes.AVERAGE_PEER_SCORE,
+                time=time,
+                value=value,
+                contribution=50.0,
+            )
+        # on a reputation change, and between two
+        forecast_times = [days[2], days[5]]
+        # the last one is outside the history
+        for time in [*forecast_times, days[6]]:
+            Forecast.objects.create(
+                question=question_binary,
+                author=user,
+                probability_yes=0.4,
+                start_time=time,
+            )
+        forecast_set = ForecastSet(
+            forecasts_values=[[0.6, 0.4]] * 2,
+            timestep=days[6],
+            forecaster_ids=[user.id] * 2,
+            timesteps=forecast_times,
+        )
+
+        weighting = ReputationWeightedAggregation(
+            question=question_binary,
+            all_forecaster_ids={user.id},
+            forecast_history=[forecast_set],
+        ).weightings[0]
+
+        assert weighting.reputations[user.id][1].tolist() == [1.0, 2.0]
+        assert weighting.get_reputations(forecast_set)[0].tolist() == [1.0, 2.0]
+
     def test_ProAggregation(self, question_binary: Question):
         timestep = datetime(2024, 1, 1, tzinfo=dt_timezone.utc)
         pro_user = User.objects.create(
