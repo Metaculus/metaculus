@@ -86,15 +86,18 @@ function dodgeInPixels(
   xs: number[],
   minX: number,
   xUnitsPerPx: number,
-  gapPx: number
+  gapPx: number,
+  maxX: number
 ): number[] {
   let previousPx = -Infinity;
-  return xs.map((x) => {
+  const pxs = xs.map((x) => {
     let px = (x - minX) / xUnitsPerPx;
     if (px - previousPx < gapPx) px = previousPx + gapPx;
     previousPx = px;
-    return minX + px * xUnitsPerPx;
+    return px;
   });
+  const overflowPx = Math.max(0, previousPx - (maxX - minX) / xUnitsPerPx);
+  return pxs.map((px) => minX + (px - overflowPx) * xUnitsPerPx);
 }
 
 function swarmOffsetsPx(
@@ -209,6 +212,7 @@ export function PerformanceLayersChart({
       x: +point.releaseDate,
       y: point.score,
       name: point.name,
+      isAgentTwin: !!point.isAgentTwin,
       hoverText: `${pointHoverText(point.name, point)}, released ${point.releaseDate.toISOString().slice(0, 10)}`,
     }));
     const sotaPoints = computeSotaPoints(data);
@@ -234,7 +238,8 @@ export function PerformanceLayersChart({
       layers.agentPairs.map((pair) => +pair.releaseDate),
       geometry.minX,
       geometry.xUnitsPerPx,
-      isSmallScreen ? DODGE_PX_MOBILE : DODGE_PX
+      isSmallScreen ? DODGE_PX_MOBILE : DODGE_PX,
+      geometry.separatorX - geometry.xUnitsPerPx * DODGE_PX
     );
     const headOffset = ARROW_HEAD_PX * geometry.yUnitsPerPx;
     return layers.agentPairs.map((pair, index) => {
@@ -275,6 +280,7 @@ export function PerformanceLayersChart({
     geometry.minX,
     geometry.xUnitsPerPx,
     geometry.yUnitsPerPx,
+    geometry.separatorX,
     isSmallScreen,
   ]);
 
@@ -578,7 +584,9 @@ export function PerformanceLayersChart({
           {visible.models && (
             <VictoryScatter
               name="models"
-              data={modelData.points}
+              data={modelData.points.filter(
+                (point) => !(visible.agents && point.isAgentTwin)
+              )}
               size={({ datum }: CallbackArgs) => (datum?.isSota ? 5 : 3.5)}
               style={{
                 data: {

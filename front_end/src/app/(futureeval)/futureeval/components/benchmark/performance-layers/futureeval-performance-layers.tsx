@@ -129,12 +129,13 @@ const FutureEvalPerformanceLayers: React.FC<Props> = ({ entries }) => {
               key={toggle.key}
               type="button"
               aria-pressed={isOn}
-              onClick={() =>
+              onClick={() => {
+                setHoverText(null);
                 setVisible((previous) => ({
                   ...previous,
                   [toggle.key]: !previous[toggle.key],
-                }))
-              }
+                }));
+              }}
               className={cn(
                 "flex min-h-9 items-center gap-2 rounded-full border-2 px-3 text-xs font-medium transition-opacity",
                 isOn
@@ -177,7 +178,7 @@ const FutureEvalPerformanceLayers: React.FC<Props> = ({ entries }) => {
         {hasColumn &&
           " Custom Bots and coding harnesses have no release date, so they sit in their own column, scored on their last 5 months."}
         {hasPreliminary &&
-          " Agents, and hollow single-prompt dots, have fewer than 150 resolved questions and are preliminary."}{" "}
+          " Agents and hollow single-prompt dots with fewer than 150 resolved questions are preliminary."}{" "}
         The trend line is a straight-line fit through models that were the best
         when released.
       </p>

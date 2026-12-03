@@ -22,7 +22,10 @@ export type ScoredPoint = {
   preliminary: boolean;
 };
 
-export type ModelPoint = ScoredPoint & { releaseDate: Date };
+export type ModelPoint = ScoredPoint & {
+  releaseDate: Date;
+  isAgentTwin?: boolean;
+};
 
 export type AgentPair = {
   releaseDate: Date;
@@ -142,6 +145,12 @@ export function buildPerformanceLayers(
     .filter((pair) => pair.releaseDate >= releaseCutoff)
     .sort((a, b) => a.releaseDate.getTime() - b.releaseDate.getTime());
 
+  const pairedSinglePromptNames = new Set(
+    agentPairs.flatMap((pair) =>
+      pair.singlePrompt ? [pair.singlePrompt.name] : []
+    )
+  );
+
   const harnesses = agentEntries
     .filter((entry) => !botDetails(entry)?.base_models?.length)
     .map((entry) =>
@@ -168,7 +177,10 @@ export function buildPerformanceLayers(
   });
 
   return {
-    models,
+    models: models.map((point) => ({
+      ...point,
+      isAgentTwin: pairedSinglePromptNames.has(point.name),
+    })),
     agentPairs,
     harnesses,
     topCustomBots: customBots.slice(0, TOP_CUSTOM_BOT_COUNT),

@@ -129,6 +129,13 @@ describe("buildPerformanceLayers", () => {
         preliminary: true,
       },
     ]);
+    expect(
+      layers.models.map((point) => [point.name, point.isAgentTwin])
+    ).toEqual([
+      ["Kimi K3", true],
+      ["Qwen 3.8 Max", true],
+      ["Qwen 3.8 Flash", false],
+    ]);
   });
 
   it("prefers an exact base-model match and keeps unmatched agents without an arrow", () => {
