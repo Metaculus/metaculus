@@ -20,13 +20,11 @@ import useContainerSize from "@/hooks/use_container_size";
 
 import {
   formatInterval,
+  frontierPoints,
   type PerformanceLayers,
   type ScoredPoint,
 } from "./layer-data";
-import {
-  computeSotaPoints,
-  generateTrendLineData,
-} from "../performance-over-time/sota-trend";
+import { generateTrendLineData } from "../performance-over-time/sota-trend";
 
 export type LayerKey =
   | "models"
@@ -208,6 +206,14 @@ export function PerformanceLayersChart({
     };
   }, [layers, hasCustomColumn, chartWidth, chartHeight, padding]);
 
+  const frontier = useMemo(() => {
+    const points = frontierPoints(layers, visible.agents);
+    return {
+      names: new Set(points.map((point) => point.name)),
+      trend: generateTrendLineData(points, geometry.minX, geometry.maxDate),
+    };
+  }, [layers, visible.agents, geometry.minX, geometry.maxDate]);
+
   const modelData = useMemo(() => {
     const data = layers.models.map((point) => ({
       x: +point.releaseDate,
@@ -216,10 +222,6 @@ export function PerformanceLayersChart({
       isAgentTwin: !!point.isAgentTwin,
       hoverText: `${pointHoverText(point.name, point)}, released ${point.releaseDate.toISOString().slice(0, 10)}`,
     }));
-    const sotaPoints = computeSotaPoints(data);
-    const sotaKeys = new Set(
-      sotaPoints.map((point) => `${point.x}-${point.y}`)
-    );
     const best = data.reduce<(typeof data)[number] | null>(
       (top, point) => (!top || point.y > top.y ? point : top),
       null
@@ -227,12 +229,11 @@ export function PerformanceLayersChart({
     return {
       points: data.map((point) => ({
         ...point,
-        isSota: sotaKeys.has(`${point.x}-${point.y}`),
+        isSota: frontier.names.has(point.name),
       })),
-      trend: generateTrendLineData(sotaPoints, geometry.minX, geometry.maxDate),
       best,
     };
-  }, [layers.models, geometry.minX, geometry.maxDate]);
+  }, [layers.models, frontier.names]);
 
   const agentMarks = useMemo(() => {
     const xs = dodgeInPixels(
@@ -256,6 +257,7 @@ export function PerformanceLayersChart({
           x,
           y: pair.agent.score,
           name: pair.agent.name,
+          isSota: frontier.names.has(pair.agent.name),
           hoverText: pointHoverText(pair.agent.name, pair.agent) + gain,
         },
         single: single
@@ -278,6 +280,7 @@ export function PerformanceLayersChart({
     });
   }, [
     layers.agentPairs,
+    frontier.names,
     geometry.minX,
     geometry.xUnitsPerPx,
     geometry.yUnitsPerPx,
@@ -572,10 +575,10 @@ export function PerformanceLayersChart({
             />
           ))}
 
-          {visible.trend && modelData.trend.length > 1 && (
+          {visible.trend && frontier.trend.length > 1 && (
             <VictoryLine
               name="line-trend"
-              data={modelData.trend}
+              data={frontier.trend}
               style={{
                 data: {
                   stroke: getThemeColor(LAYER_COLORS.trend),
@@ -656,7 +659,7 @@ export function PerformanceLayersChart({
             <VictoryScatter
               name="agents"
               data={agentMarks.map((mark) => mark.agent)}
-              size={5}
+              size={({ datum }: CallbackArgs) => (datum?.isSota ? 6.5 : 5)}
               symbol="diamond"
               style={{ data: { fill: getThemeColor(LAYER_COLORS.agent) } }}
             />

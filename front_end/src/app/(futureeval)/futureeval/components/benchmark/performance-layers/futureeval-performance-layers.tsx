@@ -191,8 +191,8 @@ const FutureEvalPerformanceLayers: React.FC<Props> = ({ entries }) => {
           " Custom Bots and coding harnesses have no release date, so they sit in their own column, scored on their last 5 months."}
         {hasPreliminary &&
           " Agents and hollow single-prompt dots with fewer than 150 resolved questions are preliminary."}{" "}
-        The trend line is a straight-line fit through models that were the best
-        when released.
+        The trend line is a straight-line fit through the models and agents that
+        were the best when released (agents count while they are shown).
       </p>
     </div>
   );

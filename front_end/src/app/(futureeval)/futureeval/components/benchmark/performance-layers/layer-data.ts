@@ -203,6 +203,39 @@ export function buildPerformanceLayers(
   };
 }
 
+export type FrontierPoint = { name: string; x: number; y: number };
+
+/**
+ * Models (and agents, at their pair's release date) that scored higher than
+ * everything released before them. On a shared release date only the highest
+ * score counts, so an agent and its single-prompt twin add one point, not two.
+ */
+export function frontierPoints(
+  layers: PerformanceLayers,
+  includeAgents: boolean
+): FrontierPoint[] {
+  const candidates: FrontierPoint[] = [
+    ...layers.models.map((point) => ({
+      name: point.name,
+      x: +point.releaseDate,
+      y: point.score,
+    })),
+    ...(includeAgents
+      ? layers.agentPairs.map((pair) => ({
+          name: pair.agent.name,
+          x: +pair.releaseDate,
+          y: pair.agent.score,
+        }))
+      : []),
+  ].sort((a, b) => a.x - b.x || b.y - a.y);
+  let bestSoFar = -Infinity;
+  return candidates.filter((point) => {
+    if (point.y <= bestSoFar) return false;
+    bestSoFar = point.y;
+    return true;
+  });
+}
+
 export function formatInterval(point: ScoredPoint): string {
   if (point.ciLower === null || point.ciUpper === null) return "";
   const halfWidth = (point.ciUpper - point.ciLower) / 2;

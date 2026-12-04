@@ -3,6 +3,7 @@ import type { BotDetails, LeaderboardEntry } from "@/types/scoring";
 import {
   INDIVIDUAL_PRO_AGGREGATION_METHOD,
   buildPerformanceLayers,
+  frontierPoints,
 } from "../layer-data";
 
 const CUTOFF = new Date("2024-01-01");
@@ -231,6 +232,35 @@ describe("buildPerformanceLayers", () => {
       ["pros", "Pro team", 29.5],
       ["individualPros", "Individual Pro (average)", 26.9],
       ["community", "Community Prediction", 11.7],
+    ]);
+  });
+});
+
+describe("frontierPoints", () => {
+  const layers = buildPerformanceLayers(
+    [
+      modelBot("GPT-4o", "2024-05-13", 0),
+      modelBot("Kimi K3", "2026-07-16", 3.2),
+      modelBot("Qwen 3.8 Max", "2026-08-03", 0.9),
+      modelBot("Claude Opus 5.5", "2026-09-22", 5.0),
+      agentBot("Kimi K3 High", "2026-07-16", 6.7),
+      agentBot("Qwen 3.8 Max High", "2026-09-03", 6.0),
+    ],
+    CUTOFF
+  );
+
+  it("lets agents set the frontier and counts one point per release date", () => {
+    expect(frontierPoints(layers, true).map((point) => point.name)).toEqual([
+      "GPT-4o",
+      "Kimi K3 High Agent",
+    ]);
+  });
+
+  it("uses models alone when agents are hidden", () => {
+    expect(frontierPoints(layers, false).map((point) => point.name)).toEqual([
+      "GPT-4o",
+      "Kimi K3",
+      "Claude Opus 5.5",
     ]);
   });
 });
