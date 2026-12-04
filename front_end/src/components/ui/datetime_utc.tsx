@@ -1,5 +1,6 @@
 "use client";
 import { format, formatISO, parseISO } from "date-fns";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { isNil } from "lodash";
 import { useTranslations } from "next-intl";
 import React, { ChangeEvent, forwardRef, useEffect, useState } from "react";
@@ -14,6 +15,8 @@ interface DatetimeUtcProps extends Omit<InputProps, "onChange"> {
   withFormValidation?: boolean;
   className?: string;
   withTimezoneMessage?: boolean;
+  // render and enter the datetime in UTC instead of the user's timezone
+  utc?: boolean;
 }
 
 /**
@@ -29,6 +32,7 @@ const DatetimeUtc = forwardRef<HTMLInputElement, DatetimeUtcProps>(
       withFormValidation,
       className,
       withTimezoneMessage = true,
+      utc = false,
       ...props
     },
     ref
@@ -44,10 +48,12 @@ const DatetimeUtc = forwardRef<HTMLInputElement, DatetimeUtcProps>(
         const localDate = parseISO(defaultValue);
         if (isNaN(localDate.getTime())) return;
 
-        const localDateString = format(localDate, formatStr);
+        const localDateString = utc
+          ? formatInTimeZone(localDate, "UTC", formatStr)
+          : format(localDate, formatStr);
         setLocalValue(localDateString);
       }
-    }, [defaultValue, formatStr]);
+    }, [defaultValue, formatStr, utc]);
 
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
       const localDateString = event.target.value;
@@ -61,10 +67,11 @@ const DatetimeUtc = forwardRef<HTMLInputElement, DatetimeUtcProps>(
             return;
           }
 
-          const localDate = new Date(localDateString);
-          const utcDateString = formatISO(localDate, {
-            representation: "complete",
-          });
+          const utcDateString = utc
+            ? fromZonedTime(localDateString, "UTC").toISOString()
+            : formatISO(new Date(localDateString), {
+                representation: "complete",
+              });
 
           onChange(utcDateString);
         }
@@ -96,7 +103,9 @@ const DatetimeUtc = forwardRef<HTMLInputElement, DatetimeUtcProps>(
       <div className="flex flex-col gap-1">
         {inputElement}
         <span className="text-center text-xs font-normal normal-case italic">
-          {t("dateInputDetails", { timezone: getTimezoneOffsetLabel() })}
+          {utc
+            ? t("dateInputDetailsUtc")
+            : t("dateInputDetails", { timezone: getTimezoneOffsetLabel() })}
         </span>
       </div>
     ) : (

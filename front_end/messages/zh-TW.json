@@ -1162,6 +1162,7 @@
   "clearCommentsAndCommunicationInfo": "我們的專業預測者在為重視清晰推理的外部合作夥伴所進行的專案中工作，以便更好地解釋預測。我們選擇擁有做出清晰和有見解評論歷史的專業預測者，並願意與他們的同行有禮貌而尊重的方式不同意意見。",
   "expressionOfInterestFormMessage": "我們有時會招募社群中優秀的成員，他們善於對提交的問題提供建設性反饋，以成爲付費版主。如果您願意考慮，請填寫我們的 <link>興趣表示表單</link>。",
   "dateInputDetails": "日期和時間顯示為您當地的時區 [{timezone}]",
+  "dateInputDetailsUtc": "日期和時間為 UTC 時間",
   "postCreateErrorMinSubquestions": "一個問題組必須至少包含一個子問題",
   "insertEquation": "插入公式",
   "choseEquationType": "選擇您要添加的公式類型。要編輯它，只需在編輯器中點擊它。",
@@ -2636,5 +2637,18 @@
   "initiativeFroCastingName": "FRO-casting",
   "initiativeFroCastingDescription": "與 Federation of American Scientists 合作，利用預測評估影響、提供回饋，並為研究經費分配提供依據。",
   "initiativeAINuclearLandscapeName": "人工智慧與核安全局勢預測",
-  "initiativeAINuclearLandscapeDescription": "與 Institute for Security and Technology 合作的報告，評估美中局勢升級的風險，包括將人工智慧納入核指揮、控制與通訊系統。"
+  "initiativeAINuclearLandscapeDescription": "與 Institute for Security and Technology 合作的報告，評估美中局勢升級的風險，包括將人工智慧納入核指揮、控制與通訊系統。",
+  "rangeResolutionToggle": "按區間評分",
+  "rangeResolutionHelp": "預測按其在上下限之間的機率評分，而不是按決議值評分。顯示的仍是決議值。",
+  "rangeResolutionLowerBound": "下限",
+  "rangeResolutionUpperBound": "上限",
+  "rangeResolutionPresetDay": "日",
+  "rangeResolutionPresetMonth": "月",
+  "rangeResolutionPresetYear": "年",
+  "rangeResolutionOutsideRange": "上下限都必須在問題的範圍內。",
+  "rangeResolutionInvalidOrder": "下限必須小於上限，且決議值必須位於兩者之間。",
+  "rangeResolutionTooNarrow": "區間寬度必須至少為問題刻度上的一個分箱。",
+  "resolutionRangeBounds": "{lower} 至 {upper}",
+  "resolutionRangeTooltip": "預測按其在整個區間內的機率評分，而不僅是決議值處的機率。<link>了解更多</link>",
+  "resolutionRangeInfoLabel": "按區間評分"
 }

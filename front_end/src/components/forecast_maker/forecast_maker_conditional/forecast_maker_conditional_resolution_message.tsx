@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import React, { FC } from "react";
 
+import ResolutionRangeNote from "@/components/forecast_maker/resolution/resolution_range_note";
 import { ANNULLED_RESOLUTION } from "@/constants/questions";
 import { QuestionStatus } from "@/types/post";
 import { Question } from "@/types/question";
@@ -63,7 +64,8 @@ const ForecastMakerConditionalResolutionMessage: FC<Props> = ({
                 actual_resolve_time: question.actual_resolve_time ?? null,
                 unit: question.unit,
               })}
-            </strong>
+            </strong>{" "}
+            <ResolutionRangeNote question={question} />
           </>
         )}
       </p>
