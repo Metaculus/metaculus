@@ -12,6 +12,8 @@ export type ForecastPayload = {
   forecastData: ForecastData;
   distributionInput?: DistributionSlider | DistributionQuantile | null;
   forecastEndTime?: Date;
+  // Forecast.resilience, 0-1; omitted when the forecaster didn't give one
+  resilience?: number | null;
 };
 export type WithdrawalPayload = {
   question: number;
@@ -23,13 +25,20 @@ class ServerQuestionsApiClass extends ApiService {
     return await this.post(
       `/questions/forecast/`,
       forecasts.map(
-        ({ questionId, forecastData, distributionInput, forecastEndTime }) => ({
+        ({
+          questionId,
+          forecastData,
+          distributionInput,
+          forecastEndTime,
+          resilience,
+        }) => ({
           question: questionId,
           continuous_cdf: forecastData.continuousCdf,
           probability_yes: forecastData.probabilityYes,
           probability_yes_per_category: forecastData.probabilityYesPerCategory,
           distribution_input: distributionInput,
           end_time: forecastEndTime,
+          resilience,
         })
       )
     );

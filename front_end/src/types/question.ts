@@ -175,10 +175,12 @@ export type DistributionQuantile = {
 
 export type NumericUserForecast = NumericForecast & {
   distribution_input: DistributionSlider | DistributionQuantile | null;
+  resilience?: number | null;
 };
 
 export type MultipleChoiceUserForecast = MultipleChoiceForecast & {
   distribution_input: DistributionSlider | DistributionQuantile | null;
+  resilience?: number | null;
 };
 
 export type UserForecast = NumericUserForecast | MultipleChoiceUserForecast;

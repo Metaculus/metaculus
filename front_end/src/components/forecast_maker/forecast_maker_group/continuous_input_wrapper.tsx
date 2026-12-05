@@ -52,6 +52,10 @@ import {
   validateUserQuantileData,
 } from "../helpers";
 import PredictButton from "../predict_button";
+import ResilienceInput, {
+  ResilienceState,
+  useIsResilienceInputEnabled,
+} from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -88,6 +92,10 @@ type Props = {
     optionId: number,
     forecastExpiration: ForecastExpirationValue
   ) => void;
+  handleResilienceChange: (
+    optionId: number,
+    resilience: ResilienceState
+  ) => void;
 };
 
 const ContinuousInputWrapper: FC<PropsWithChildren<Props>> = ({
@@ -103,9 +111,14 @@ const ContinuousInputWrapper: FC<PropsWithChildren<Props>> = ({
   handlePredictWithdraw,
   setForecastInputMode,
   handleForecastExpiration,
+  handleResilienceChange,
   copyMenu,
 }) => {
   const { user } = useAuth();
+  const isResilienceEnabled = useIsResilienceInputEnabled();
+  // only counts when there is an existing forecast to resubmit
+  const isResilienceDirty =
+    isResilienceEnabled && option.resilience.isDirty && option.hasUserForecast;
   const t = useTranslations();
   const locale = useLocale();
 
@@ -306,9 +319,10 @@ const ContinuousInputWrapper: FC<PropsWithChildren<Props>> = ({
   let SubmitControls: ReactNode = null;
 
   const predictButtonIsDirty =
-    forecastInputMode === ContinuousForecastInputType.Slider
+    (forecastInputMode === ContinuousForecastInputType.Slider
       ? option.isDirty
-      : option.userQuantileForecast.some((q) => q.isDirty);
+      : option.userQuantileForecast.some((q) => q.isDirty)) ||
+    isResilienceDirty;
   const predictButtonIsDisabled =
     forecastInputMode === ContinuousForecastInputType.Slider
       ? option.userSliderForecast === null &&
@@ -326,6 +340,13 @@ const ContinuousInputWrapper: FC<PropsWithChildren<Props>> = ({
   ) {
     SubmitControls = (
       <>
+        {isResilienceEnabled && (
+          <ResilienceInput
+            state={option.resilience}
+            onChange={(state) => handleResilienceChange(option.id, state)}
+            className="mx-auto mb-2 max-w-md px-4"
+          />
+        )}
         <FormError
           errors={submitError}
           className="mb-2 flex items-center justify-center"
@@ -356,9 +377,10 @@ const ContinuousInputWrapper: FC<PropsWithChildren<Props>> = ({
                 type="reset"
                 onClick={() => handleResetForecasts(option)}
                 disabled={
-                  forecastInputMode === ContinuousForecastInputType.Slider
+                  !isResilienceDirty &&
+                  (forecastInputMode === ContinuousForecastInputType.Slider
                     ? !isDirty
-                    : !userQuantileForecast.some((q) => q.isDirty)
+                    : !userQuantileForecast.some((q) => q.isDirty))
                 }
               >
                 {t("discardChangesButton")}

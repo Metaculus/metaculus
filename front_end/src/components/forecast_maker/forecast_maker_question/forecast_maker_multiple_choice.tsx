@@ -66,6 +66,7 @@ import {
   useExpirationModalState,
 } from "../forecast_expiration";
 import PredictButton from "../predict_button";
+import ResilienceInput, { useResilienceState } from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type ChoiceOption = {
@@ -234,6 +235,8 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
   ]);
 
   const [isDirty, setIsDirty] = useState(false);
+  const resilience = useResilienceState(userLastForecast?.resilience);
+  const isFormDirty = isDirty || resilience.isDirty;
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [dismissedOverlay, setDismissedOverlay] = useState(false);
   const [interactedOptions, setInteractedOptions] = useState<Set<string>>(
@@ -365,8 +368,10 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
     }
   };
 
+  const resetResilience = resilience.reset;
   const resetForecasts = useCallback(() => {
     setIsDirty(false);
+    resetResilience();
     setChoicesForecasts((prev) =>
       prev.map((choiceOption) => {
         const userForecast =
@@ -380,7 +385,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
         };
       })
     );
-  }, [latestForecastValueByOption]);
+  }, [latestForecastValueByOption, resetResilience]);
 
   const handleForecastChange = useCallback(
     (choice: string, value: number) => {
@@ -485,6 +490,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
             probabilityYes: null,
             probabilityYesPerCategory: forecastValue,
           },
+          resilience: resilience.payload,
         },
       ];
     },
@@ -493,9 +499,11 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
       choicesForecasts,
       question,
       modalSavedState.forecastExpiration,
+      resilience.payload,
     ]
   );
 
+  const clearResilienceDirty = resilience.clearDirty;
   const handlePredictSubmit = useCallback(
     async (forecastExpiration?: ForecastExpirationValue) => {
       setSubmitError(undefined);
@@ -508,10 +516,19 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
       setIsDirty(false);
       if (response && "errors" in response && !!response.errors) {
         setSubmitError(response.errors);
+      } else {
+        clearResilienceDirty();
       }
       onPredictionSubmit?.();
     },
-    [buildForecastPayload, post, question, hideCP, onPredictionSubmit]
+    [
+      buildForecastPayload,
+      post,
+      question,
+      hideCP,
+      onPredictionSubmit,
+      clearResilienceDirty,
+    ]
   );
   const [submit, isPending] = useServerAction(handlePredictSubmit);
 
@@ -549,7 +566,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
           setIsForecastExpirationModalOpen(false);
         }}
         questionDuration={questionDuration}
-        isDirty={isDirty}
+        isDirty={isFormDirty}
         hasUserForecast={forecastHasValues}
         isUserForecastActive={isOpenQuestionPredicted(question)}
         isSubmissionDisabled={!isForecastValid}
@@ -642,6 +659,13 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
 
       {canPredict && (
         <div className="flex flex-col pb-5">
+          {resilience.isInputEnabled && (
+            <ResilienceInput
+              state={resilience.state}
+              onChange={resilience.setState}
+              className="mx-auto mt-5 max-w-md"
+            />
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-4 ">
             <div className="mx-auto text-center sm:ml-0 sm:text-left">
               <div>
@@ -665,7 +689,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
                   {t("rescalePrediction")}
                 </Button>
               </div>
-              {isDirty ? (
+              {isFormDirty ? (
                 <Button
                   variant="secondary"
                   type="reset"
@@ -689,7 +713,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
               <PredictButton
                 onSubmit={submit}
                 buildGatedForecastPayload={() => buildForecastPayload()}
-                isDirty={isDirty}
+                isDirty={isFormDirty}
                 hasUserForecast={forecastHasValues}
                 isUserForecastActive={isOpenQuestionPredicted(question)}
                 isPending={isPending}
