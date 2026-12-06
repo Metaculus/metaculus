@@ -42,6 +42,12 @@ import {
   useExpirationModalState,
 } from "../forecast_expiration";
 import PredictButton from "../predict_button";
+import ResilienceInput, {
+  getInitialResilienceState,
+  getResiliencePayload,
+  ResilienceState,
+  useIsResilienceInputEnabled,
+} from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -73,6 +79,8 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
   const { condition, condition_child, question_yes, question_no } = conditional;
   const questionYesId = question_yes.id;
   const questionNoId = question_no.id;
+  const latestYesResilience = question_yes.my_forecasts?.latest?.resilience;
+  const latestNoResilience = question_no.my_forecasts?.latest?.resilience;
 
   const latestYes = question_yes.my_forecasts?.latest;
   const latestNo = question_no.my_forecasts?.latest;
@@ -151,6 +159,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       ConditionalTableOption & {
         communitiesForecast?: number | null;
         question: Question;
+        resilience: ResilienceState;
       }
     >
   >([
@@ -161,6 +170,9 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       isDirty: false,
       communitiesForecast: prevYesAggregationValue,
       question: question_yes,
+      resilience: getInitialResilienceState(
+        question_yes.my_forecasts?.latest?.resilience
+      ),
       forecastExpiration:
         questionYesExpirationState.modalSavedState.forecastExpiration,
     },
@@ -171,6 +183,9 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       isDirty: false,
       communitiesForecast: prevNoAggregationValue,
       question: question_no,
+      resilience: getInitialResilienceState(
+        question_no.my_forecasts?.latest?.resilience
+      ),
       forecastExpiration:
         questionNoExpirationState.modalSavedState.forecastExpiration,
     },
@@ -191,10 +206,19 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ErrorResponse>();
-  const isPickerDirty = useMemo(
+  const isValuesDirty = useMemo(
     () => questionOptions.some((option) => option.isDirty),
     [questionOptions]
   );
+  // each branch has its own resilience input; a resilience-only change
+  // resubmits that branch's forecast, so it needs one
+  const isResilienceEnabled = useIsResilienceInputEnabled();
+  const isResilienceDirty =
+    isResilienceEnabled &&
+    questionOptions.some(
+      (option) => option.resilience.isDirty && option.value !== null
+    );
+  const isPickerDirty = isValuesDirty || isResilienceDirty;
   const questionsToSubmit = useMemo(
     () => questionOptions.filter((option) => option.value !== null),
     [questionOptions]
@@ -256,6 +280,17 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
     [condition_child]
   );
 
+  const handleResilienceChange = useCallback(
+    (questionId: number, resilience: ResilienceState) => {
+      setQuestionOptions((prev) =>
+        prev.map((option) =>
+          option.id === questionId ? { ...option, resilience } : option
+        )
+      );
+    },
+    []
+  );
+
   const resetForecasts = useCallback(() => {
     setQuestionOptions((prev) =>
       prev.map((prevChoice) => {
@@ -264,19 +299,28 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
             ...prevChoice,
             value: prevYesForecastValue,
             isDirty: false,
+            resilience: getInitialResilienceState(latestYesResilience),
           };
         } else if (prevChoice.id === questionNoId) {
           return {
             ...prevChoice,
             value: prevNoForecastValue,
             isDirty: false,
+            resilience: getInitialResilienceState(latestNoResilience),
           };
         } else {
           return prevChoice;
         }
       })
     );
-  }, [prevNoForecastValue, prevYesForecastValue, questionNoId, questionYesId]);
+  }, [
+    prevNoForecastValue,
+    prevYesForecastValue,
+    questionNoId,
+    questionYesId,
+    latestYesResilience,
+    latestNoResilience,
+  ]);
 
   const handleForecastChange = useCallback(
     (questionId: number, forecast: number) => {
@@ -338,6 +382,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
             probabilityYesPerCategory: null,
             probabilityYes: forecastValue,
           },
+          resilience: getResiliencePayload(q.resilience, isResilienceEnabled),
         };
       })
     );
@@ -349,7 +394,11 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       );
     });
     setQuestionOptions((prev) =>
-      prev.map((prevChoice) => ({ ...prevChoice, isDirty: false }))
+      prev.map((prevChoice) => ({
+        ...prevChoice,
+        isDirty: false,
+        resilience: { ...prevChoice.resilience, isDirty: false },
+      }))
     );
     setIsSubmitting(false);
 
@@ -425,6 +474,13 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
             }
             disabled={!canPredict}
           />
+          {canPredict && isResilienceEnabled && (
+            <ResilienceInput
+              state={option.resilience}
+              onChange={(state) => handleResilienceChange(option.id, state)}
+              className="mx-auto mt-4 max-w-md px-4"
+            />
+          )}
           <ForecastMakerConditionalResolutionMessage
             question={option.question}
             condition={condition}
