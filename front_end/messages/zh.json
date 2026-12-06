@@ -1135,6 +1135,7 @@
   "clearCommentsAndCommunicationInfo": "我们的专业人员参与外部合作伙伴项目，他们重视清晰的推理以更好地解释预测。我们选择有清晰见解评论历史且愿意温和而尊重地与同行持不同意见的人。",
   "expressionOfInterestFormMessage": "我们有时会招募社区的优秀成员，他们擅长对提交问题提供建设性反馈，成为付费管理员。如果您想被考虑，请填写我们的<链接>兴趣表达表格</链接>。",
   "dateInputDetails": "日期和时间为您的本地时区[{timezone}]",
+  "dateInputDetailsUtc": "日期和时间为 UTC 时间",
   "existingQuestion": "现有问题",
   "questionId": "问题ID",
   "addQuestion": "添加问题",
@@ -2641,5 +2642,18 @@
   "initiativeFroCastingName": "FRO-casting",
   "initiativeFroCastingDescription": "与 Federation of American Scientists 合作，利用预测评估影响、提供反馈，并为研究资金分配提供依据。",
   "initiativeAINuclearLandscapeName": "人工智能与核安全格局预测",
-  "initiativeAINuclearLandscapeDescription": "与 Institute for Security and Technology 合作的报告，评估美中局势升级的风险，包括将人工智能纳入核指挥、控制和通信系统。"
+  "initiativeAINuclearLandscapeDescription": "与 Institute for Security and Technology 合作的报告，评估美中局势升级的风险，包括将人工智能纳入核指挥、控制和通信系统。",
+  "rangeResolutionToggle": "按区间评分",
+  "rangeResolutionHelp": "预测按其在上下限之间的概率评分，而不是按决议值评分。显示的仍是决议值。",
+  "rangeResolutionLowerBound": "下限",
+  "rangeResolutionUpperBound": "上限",
+  "rangeResolutionPresetDay": "日",
+  "rangeResolutionPresetMonth": "月",
+  "rangeResolutionPresetYear": "年",
+  "rangeResolutionOutsideRange": "上下限都必须在问题的范围内。",
+  "rangeResolutionInvalidOrder": "下限必须小于上限，且决议值必须位于两者之间。",
+  "rangeResolutionTooNarrow": "区间宽度必须至少为问题刻度上的一个分箱。",
+  "resolutionRangeBounds": "{lower} 至 {upper}",
+  "resolutionRangeTooltip": "预测按其在整个区间内的概率评分，而不仅是决议值处的概率。<link>了解更多</link>",
+  "resolutionRangeInfoLabel": "按区间评分"
 }
