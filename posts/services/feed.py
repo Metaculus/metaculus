@@ -106,6 +106,13 @@ def get_posts_feed(  # noqa: C901
     if categories:
         qs = qs.filter_projects(categories)
 
+        # Bot-only tournament posts would otherwise dominate category feeds.
+        # Keep them when the caller explicitly scopes to a tournament/project.
+        if not tournaments and not default_project_id:
+            qs = qs.exclude(
+                default_project__bot_leaderboard_status=Project.BotLeaderboardStatus.BOTS_ONLY
+            )
+
     if news_type:
         qs = qs.filter_projects(news_type)
 

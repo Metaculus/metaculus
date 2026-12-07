@@ -665,7 +665,7 @@ const FutureEvalMethodologySections: React.FC = () => {
             You can find the full details and methodology of these analyses in
             the{" "}
             <Link
-              href="https://www.metaculus.com/notebooks/38928/ai-benchmark-resources/#futureeval-results-year-1"
+              href="/notebooks/38928/bot-tournament-resources-page/#futureeval-results-year-1"
               className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
             >
               &quot;FutureEval Results Year 1&quot;

@@ -2,6 +2,11 @@ import DOMPurify from "dompurify";
 import { remark } from "remark";
 import strip from "strip-markdown";
 
+import {
+  IFRAME_EMBED_SOURCES,
+  METACULUS_EMBED_SOURCES,
+} from "@/constants/iframe_embeds";
+
 export function getMarkdownSummary({
   markdown,
   width,
@@ -123,6 +128,78 @@ export const SAFE_EDITOR_HTML_TAGS: ReadonlySet<string> = new Set(
   )
 );
 
+function matchesEmbedSource(url: URL, source: string): boolean {
+  const slash = source.indexOf("/");
+  if (slash === -1) {
+    return url.host === source;
+  }
+
+  return (
+    url.host === source.slice(0, slash) &&
+    url.pathname.startsWith(source.slice(slash))
+  );
+}
+
+/**
+ * Whether user-authored Markdown may load this URL in an <iframe>: this site's
+ * own pages and the documented list of embeddable sites.
+ */
+export function isAllowedIframeSrc(src: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(src, window.location.origin);
+  } catch {
+    return false;
+  }
+
+  if (url.origin === window.location.origin) {
+    return true;
+  }
+
+  return (
+    url.protocol === "https:" &&
+    [...METACULUS_EMBED_SOURCES, ...IFRAME_EMBED_SOURCES].some((source) =>
+      matchesEmbedSource(url, source)
+    )
+  );
+}
+
+// Anything else (fixed, absolute, sticky, or a var() resolved later) can lift
+// the element out of the content and over the page's own interface.
+const IN_FLOW_POSITIONS: ReadonlySet<string> = new Set([
+  "",
+  "static",
+  "relative",
+]);
+
+export function isSafeInlineStyle(style: string): boolean {
+  const probe = document.createElement("span");
+  probe.setAttribute("style", style);
+
+  return IN_FLOW_POSITIONS.has(
+    probe.style.getPropertyValue("position").trim().toLowerCase()
+  );
+}
+
+// Restrictions on user-authored HTML that DOMPurify's own attribute check does
+// not make. Not applied by sanitizeHtmlContent, which also cleans HTML written
+// by project admins (tournament descriptions).
+function isAllowedByEmbedPolicy(
+  tag: string,
+  name: string,
+  value: string
+): boolean {
+  if (tag === "iframe" && name === "src") {
+    return isAllowedIframeSrc(value);
+  }
+
+  if (name === "style") {
+    return isSafeInlineStyle(value);
+  }
+
+  return true;
+}
+
 let attributePurifier: ReturnType<typeof DOMPurify> | null = null;
 
 export function isSafeHtmlAttribute(
@@ -138,10 +215,12 @@ export function isSafeHtmlAttribute(
       ADD_ATTR: SANITIZE_ADD_ATTR,
     });
   }
-  return attributePurifier.isValidAttribute(
-    tag.toLowerCase(),
-    name.toLowerCase(),
-    value
+  return (
+    attributePurifier.isValidAttribute(
+      tag.toLowerCase(),
+      name.toLowerCase(),
+      value
+    ) && isAllowedByEmbedPolicy(tag.toLowerCase(), name.toLowerCase(), value)
   );
 }
 
