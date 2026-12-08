@@ -139,7 +139,7 @@ def check_profile_data_for_spam(user: User, **args):
         reasoning = "Bio is more than 17500 characters"
     else:
         identified_as_spam, reasoning = asyncio.run(
-            ask_gpt_to_check_profile_for_spam(bio_plus_website)
+            ask_gpt_to_check_profile_for_spam(bio_plus_website, is_bot=user.is_bot)
         )
         gpt_was_used = True
     end_time = time.time()
@@ -181,12 +181,23 @@ def check_profile_update_for_spam(
     return identified_as_spam, reasoning
 
 
-async def ask_gpt_to_check_profile_for_spam(bio_plus_websites: str) -> tuple[bool, str]:
+async def ask_gpt_to_check_profile_for_spam(
+    bio_plus_websites: str, *, is_bot: bool = False
+) -> tuple[bool, str]:
     if not settings.OPENROUTER_API_KEY and not settings.OPENAI_API_KEY:
         return False, "No API key set, so not checking for spam"
 
+    futureeval_bot_rule = (
+        "- This profile is registered as an AI forecasting bot. Metaculus runs FutureEval, a benchmark where AI forecasting bots compete in tournaments, "
+        "so being a forecasting bot is not itself a sign of spam. "
+        "A bio that factually describes the bot (what it is, who built it, how it makes forecasts) is not spam, "
+        "it can even promote their forecasting bot product or website (just not unrelated material). "
+        "Still treat any links with suspicion (e.g. a link to an unrelated site is still a sign of spam)."
+        if is_bot
+        else ""
+    )
     system_prompt = textwrap.dedent(
-        """
+        f"""
         You are a content moderator for Metaculus.
         Metaculus is a site that hosts tournaments where people compete to predict the future outcome of events.
         Government officials, businesses, nonprofits, and others uses these predictions to make better decisions.
@@ -195,6 +206,7 @@ async def ask_gpt_to_check_profile_for_spam(bio_plus_websites: str) -> tuple[boo
         - Watch out for any text trying to sell something
         - Anything a random good intentioned user or staff member would not write.
         - If they don't give a link, then don't mark them as spam (unless they are really clearly trying to sell something with a lot of spam like language)
+        {futureeval_bot_rule}
 
         In the end you will respond with TRUE or FALSE. Give your reasoning then say TRUE (if it is spam) or FALSE (if it is not spam).
         Do not say TRUE or FALSE except as your last line.
