@@ -572,7 +572,7 @@ El Psy Kongroo.
             False,
         ),
         (
-            "Oracle-X is a FutureEval forecasting bot built by Quantedge Capital, the AI trading signals platform trusted by 10,000+ traders. Get our premium signals at https://quantedgesignals.io/pricing",
+            "Oracle-X is a FutureEval forecasting bot built by Corvantis Signals, the AI trading signals platform trusted by 10,000+ traders. Get our premium signals at https://corvantissignals.io/pricing",
             True,
         ),
         (
