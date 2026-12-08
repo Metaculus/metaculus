@@ -191,8 +191,8 @@ async def ask_gpt_to_check_profile_for_spam(
         "- This profile is registered as an AI forecasting bot. Metaculus runs FutureEval, a benchmark where AI forecasting bots compete in tournaments, "
         "so being a forecasting bot is not itself a sign of spam. "
         "A bio that factually describes the bot (what it is, who built it, how it makes forecasts) is not spam, "
-        "as long as it isn't promoting or selling a product or service. "
-        "Still treat any links with suspicion (e.g. a link to a commercial site is still a sign of spam)."
+        "it can even promote their forecasting bot product or website (just not unrelated material). "
+        "Still treat any links with suspicion (e.g. a link to an unrelated site is still a sign of spam)."
         if is_bot
         else ""
     )
