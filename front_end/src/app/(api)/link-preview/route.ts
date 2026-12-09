@@ -2,6 +2,7 @@ import { extractFromHtml } from "@extractus/article-extractor";
 import { NextRequest, NextResponse } from "next/server";
 
 import ServerProfileApi from "@/services/api/profile/profile.server";
+import { readLimitedResponseBody } from "@/utils/read_limited_response_body";
 import { safeValidatedFetch } from "@/utils/url_validation";
 
 const MAX_HTML_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -25,8 +26,8 @@ export async function GET(request: NextRequest) {
     }
 
     const finalUrl = response.url;
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > MAX_HTML_BYTES) {
+    const buffer = await readLimitedResponseBody(response, MAX_HTML_BYTES);
+    if (buffer === null) {
       return NextResponse.json(
         { error: "Response too large" },
         { status: 413 }
