@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { readLimitedResponseBody } from "@/utils/read_limited_response_body";
 import { safeValidatedFetch } from "@/utils/url_validation";
 
 const MAX_FAVICON_SIZE = 1024 * 1024; // 1 MB
@@ -44,6 +45,7 @@ export const GET = async (request: NextRequest) => {
 
     const contentLength = response.headers.get("content-length");
     if (contentLength && parseInt(contentLength, 10) > MAX_FAVICON_SIZE) {
+      await response.body?.cancel().catch(() => undefined);
       return NextResponse.json({ error: "Favicon too large" }, { status: 413 });
     }
 
@@ -55,8 +57,8 @@ export const GET = async (request: NextRequest) => {
       ? normalizedType
       : "application/octet-stream";
 
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength > MAX_FAVICON_SIZE) {
+    const buffer = await readLimitedResponseBody(response, MAX_FAVICON_SIZE);
+    if (buffer === null) {
       return NextResponse.json({ error: "Favicon too large" }, { status: 413 });
     }
 
