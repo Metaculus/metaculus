@@ -1,4 +1,5 @@
 import pytest
+from django.utils.translation import override
 
 from comments.models import CommentAIDetection
 from comments.services import ai_detection
@@ -137,10 +138,43 @@ def test_api_failure_is_not_logged(post, fetch_scores, send_email):
     assert not CommentAIDetection.objects.exists()
 
 
-def test_create_comment_enqueues_scan(mocker, post, user1):
+def test_skips_comments_on_unapproved_posts(post, fetch_scores):
+    post.curation_status = Post.CurationStatus.DRAFT
+    post.save()
+    comment = make_comment(post)
+
+    assert run_comment_ai_detection(comment) is None
+    fetch_scores.assert_not_called()
+
+
+def test_scans_original_text_whatever_the_active_language(
+    post, user1, fetch_scores, mocker
+):
+    mocker.patch("comments.services.common.run_comment_ai_detection_task.send")
+    text = "x" * 10_001
+
+    # Too long to be translated, so its original columns are never normalized
+    with override("cs"):
+        comment = create_comment(user=user1, on_post=post, text=text)
+
+    with override("en"):
+        run_comment_ai_detection(comment)
+
+    fetch_scores.assert_called_once_with(text[:MAX_SCANNED_CHARS])
+
+
+def test_create_comment_enqueues_scan_on_commit(
+    mocker, post, user1, django_capture_on_commit_callbacks
+):
     task = mocker.patch("comments.services.common.run_comment_ai_detection_task.send")
 
-    comment = create_comment(user=user1, on_post=post, text="Sample Comment")
-    create_comment(user=user1, on_post=post, text="Private", is_private=True)
+    with django_capture_on_commit_callbacks() as callbacks:
+        comment = create_comment(user=user1, on_post=post, text="Sample Comment")
+        create_comment(user=user1, on_post=post, text="Private", is_private=True)
+
+    task.assert_not_called()
+
+    for callback in callbacks:
+        callback()
 
     task.assert_called_once_with(comment.id)

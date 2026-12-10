@@ -3,8 +3,11 @@ import textwrap
 
 import requests
 from django.conf import settings
+from django.db.models.functions import Substr
 
 from comments.models import Comment, CommentAIDetection
+from comments.services.text_archive import ORIGINAL_TEXT
+from posts.models import Post
 from misc.tasks import send_email_async
 from utils.frontend import build_frontend_url, build_post_comment_url
 
@@ -23,7 +26,13 @@ def is_comment_eligible_for_ai_detection(comment: Comment) -> bool:
     if comment.is_soft_deleted or comment.is_private:
         return False
 
-    if not comment.on_post or comment.on_post.is_private():
+    post = comment.on_post
+
+    if (
+        not post
+        or post.is_private()
+        or post.curation_status != Post.CurationStatus.APPROVED
+    ):
         return False
 
     # Bots are AI by design, scanning them would only spend credits
@@ -33,6 +42,19 @@ def is_comment_eligible_for_ai_detection(comment: Comment) -> bool:
     return (
         CommentAIDetection.objects.filter(comment__author=comment.author).count()
         < MAX_SCANNED_COMMENTS_PER_USER
+    )
+
+
+def get_scanned_text(comment: Comment) -> str:
+    # `comment.text` resolves to the active language's column, which can hold a
+    # machine translation, or be empty when the comment was never normalized
+    return (
+        Comment.objects.rewrite(False)
+        .filter(pk=comment.pk)
+        .annotate(scanned_text=Substr(ORIGINAL_TEXT, 1, MAX_SCANNED_CHARS))
+        .values_list("scanned_text", flat=True)
+        .first()
+        or ""
     )
 
 
@@ -52,7 +74,10 @@ def run_comment_ai_detection(comment: Comment) -> CommentAIDetection | None:
     if not is_comment_eligible_for_ai_detection(comment):
         return None
 
-    text = comment.text[:MAX_SCANNED_CHARS]
+    text = get_scanned_text(comment)
+
+    if not text.strip():
+        return None
 
     try:
         scores = fetch_pangram_scores(text)
@@ -72,13 +97,13 @@ def run_comment_ai_detection(comment: Comment) -> CommentAIDetection | None:
     )
 
     if detection.fraction_ai >= ALERT_FRACTION_AI_THRESHOLD:
-        send_ai_comment_alert_email(comment, detection)
+        send_ai_comment_alert_email(comment, detection, text)
 
     return detection
 
 
 def send_ai_comment_alert_email(
-    comment: Comment, detection: CommentAIDetection
+    comment: Comment, detection: CommentAIDetection, scanned_text: str
 ) -> None:
     recipients = settings.AI_COMMENT_DETECTION_ALERT_EMAILS
 
@@ -109,7 +134,7 @@ def send_ai_comment_alert_email(
             """
         )
         + "\n"
-        + comment.text[:MAX_SCANNED_CHARS],
+        + scanned_text,
         from_email=settings.EMAIL_HOST_USER,
         recipient_list=recipients,
     )

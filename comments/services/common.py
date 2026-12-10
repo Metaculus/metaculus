@@ -184,7 +184,8 @@ def create_comment(
         run_on_post_comment_create.send(obj.id)
 
         if settings.PANGRAM_API_KEY:
-            run_comment_ai_detection_task.send(obj.id)
+            # Callers may wrap this in a transaction, and the worker must see the row
+            transaction.on_commit(lambda: run_comment_ai_detection_task.send(obj.id))
 
     # Handle translations
     trigger_update_comment_translations(obj)
