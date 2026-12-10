@@ -178,3 +178,17 @@ def test_create_comment_enqueues_scan_on_commit(
         callback()
 
     task.assert_called_once_with(comment.id)
+
+
+def test_enqueue_failure_does_not_fail_comment_creation(
+    mocker, post, user1, django_capture_on_commit_callbacks
+):
+    mocker.patch(
+        "comments.services.common.run_comment_ai_detection_task.send",
+        side_effect=ConnectionError("Redis is down"),
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        comment = create_comment(user=user1, on_post=post, text="Sample Comment")
+
+    assert comment.pk
