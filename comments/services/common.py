@@ -4,7 +4,6 @@ from collections import defaultdict
 import logging
 import re
 
-from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import (
     F,
@@ -41,7 +40,7 @@ from projects.permissions import ObjectPermission
 from questions.models import Forecast
 from users.models import User
 from utils.credential_detection import find_credential_providers
-from ..tasks import run_comment_ai_detection_task, run_on_post_comment_create
+from ..tasks import run_on_post_comment_create
 
 logger = logging.getLogger(__name__)
 
@@ -177,20 +176,16 @@ def create_comment(
         obj.save(update_fields=["is_soft_deleted"])
         raise spam_error
 
+    # Handle translations
+    trigger_update_comment_translations(obj)
+
     # Send related notifications and update counters
     # Only if comment is public
     if on_post and not obj.is_private:
         on_post.update_comment_count()
-        run_on_post_comment_create.send(obj.id)
-
-        if settings.PANGRAM_API_KEY:
-            # Callers may wrap this in a transaction, and the worker must see the row
-            transaction.on_commit(
-                lambda: run_comment_ai_detection_task.send(obj.id), robust=True
-            )
-
-    # Handle translations
-    trigger_update_comment_translations(obj)
+        transaction.on_commit(
+            lambda: run_on_post_comment_create.send(obj.id), robust=True
+        )
 
     return obj
 
@@ -322,8 +317,9 @@ def should_translate_comment(comment: Comment) -> bool:
 
 
 def trigger_update_comment_translations(comment: Comment):
-    if should_translate_comment(comment):
-        comment.update_and_maybe_translate()
+    comment.update_and_maybe_translate(
+        should_translate_if_dirty=should_translate_comment(comment)
+    )
 
 
 def pin_comment(comment: Comment):

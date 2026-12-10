@@ -30,13 +30,11 @@ def run_on_post_comment_create(comment_id: int):
     # Notify new comments
     notify_new_comments(post)
 
-
-@dramatiq.actor(max_retries=0)
-def run_comment_ai_detection_task(comment_id: int):
-    comment = Comment.objects.filter(id=comment_id).first()
-
-    if comment:
+    # Last and never raising: a retry would resend notifications and rescan
+    try:
         run_comment_ai_detection(comment)
+    except Exception:
+        logger.exception("AI detection failed for comment %s", comment_id)
 
 
 def _get_week_start_for_date(today: date) -> date:

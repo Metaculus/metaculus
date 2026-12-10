@@ -71,6 +71,18 @@ def test_create_comment__happy_path(post, user1):
     assert snapshot.comments_count == 2
 
 
+def test_create_comment__enqueues_task_on_commit(
+    mocker, post, user1, django_capture_on_commit_callbacks
+):
+    task = mocker.patch("comments.services.common.run_on_post_comment_create.send")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        comment = create_comment(user=user1, on_post=post, text="Sample Comment")
+        task.assert_not_called()
+
+    task.assert_called_once_with(comment.id)
+
+
 def test_create_comment__private_happy_path(post, user1):
     comment = create_comment(
         user=user1, on_post=post, text="Private Comment", is_private=True

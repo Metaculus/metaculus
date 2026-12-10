@@ -1,7 +1,7 @@
 import pytest
 from django.utils.translation import override
 
-from comments.models import CommentAIDetection
+from comments.models import Comment, CommentAIDetection
 from comments.services import ai_detection
 from comments.services.ai_detection import (
     MAX_SCANNED_CHARS,
@@ -9,6 +9,7 @@ from comments.services.ai_detection import (
     run_comment_ai_detection,
 )
 from comments.services.common import create_comment
+from comments.tasks import run_on_post_comment_create
 from posts.models import Post
 from projects.permissions import ObjectPermission
 from tests.unit.test_comments.factories import factory_comment
@@ -45,16 +46,13 @@ def fetch_scores(mocker):
 
 @pytest.fixture
 def send_email(mocker):
-    return mocker.patch.object(ai_detection.send_email_async, "send")
+    return mocker.patch("utils.email.send_email_async.send")
 
 
 def make_comment(post, author=None, text="Hi", **kwargs):
-    comment = factory_comment(author=author or factory_user(), on_post=post, **kwargs)
-    # The factory leaves the localized text columns empty
-    comment.text = text
-    comment.save()
-
-    return comment
+    return factory_comment(
+        author=author or factory_user(), on_post=post, text_original=text, **kwargs
+    )
 
 
 @pytest.fixture
@@ -91,6 +89,7 @@ def test_emails_when_mostly_ai(post, fetch_scores, send_email):
     kwargs = send_email.call_args.kwargs
     assert kwargs["recipient_list"] == ["mod@metaculus.com"]
     assert "70% AI" in kwargs["subject"]
+    assert "<b>AI:</b> 70%" in kwargs["html_message"]
 
 
 def test_only_first_comments_per_user_are_scanned(post, fetch_scores, send_email):
@@ -130,11 +129,12 @@ def test_skips_without_api_key(settings, post, fetch_scores):
     fetch_scores.assert_not_called()
 
 
-def test_api_failure_is_not_logged(post, fetch_scores, send_email):
+def test_api_failure_does_not_fail_comment_task(post, fetch_scores):
     fetch_scores.side_effect = RuntimeError("Pangram is down")
     comment = make_comment(post)
 
-    assert run_comment_ai_detection(comment) is None
+    run_on_post_comment_create(comment.id)
+
     assert not CommentAIDetection.objects.exists()
 
 
@@ -147,48 +147,22 @@ def test_skips_comments_on_unapproved_posts(post, fetch_scores):
     fetch_scores.assert_not_called()
 
 
-def test_scans_original_text_whatever_the_active_language(
-    post, user1, fetch_scores, mocker
-):
-    mocker.patch("comments.services.common.run_comment_ai_detection_task.send")
+def test_scans_original_text_whatever_the_active_language(post, user1, fetch_scores):
     text = "x" * 10_001
 
-    # Too long to be translated, so its original columns are never normalized
+    # Too long to be translated
     with override("cs"):
         comment = create_comment(user=user1, on_post=post, text=text)
 
     with override("en"):
-        run_comment_ai_detection(comment)
+        run_comment_ai_detection(Comment.objects.get(pk=comment.pk))
 
     fetch_scores.assert_called_once_with(text[:MAX_SCANNED_CHARS])
 
 
-def test_create_comment_enqueues_scan_on_commit(
-    mocker, post, user1, django_capture_on_commit_callbacks
-):
-    task = mocker.patch("comments.services.common.run_comment_ai_detection_task.send")
+def test_comment_create_task_runs_scan(post, fetch_scores):
+    comment = make_comment(post)
 
-    with django_capture_on_commit_callbacks() as callbacks:
-        comment = create_comment(user=user1, on_post=post, text="Sample Comment")
-        create_comment(user=user1, on_post=post, text="Private", is_private=True)
+    run_on_post_comment_create(comment.id)
 
-    task.assert_not_called()
-
-    for callback in callbacks:
-        callback()
-
-    task.assert_called_once_with(comment.id)
-
-
-def test_enqueue_failure_does_not_fail_comment_creation(
-    mocker, post, user1, django_capture_on_commit_callbacks
-):
-    mocker.patch(
-        "comments.services.common.run_comment_ai_detection_task.send",
-        side_effect=ConnectionError("Redis is down"),
-    )
-
-    with django_capture_on_commit_callbacks(execute=True):
-        comment = create_comment(user=user1, on_post=post, text="Sample Comment")
-
-    assert comment.pk
+    assert CommentAIDetection.objects.filter(comment=comment).exists()

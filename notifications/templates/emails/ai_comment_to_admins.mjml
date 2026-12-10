@@ -1,0 +1,36 @@
+<mjml>
+    <mj-include path="../../../templates/emails/email_styles.mjml"/>
+
+    <mj-body>
+        <mj-include path="../../../templates/emails/email_top.mjml"/>
+
+        <mj-section>
+            <mj-column>
+
+                <mj-text>
+                    Pangram flagged a comment by <a href="{% build_user_profile_url comment.author.id %}">@{{ comment.author.username }}</a> as possibly AI-generated.
+                    Treat this as a flag to review, not a verdict.
+                </mj-text>
+
+                <mj-text>
+                    <div><b>AI:</b> {% widthratio detection.fraction_ai 1 100 %}%</div>
+                    <div><b>AI-assisted:</b> {% widthratio detection.fraction_ai_assisted 1 100 %}%</div>
+                    <div><b>Human:</b> {% widthratio detection.fraction_human 1 100 %}%</div>
+                    <div><b>Prediction:</b> {{ detection.prediction|default:"-" }}</div>
+                    <div><b>Scanned:</b> first {{ detection.scanned_chars }} characters</div>
+                </mj-text>
+
+                <mj-text>
+                    <a href="{{ comment_url }}">Comment</a>
+                    ·
+                    <a href="{% build_frontend_url 'admin/comments/comment/' %}{{ comment.id }}/change/">Admin</a>
+                </mj-text>
+
+                <mj-text>
+                    <span>“{{ scanned_text|linebreaksbr }}”</span>
+                </mj-text>
+
+            </mj-column>
+        </mj-section>
+    </mj-body>
+</mjml>
