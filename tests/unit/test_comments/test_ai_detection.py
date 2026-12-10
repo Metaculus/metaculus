@@ -58,7 +58,7 @@ def fetch_scores(mocker):
 
 @pytest.fixture
 def send_email(mocker):
-    return mocker.patch("utils.email.send_email_async.send")
+    return mocker.patch.object(ai_detection, "send_notification_email_with_template")
 
 
 def make_comment(post, author=None, text=words(60), **kwargs):
@@ -127,11 +127,10 @@ def test_emails_when_mostly_ai(post, fetch_scores, send_email):
     run_comment_ai_detection(comment)
 
     send_email.assert_called_once()
-    kwargs = send_email.call_args.kwargs
-    assert kwargs["recipient_list"] == ["mod@metaculus.com"]
-    assert "70% AI" in kwargs["subject"]
-    assert "<b>AI:</b> 70%" in kwargs["html_message"]
-    assert f"#comment-{comment.id}" in kwargs["html_message"]
+    args, kwargs = send_email.call_args
+    assert args[0] == ["mod@metaculus.com"]
+    assert "70% AI" in args[1]
+    assert f"#comment-{comment.id}" in kwargs["context"]["comments"][0]["url"]
 
 
 def test_only_first_comments_per_user_are_scanned(post, fetch_scores, send_email):
