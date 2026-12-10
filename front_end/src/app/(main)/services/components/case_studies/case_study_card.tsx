@@ -35,7 +35,7 @@ const CaseStudyCard: React.FC<Props> = ({ card, className }) => {
             className={cn(
               "overflow-hidden",
               "[-webkit-box-orient:vertical] [display:-webkit-box]",
-              "[-webkit-line-clamp:5] sm:[-webkit-line-clamp:7]"
+              "[-webkit-line-clamp:5] sm:[-webkit-line-clamp:unset]"
             )}
           >
             {!!card.body.intro && <p className="m-0">{card.body.intro}</p>}
