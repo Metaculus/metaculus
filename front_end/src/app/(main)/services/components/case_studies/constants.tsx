@@ -1,20 +1,21 @@
 import { TCaseStudyCard } from "./types";
 import CoefficientGivingLogoDark from "../../assets/coefficient-giving-light.svg?url";
 import CoefficientGivingLogoLight from "../../assets/coefficient-giving.svg?url";
-import NihNsfPreview from "../../assets/nih-nsf-report-preview.png";
+import FrontiersDiseasePreventionPreview from "../../assets/frontiers-disease-prevention-preview.png";
 import OwidLogoDark from "../../assets/owid-light.svg?url";
 import OwidPreview from "../../assets/owid-report-preview.png";
 import OwidLogoLight from "../../assets/owid.svg?url";
 
 export const CASE_STUDIES: TCaseStudyCard[] = [
   {
-    id: "research-agencies-outlook",
-    title: "Research Agencies Outlook",
+    id: "frontiers-disease-prevention",
+    title: "Frontiers in Disease Prevention",
     body: {
       intro: "Among the key findings:",
       bullets: [
-        "Both NIH and NSF were expected to avoid deep cuts, with appropriations broadly stable.",
-        "NSF faces greater near-term risk in FY2026 due to a $2B gap between House and Senate proposals, but outcomes were expected to align more closely with the Senate's status quo position.",
+        "Pros were more cautious than Coefficient Giving's team on the M72 tuberculosis vaccine. They leaned on historical base rates and flagged supply chain barriers, which strengthened the case for funding several TB vaccine candidates at once.",
+        "Pros expect microneedle patch vaccines to win first approval as early as June 2032, sooner than the team assumed. That pushed CG to take short-term investments in the technology more seriously.",
+        "Pros backed the team's instinct on gene drive mosquitoes: formal bans are likely to come after the first open-environment release, which Pros put around April 2036.",
       ],
     },
     partners: {
@@ -28,49 +29,31 @@ export const CASE_STUDIES: TCaseStudyCard[] = [
     },
     aboutInitiative: (
       <>
-        Commissioned by Coefficient Giving&apos;s{" "}
-        <a
-          href="https://www.openphilanthropy.org/focus/abundance-and-growth/"
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          Abundance & Growth Fund
-        </a>
-        , the <em>Research Agencies Outlook</em> presents predictions and
-        reasoning from{" "}
+        Coefficient Giving&apos;s Global Health R&D team asked 15{" "}
         <a href="/services/pro-forecasters/" className="underline">
           Metaculus Pro Forecasters
         </a>{" "}
-        about the budget and obligations of the National Institutes of Health
-        (NIH) and National Science Foundation (NSF) for fiscal years 2026
-        through 2028. These forecasts matter because NIH and NSF are not just
-        agencies, but are{" "}
-        <em>
-          two of the largest sources of public funding for basic research{" "}
-          <a
-            href="https://www.nature.com/articles/d41586-025-02811-4"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            in the world
-          </a>
-        </em>
-        . Anticipating their budget trajectories is critical for scientists,
-        institutions, and policymakers alike.
+        to forecast 10 questions about four frontier disease-prevention
+        technologies: the M72 and MTBVAC tuberculosis vaccines, microneedle
+        patch vaccines, and gene drive mosquitoes for malaria. The Pros worked
+        only from public information and had no access to CG&apos;s internal
+        data. That gave CG an independent benchmark for checking its own
+        milestone estimates. For each question, the Pros delivered a probability
+        distribution, written reasoning and a ranked list of the factors that
+        most affect each timeline. CG is now using the forecasts to size and
+        defend multi-million dollar grant decisions.
       </>
     ),
     report: {
-      previewImageSrc: NihNsfPreview,
-      previewImageAlt: "NIH/NSF report preview",
-      fileName: "research-agencies-outlook",
-      pageCount: 8,
-      publishedAtLabel: "Sep 16, 2025",
+      previewImageSrc: FrontiersDiseasePreventionPreview,
+      previewImageAlt: "Frontiers in Disease Prevention case study preview",
+      fileName: "frontiers-disease-prevention",
+      pageCount: 23,
+      publishedAtLabel: "2026",
     },
     cta: {
       labelKey: "readFullReport",
-      href: "https://www.metaculus.com/files/research-agencies-report",
+      href: "https://www.metaculus.com/files/Frontiers-Disease-Prevention-Report-2026",
     },
   },
   {
