@@ -28,9 +28,7 @@ tiktoken,MIT,https://pypi.org/project/tiktoken/
 aiohttp,Apache 2.0,https://pypi.org/project/aiohttp/
 django-mjml,MIT,https://pypi.org/project/django-mjml/
 markdown,BSD 3-Clause,https://pypi.org/project/Markdown/
-sshtunnel,MIT,https://pypi.org/project/sshtunnel/
 python-dotenv,BSD 3-Clause,https://pypi.org/project/python-dotenv/
-mysql-connector-python,GNU General Public License (GPL) (GNU GPLv2 (with FOSS License Exception)),https://pypi.org/project/mysql-connector-python/
 gspread,MIT,https://pypi.org/project/gspread/
 whitenoise,MIT,https://pypi.org/project/whitenoise/
 sentry-sdk,MIT,https://pypi.org/project/sentry-sdk/

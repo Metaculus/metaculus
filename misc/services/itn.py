@@ -1,24 +1,16 @@
-import contextlib
 import logging
-import os
-import select
-import socket
-import stat
-import tempfile
-import threading
-from datetime import UTC, timedelta
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from itertools import batched
 
-import mysql.connector
 import numpy as np
-import paramiko
+import requests
 from django.conf import settings
 from django.utils import timezone
 from pgvector.django import CosineDistance
 
 from misc.models import ITNArticle, PostArticle
 from posts.models import Post
-from utils.db import paginate_cursor
 from utils.llm import LLMFeature, chunked_tokens, generate_text_embed_vector
 
 MAX_RELEVANT_DISTANCE = 0.5
@@ -27,9 +19,10 @@ MAX_RELEVANT_DISTANCE = 0.5
 # not add up multiple times in the news hotness score.
 ARTICLE_CLUSTER_MAX_DISTANCE = 0.1
 ARTICLE_CLUSTER_CHUNK_SIZE = 500
-SSH_CONNECT_TIMEOUT_S = 10
-SSH_KEEPALIVE_S = 30
-MYSQL_CONNECT_TIMEOUT_S = 10
+# API max
+ITN_API_PAGE_SIZE = 1000
+ITN_API_TIMEOUT_S = 30
+ITN_SYNC_OVERLAP = timedelta(hours=1)
 
 logger = logging.getLogger(__name__)
 
@@ -44,110 +37,7 @@ BLOCKED_MEDIAS = [
 
 
 def check_itn_enabled():
-    return bool(settings.ITN_DB_MACHINE_SSH_ADDR)
-
-
-class _SSHLocalForwarder:
-    """Listens on a random local TCP port and forwards each connection through
-    an open paramiko Transport to a fixed remote host:port via direct-tcpip."""
-
-    def __init__(
-        self, transport: paramiko.Transport, remote_host: str, remote_port: int
-    ):
-        self._transport = transport
-        self._remote = (remote_host, remote_port)
-        self._listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self._listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self._listener.bind(("127.0.0.1", 0))
-        self._listener.listen(8)
-        self._listener.settimeout(1.0)
-        self.local_port: int = self._listener.getsockname()[1]
-        self._stop = threading.Event()
-        self._accept_thread = threading.Thread(target=self._accept_loop, daemon=True)
-
-    def __enter__(self):
-        self._accept_thread.start()
-        return self
-
-    def __exit__(self, exc_type, exc, tb):
-        self._stop.set()
-        self._listener.close()
-        self._accept_thread.join(timeout=2.0)
-
-    def _accept_loop(self):
-        while not self._stop.is_set():
-            try:
-                client_sock, peer = self._listener.accept()
-            except TimeoutError:
-                continue
-            except OSError:
-                break
-            try:
-                channel = self._transport.open_channel(
-                    "direct-tcpip", self._remote, peer
-                )
-            except Exception:
-                logger.exception("Failed to open SSH forwarding channel")
-                client_sock.close()
-                continue
-            threading.Thread(
-                target=self._pipe, args=(client_sock, channel), daemon=True
-            ).start()
-
-    @staticmethod
-    def _pipe(sock: socket.socket, channel: paramiko.Channel):
-        try:
-            while True:
-                readable, _, _ = select.select([sock, channel], [], [])
-                if sock in readable:
-                    data = sock.recv(4096)
-                    if not data:
-                        break
-                    channel.sendall(data)
-                if channel in readable:
-                    data = channel.recv(4096)
-                    if not data:
-                        break
-                    sock.sendall(data)
-        except OSError:
-            pass
-        finally:
-            channel.close()
-            sock.close()
-
-
-@contextlib.contextmanager
-def itn_db():
-    with tempfile.NamedTemporaryFile() as tmp_ssh_key:
-        tmp_ssh_key.write(settings.ITN_DB_MACHINE_SSH_KEY.encode())
-        tmp_ssh_key.flush()
-        os.fchmod(tmp_ssh_key.fileno(), stat.S_IRUSR | stat.S_IWUSR)
-        pkey = paramiko.PKey.from_path(tmp_ssh_key.name)
-
-        ssh_sock = socket.create_connection(
-            (settings.ITN_DB_MACHINE_SSH_ADDR, 22), timeout=SSH_CONNECT_TIMEOUT_S
-        )
-        ssh_sock.settimeout(None)
-        transport = paramiko.Transport(ssh_sock)
-        try:
-            transport.connect(username=settings.ITN_DB_MACHINE_SSH_USER, pkey=pkey)
-            transport.set_keepalive(SSH_KEEPALIVE_S)
-            with _SSHLocalForwarder(transport, "127.0.0.1", 3306) as tunnel:
-                connection = mysql.connector.connect(
-                    host="127.0.0.1",
-                    user=settings.ITN_DB_USER,
-                    password=settings.ITN_DB_PASSWORD,
-                    database="itaculus",
-                    port=tunnel.local_port,
-                    use_pure=True,
-                    connection_timeout=MYSQL_CONNECT_TIMEOUT_S,
-                    time_zone="+00:00",
-                )
-                with connection:
-                    with connection.cursor() as cursor:
-                        yield cursor
-        finally:
-            transport.close()
+    return bool(settings.ITN_API_URL)
 
 
 def get_itn_max_age():
@@ -163,6 +53,33 @@ def clear_old_itn_news():
     ITNArticle.objects.filter(created_at__lt=get_itn_max_age()).only("id").delete()
 
 
+def fetch_itn_articles(since: datetime) -> Iterator[dict]:
+    offset = 0
+
+    while True:
+        # Paged by offset: the API's `next` link points at its internal host
+        response = requests.get(
+            f"{settings.ITN_API_URL}/articles",
+            headers={"Authorization": f"Bearer {settings.ITN_API_KEY}"},
+            params={
+                "since": since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "order": "asc",
+                "limit": ITN_API_PAGE_SIZE,
+                "offset": offset,
+            },
+            timeout=ITN_API_TIMEOUT_S,
+        )
+        response.raise_for_status()
+        data = response.json()
+
+        yield from data["results"]
+
+        if not data["results"] or not data["next"]:
+            break
+
+        offset += len(data["results"])
+
+
 def sync_itn_news():
     articles_count = ITNArticle.objects.count()
     last_fetch_date = (
@@ -171,46 +88,31 @@ def sync_itn_news():
         .first()
     )
 
-    if not last_fetch_date or last_fetch_date < get_itn_max_age():
-        last_fetch_date = get_itn_max_age()
+    since = get_itn_max_age()
+    if last_fetch_date:
+        # ITN has a few future-dated articles
+        since = max(min(last_fetch_date, timezone.now()) - ITN_SYNC_OVERLAP, since)
 
-    bunch = []
-    itersize = 500
-
-    with itn_db() as cursor:
-        for article in paginate_cursor(
-            cursor,
-            f"""
-           SELECT a.aID, a.title, t.text, a.url, a.imgurl, m.favicon, a.timestamp, a.medianame, m.name as media_label
-           FROM itaculus.articles a
-           JOIN fulltext.articletext t ON a.aid = t.aid
-           LEFT JOIN itaculus.media m on m.label = a.medianame
-           WHERE a.timestamp >= %s and a.medianame not in ({",".join(["%s"] * len(BLOCKED_MEDIAS))})
-           """,
-            [last_fetch_date, *BLOCKED_MEDIAS],
-            itersize=itersize,
-        ):
-            bunch.append(
+    for page in batched(fetch_itn_articles(since), ITN_API_PAGE_SIZE):
+        ITNArticle.objects.bulk_create(
+            [
                 ITNArticle(
-                    aid=article["aID"],
+                    aid=article["id"],
                     title=article["title"],
                     text=article["text"],
                     url=article["url"],
-                    img_url=article["imgurl"],
-                    favicon_url=article["favicon"] or "",
-                    created_at=article["timestamp"].replace(tzinfo=UTC),
-                    media_name=article["medianame"],
-                    media_label=article["media_label"] or "",
+                    img_url=article["image_url"] or "",
+                    favicon_url=article["media"]["favicon_url"] or "",
+                    created_at=datetime.fromisoformat(article["published_at"]),
+                    media_name=article["media"]["label"],
+                    media_label=article["media"]["name"] or "",
                 )
-            )
-
-            if len(bunch) >= itersize:
-                ITNArticle.objects.bulk_create(bunch, ignore_conflicts=True)
-                bunch = []
-
-                print("Synced 500 articles", end="\r")
-
-    ITNArticle.objects.bulk_create(bunch, ignore_conflicts=True)
+                for article in page
+                # Full-text articles only
+                if article["text"] and article["media"]["label"] not in BLOCKED_MEDIAS
+            ],
+            ignore_conflicts=True,
+        )
 
     articles_count = ITNArticle.objects.count() - articles_count
     logger.info(f"Synced {articles_count} ITN articles")
