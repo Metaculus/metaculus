@@ -52,6 +52,9 @@ COLUMNS: dict[str, dict[str, str]] = {
         "text": SCRUB,
         "text_original_search_vector": SCRUB,
     },
+    "comments_commentaidetection": {
+        "prediction": KEEP,
+    },
     "comments_keyfactor": {
         "question_option": KEEP,
     },

@@ -217,6 +217,19 @@ class CommentDiff(TimeStampedModel):
     text_diff = models.TextField()
 
 
+class CommentAIDetection(TimeStampedModel):
+    """
+    Pangram's AI-generated text scores for a comment, one row per scanned comment
+    """
+
+    comment = models.OneToOneField(Comment, models.CASCADE, related_name="ai_detection")
+    fraction_ai = models.FloatField()
+    fraction_ai_assisted = models.FloatField()
+    fraction_human = models.FloatField()
+    prediction = models.CharField(max_length=200, blank=True)
+    scanned_chars = models.PositiveIntegerField()
+
+
 class CommentVote(TimeStampedModel):
     class VoteDirection(models.IntegerChoices):
         UP = 1

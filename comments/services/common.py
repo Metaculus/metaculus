@@ -4,6 +4,7 @@ from collections import defaultdict
 import logging
 import re
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import (
     F,
@@ -40,7 +41,7 @@ from projects.permissions import ObjectPermission
 from questions.models import Forecast
 from users.models import User
 from utils.credential_detection import find_credential_providers
-from ..tasks import run_on_post_comment_create
+from ..tasks import run_comment_ai_detection_task, run_on_post_comment_create
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +182,9 @@ def create_comment(
     if on_post and not obj.is_private:
         on_post.update_comment_count()
         run_on_post_comment_create.send(obj.id)
+
+        if settings.PANGRAM_API_KEY:
+            run_comment_ai_detection_task.send(obj.id)
 
     # Handle translations
     trigger_update_comment_translations(obj)

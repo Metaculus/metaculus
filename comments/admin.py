@@ -7,7 +7,7 @@ from django.utils.html import format_html
 from comments.services.text_archive import get_full_text
 from utils.models import CustomTranslationAdmin, uniques_ordered_list
 from utils.translation import build_supported_localized_fieldname
-from .models import Comment, KeyFactor, KeyFactorDriver
+from .models import Comment, CommentAIDetection, KeyFactor, KeyFactorDriver
 
 
 class KeyFactorInline(admin.TabularInline):
@@ -156,3 +156,36 @@ class KeyFactorAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("comment__on_post")
+
+
+@admin.register(CommentAIDetection)
+class CommentAIDetectionAdmin(admin.ModelAdmin):
+    list_display = [
+        "comment",
+        "get_author",
+        "fraction_ai",
+        "fraction_ai_assisted",
+        "fraction_human",
+        "prediction",
+        "created_at",
+    ]
+    list_select_related = ["comment__author"]
+    ordering = ["-created_at"]
+    search_fields = ["comment__author__username"]
+    readonly_fields = [
+        "comment",
+        "fraction_ai",
+        "fraction_ai_assisted",
+        "fraction_human",
+        "prediction",
+        "scanned_chars",
+        "created_at",
+    ]
+
+    def get_author(self, obj: CommentAIDetection):
+        return obj.comment.author
+
+    get_author.short_description = "Author"
+
+    def has_add_permission(self, request):
+        return False
