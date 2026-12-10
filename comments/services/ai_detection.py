@@ -16,7 +16,10 @@ from utils.frontend import build_post_comment_url
 PANGRAM_API_URL = "https://text.external-api.pangram.com"
 PANGRAM_MODEL = "pangram-4"
 PANGRAM_POLL_INTERVAL_SECONDS = 2
-PANGRAM_MAX_POLLS = 60
+PANGRAM_REQUEST_TIMEOUT_SECONDS = 10
+# Well within the comment-create task's time limit, as a timeout there would
+# retry the task and resend its notifications
+PANGRAM_DEADLINE_SECONDS = 120
 
 MAX_SCANNED_COMMENTS_PER_USER = 10
 # Pangram can't judge texts under 50 words, so shorter comments wait to be sent
@@ -75,21 +78,24 @@ def truncate_words(text: str, max_words: int) -> str:
 
 def fetch_pangram_scores(text: str) -> dict:
     headers = {"x-api-key": settings.PANGRAM_API_KEY}
+    deadline = time.monotonic() + PANGRAM_DEADLINE_SECONDS
 
     response = requests.post(
         f"{PANGRAM_API_URL}/task",
         headers=headers,
         json={"text": text, "model": PANGRAM_MODEL},
-        timeout=30,
+        timeout=PANGRAM_REQUEST_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
     task_id = response.json()["task_id"]
 
-    for _ in range(PANGRAM_MAX_POLLS):
+    while time.monotonic() < deadline:
         time.sleep(PANGRAM_POLL_INTERVAL_SECONDS)
 
         response = requests.get(
-            f"{PANGRAM_API_URL}/task/{task_id}", headers=headers, timeout=30
+            f"{PANGRAM_API_URL}/task/{task_id}",
+            headers=headers,
+            timeout=PANGRAM_REQUEST_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
         result = response.json()
@@ -104,16 +110,51 @@ def fetch_pangram_scores(text: str) -> dict:
 
 
 def add_comment_to_scans(comment: Comment) -> bool:
-    scanned_count = CommentAIScan.objects.filter(
-        comment__author=comment.author, detection__isnull=False
-    ).count()
-
-    if scanned_count >= MAX_SCANNED_COMMENTS_PER_USER:
+    # Pending comments count too, so batching can't stretch the cap
+    if (
+        CommentAIScan.objects.filter(comment__author=comment.author).count()
+        >= MAX_SCANNED_COMMENTS_PER_USER
+    ):
         return False
 
     _, created = CommentAIScan.objects.get_or_create(comment=comment)
 
     return created
+
+
+def build_batch(author: User) -> tuple[list[CommentAIScan], str]:
+    """
+    The author's pending comments to send together, oldest first, up to the
+    one that reaches MAX_SCANNED_WORDS: later ones stay pending for next time
+    """
+
+    pending_scans = (
+        CommentAIScan.objects.filter(comment__author=author, detection__isnull=True)
+        .select_related("comment__author", "comment__on_post__default_project")
+        .order_by("comment__created_at", "comment_id")
+    )
+    batch_scans = []
+    texts = []
+    word_count = 0
+
+    for scan in pending_scans:
+        # A comment may have been made private or its post unpublished since
+        if not is_comment_eligible_for_ai_detection(scan.comment):
+            continue
+
+        text = (scan.comment.text_original or "").strip()
+
+        if not text:
+            continue
+
+        batch_scans.append(scan)
+        texts.append(text)
+        word_count += count_words(text)
+
+        if word_count >= MAX_SCANNED_WORDS:
+            break
+
+    return batch_scans, "\n\n".join(texts)
 
 
 def run_comment_ai_detection(comment: Comment) -> CommentAIDetection | None:
@@ -124,20 +165,7 @@ def run_comment_ai_detection(comment: Comment) -> CommentAIDetection | None:
         return None
 
     author = comment.author
-    pending_scans = list(
-        CommentAIScan.objects.filter(
-            comment__author=author,
-            comment__is_soft_deleted=False,
-            detection__isnull=True,
-        )
-        .select_related("comment__on_post")
-        .order_by("comment__created_at", "comment_id")
-    )
-    batch_text = "\n\n".join(
-        text
-        for scan in pending_scans
-        if (text := (scan.comment.text_original or "").strip())
-    )
+    batch_scans, batch_text = build_batch(author)
 
     # Not enough words yet, the comments wait for the author's next ones
     if count_words(batch_text) < MIN_SCANNED_WORDS:
@@ -156,13 +184,13 @@ def run_comment_ai_detection(comment: Comment) -> CommentAIDetection | None:
             prediction=scores.get("prediction_short") or "",
             scanned_words=count_words(scanned_text),
         )
-        CommentAIScan.objects.filter(pk__in=[scan.pk for scan in pending_scans]).update(
+        CommentAIScan.objects.filter(pk__in=[scan.pk for scan in batch_scans]).update(
             detection=detection
         )
 
     if detection.fraction_ai >= ALERT_FRACTION_AI_THRESHOLD:
         send_ai_comment_alert_email(
-            author, [scan.comment for scan in pending_scans], detection, scanned_text
+            author, [scan.comment for scan in batch_scans], detection, scanned_text
         )
 
     return detection

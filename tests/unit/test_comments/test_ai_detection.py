@@ -268,3 +268,77 @@ def test_fetch_pangram_scores_raises_on_failed_task(mocker):
 
     with pytest.raises(PangramError):
         fetch_pangram_scores("Some text")
+
+
+def test_pending_comments_count_toward_the_cap(post, fetch_scores):
+    author = factory_user()
+    comments = [
+        make_comment(post, author=author, text="word")
+        for _ in range(MAX_SCANNED_COMMENTS_PER_USER + 1)
+    ]
+
+    for comment in comments:
+        run_comment_ai_detection(comment)
+
+    assert (
+        CommentAIScan.objects.filter(comment__author=author).count()
+        == MAX_SCANNED_COMMENTS_PER_USER
+    )
+    fetch_scores.assert_not_called()
+
+
+def test_pending_comments_are_rechecked_before_sending(post, fetch_scores):
+    author = factory_user()
+    hidden = make_comment(post, author=author, text=words(20, "hidden"))
+    run_comment_ai_detection(hidden)
+    hidden.is_private = True
+    hidden.save()
+
+    first = make_comment(post, author=author, text=words(30, "first"))
+    second = make_comment(post, author=author, text=words(30, "second"))
+    assert run_comment_ai_detection(first) is None
+
+    detection = run_comment_ai_detection(second)
+
+    fetch_scores.assert_called_once_with(
+        f"{words(30, 'first')}\n\n{words(30, 'second')}"
+    )
+    assert set(detection.scans.values_list("comment_id", flat=True)) == {
+        first.id,
+        second.id,
+    }
+
+
+def test_comments_past_the_word_limit_stay_pending(post, fetch_scores):
+    fetch_scores.side_effect = PangramError("Pangram is down")
+    author = factory_user()
+    long_comment = make_comment(post, author=author, text=words(500, "long"))
+
+    with pytest.raises(PangramError):
+        run_comment_ai_detection(long_comment)
+
+    fetch_scores.side_effect = None
+    later = make_comment(post, author=author, text=words(60, "later"))
+    detection = run_comment_ai_detection(later)
+
+    fetch_scores.assert_called_with(words(MAX_SCANNED_WORDS, "long"))
+    assert list(detection.scans.values_list("comment_id", flat=True)) == [
+        long_comment.id
+    ]
+    assert CommentAIScan.objects.get(comment=later).detection is None
+
+
+def test_fetch_pangram_scores_gives_up_at_the_deadline(mocker):
+    mocker.patch.object(ai_detection.time, "sleep")
+    clock = mocker.patch.object(ai_detection.time, "monotonic")
+    clock.side_effect = [0, 0, ai_detection.PANGRAM_DEADLINE_SECONDS + 1]
+    mocker.patch.object(
+        ai_detection.requests, "post"
+    ).return_value.json.return_value = {"task_id": "abc"}
+    get_request = mocker.patch.object(ai_detection.requests, "get")
+    get_request.return_value.json.return_value = {"stage": "STAGE_PENDING"}
+
+    with pytest.raises(PangramError):
+        fetch_pangram_scores("Some text")
+
+    assert get_request.call_count == 1
