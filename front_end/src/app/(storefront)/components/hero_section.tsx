@@ -309,7 +309,7 @@ const HeroSection: FC<HeroSectionProps> = ({ stats }) => {
                 the left column on desktop and the top row on mobile */}
             <div className="grid grid-cols-2 gap-2.5 md:grid-flow-col md:grid-rows-2 md:gap-5">
               <BannerCard
-                href="https://autocast.metaculus.com"
+                href="https://autocast.metaculus.com/?utm_source=metaculus&utm_medium=homepagebanner&utm_campaign=launch"
                 accentKey="autocast"
                 glowClassName="absolute -left-[33px] -top-[39px] h-[130px] w-[127px] rounded-full bg-[rgba(116,210,87,0.7)] opacity-40 blur-[51px] md:-left-[142px] md:-top-[140px] md:h-[346px] md:w-[341px]"
                 icon={
