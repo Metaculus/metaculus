@@ -8,7 +8,7 @@
             <mj-column>
 
                 <mj-text>
-                    Pangram flagged a comment by <a href="{% build_user_profile_url comment.author.id %}">@{{ comment.author.username }}</a> as possibly AI-generated.
+                    Pangram flagged text by <a href="{% build_user_profile_url author.id %}">@{{ author.username }}</a> as possibly AI-generated.
                     Treat this as a flag to review, not a verdict.
                 </mj-text>
 
@@ -17,13 +17,17 @@
                     <div><b>AI-assisted:</b> {% widthratio detection.fraction_ai_assisted 1 100 %}%</div>
                     <div><b>Human:</b> {% widthratio detection.fraction_human 1 100 %}%</div>
                     <div><b>Prediction:</b> {{ detection.prediction|default:"-" }}</div>
-                    <div><b>Scanned:</b> first {{ detection.scanned_chars }} characters</div>
+                    <div><b>Scanned:</b> first {{ detection.scanned_words }} words of the comments below</div>
                 </mj-text>
 
                 <mj-text>
-                    <a href="{{ comment_url }}">Comment</a>
-                    ·
-                    <a href="{% build_frontend_url 'admin/comments/comment/' %}{{ comment.id }}/change/">Admin</a>
+                    {% for comment in comments %}
+                        <div>
+                            <a href="{{ comment.url }}">Comment</a>
+                            ·
+                            <a href="{% build_frontend_url 'admin/comments/comment/' %}{{ comment.id }}/change/">Admin</a>
+                        </div>
+                    {% endfor %}
                 </mj-text>
 
                 <mj-text>

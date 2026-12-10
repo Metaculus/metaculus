@@ -219,15 +219,34 @@ class CommentDiff(TimeStampedModel):
 
 class CommentAIDetection(TimeStampedModel):
     """
-    Pangram's AI-generated text scores for a comment, one row per scanned comment
+    Pangram's AI-generated text scores for one scan. A scan can cover several
+    short comments by the same author, as Pangram needs enough words to judge
     """
 
-    comment = models.OneToOneField(Comment, models.CASCADE, related_name="ai_detection")
+    author = models.ForeignKey(
+        User, models.CASCADE, related_name="comment_ai_detections"
+    )
     fraction_ai = models.FloatField()
     fraction_ai_assisted = models.FloatField()
     fraction_human = models.FloatField()
     prediction = models.CharField(max_length=200, blank=True)
-    scanned_chars = models.PositiveIntegerField()
+    scanned_words = models.PositiveIntegerField()
+
+
+class CommentAIScan(TimeStampedModel):
+    """
+    A comment picked for AI detection. It waits without a detection until its
+    author's pending comments add up to enough words to send to Pangram
+    """
+
+    comment = models.OneToOneField(Comment, models.CASCADE, related_name="ai_scan")
+    detection = models.ForeignKey(
+        CommentAIDetection,
+        models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scans",
+    )
 
 
 class CommentVote(TimeStampedModel):
