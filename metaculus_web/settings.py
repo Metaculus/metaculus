@@ -422,11 +422,8 @@ STORAGES = {
 }
 MAX_UPLOAD_SIZE = 3 * 1024 * 1024  # 3 mb
 
-ITN_DB_MACHINE_SSH_ADDR = os.environ.get("ITN_DB_MACHINE_SSH_ADDR")
-ITN_DB_MACHINE_SSH_USER = os.environ.get("ITN_DB_MACHINE_SSH_USER")
-ITN_DB_MACHINE_SSH_KEY = os.environ.get("ITN_DB_MACHINE_SSH_KEY")
-ITN_DB_USER = os.environ.get("ITN_DB_USER")
-ITN_DB_PASSWORD = os.environ.get("ITN_DB_PASSWORD")
+ITN_API_URL = os.environ.get("ITN_API_URL")
+ITN_API_KEY = os.environ.get("ITN_API_KEY")
 
 AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME")
 AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID")
