@@ -23,8 +23,15 @@ import {
   useState,
 } from "react";
 
+import {
+  ConsumerGridMenu,
+  ConsumerRailMenu,
+  ConsumerSidebarContent,
+} from "@/app/(main)/questions/components/consumer_sidebar_menu";
 import TopicItem from "@/app/(main)/questions/components/topic_item";
+import { useConsumerSidebarExposure } from "@/app/(main)/questions/hooks/use_consumer_sidebar_exposure";
 import { useFeedQuery } from "@/app/(main)/questions/hooks/use_feed_query";
+import { ConsumerSidebarVariant } from "@/constants/experiments";
 import {
   FeedType,
   POST_CATEGORIES_FILTER,
@@ -41,20 +48,34 @@ import { useAuth } from "@/contexts/auth_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 import { Category } from "@/types/projects";
 import {
+  SidebarAnalyticsSection,
   SidebarItem,
   SidebarMenuItem,
   SidebarSectionType,
 } from "@/types/sidebar";
-import { sendAnalyticsEvent } from "@/utils/analytics";
+import { InterfaceType } from "@/types/users";
 import cn from "@/utils/core/cn";
-import { convertSidebarItem } from "@/utils/sidebar";
+import {
+  convertSidebarItem,
+  isSidebarItemOnPathname,
+  sendSidebarClickEvent,
+} from "@/utils/sidebar";
 
 type Props = {
   items: SidebarItem[];
   categories: Category[];
+  // Consumer sidebar experiment arm resolved on the server; null when the
+  // viewer is not enrolled
+  variant?: ConsumerSidebarVariant | null;
   mobileActions?: ReactNode;
   mobileFilterBar?: ReactNode;
 };
+
+const PERSONAL_ITEM_KEYS = [
+  FeedType.MY_PREDICTIONS,
+  FeedType.MY_QUESTIONS_AND_POSTS,
+  FeedType.FOLLOWING,
+] as string[];
 
 type SidebarSection = {
   type: SidebarSectionType;
@@ -62,9 +83,16 @@ type SidebarSection = {
   items: SidebarMenuItem[];
 };
 
+type ItemClickHandler = (
+  item: SidebarMenuItem,
+  section: SidebarAnalyticsSection,
+  placement?: "grid" | "list"
+) => void;
+
 type SidebarMenuProps = {
   sections: SidebarSection[];
   seeAllCategoriesLabel: string;
+  onItemClick: ItemClickHandler;
   onItemSelect?: () => void;
   className?: string;
 };
@@ -72,11 +100,17 @@ type SidebarMenuProps = {
 const FeedSidebar: FC<Props> = ({
   items,
   categories,
+  variant,
   mobileActions,
   mobileFilterBar,
 }) => {
   const t = useTranslations();
   const { user } = useAuth();
+  const sidebarVariant =
+    !user || user.interface_type === InterfaceType.ConsumerView
+      ? variant ?? null
+      : null;
+  useConsumerSidebarExposure(sidebarVariant);
   const { PUBLIC_MINIMAL_UI } = usePublicSettings();
   const { getFeedUrl } = useFeedQuery();
   const pathname = usePathname();
@@ -124,120 +158,146 @@ const FeedSidebar: FC<Props> = ({
     [fullPathname]
   );
 
-  const sidebarSections: SidebarSection[] = useMemo(() => {
-    const menuItems: SidebarMenuItem[] = [
-      {
-        name: t("feedHome"),
-        emoji: <FontAwesomeIcon icon={faHome} />,
-        url: getFeedUrl(FeedType.HOME),
-        isActive: currentFeed == FeedType.HOME,
-      },
-      ...(user
-        ? [
-            {
-              name: t("myPredictions"),
-              emoji: "👤",
-              onClick: () => {
-                sendAnalyticsEvent("sidebarClick", {
-                  event_category: t("myPredictions"),
-                });
-              },
-              url: getFeedUrl(FeedType.MY_PREDICTIONS),
-              isActive: currentFeed == FeedType.MY_PREDICTIONS,
-            },
-            {
-              name: t("myQuestionsAndPosts"),
-              emoji: "✍️",
-              onClick: () => {
-                sendAnalyticsEvent("sidebarClick", {
-                  event_category: t("myQuestionsAndPosts"),
-                });
-              },
-              url: getFeedUrl(FeedType.MY_QUESTIONS_AND_POSTS),
-              isActive: currentFeed == FeedType.MY_QUESTIONS_AND_POSTS,
-            },
-            {
-              name: t("followingButton"),
-              emoji: "🔎 ",
-              onClick: () => {
-                sendAnalyticsEvent("sidebarClick", {
-                  event_category: t("followingButton"),
-                });
-              },
-              url: getFeedUrl(FeedType.FOLLOWING),
-              isActive: currentFeed == FeedType.FOLLOWING,
-            },
-          ]
-        : []),
-      ...(!PUBLIC_MINIMAL_UI
-        ? [
-            {
-              name: t("weeklyTopCommentsShort"),
-              emoji: "💬",
-              onClick: () => {
-                sendAnalyticsEvent("sidebarClick", {
-                  event_category: t("weeklyTopComments"),
-                });
-              },
-              url: getFeedUrl(FeedType.WEEKLY_TOP_COMMENTS),
-              isActive: currentFeed == FeedType.WEEKLY_TOP_COMMENTS,
-            },
-          ]
-        : []),
-      // Category SidebarItems are legacy; feed categories now come from /projects/categories/.
-      ...items
-        .filter((obj) => obj.section !== "hot_categories")
-        .map(convertFeedSidebarItem),
-      ...categories
-        .filter((category) => category.posts_count > 0)
-        .map((category) =>
-          convertFeedSidebarItem({
-            id: String(category.id),
-            name: category.name,
-            emoji: category.emoji ?? "",
-            section: "hot_categories",
-            project: category,
-          })
-        ),
-    ];
+  const { sidebarSections, consumerContent } = useMemo(() => {
+    const home: SidebarMenuItem = {
+      key: FeedType.HOME,
+      name: t("feedHome"),
+      emoji: <FontAwesomeIcon icon={faHome} />,
+      url: getFeedUrl(FeedType.HOME),
+      isActive: currentFeed == FeedType.HOME,
+    };
+    const myPredictions: SidebarMenuItem = {
+      key: FeedType.MY_PREDICTIONS,
+      name: t("myPredictions"),
+      emoji: "👤",
+      url: getFeedUrl(FeedType.MY_PREDICTIONS),
+      isActive: currentFeed == FeedType.MY_PREDICTIONS,
+    };
+    const following: SidebarMenuItem = {
+      key: FeedType.FOLLOWING,
+      name: t("followingButton"),
+      emoji: "🔎 ",
+      url: getFeedUrl(FeedType.FOLLOWING),
+      isActive: currentFeed == FeedType.FOLLOWING,
+    };
+    // Category SidebarItems are legacy; feed categories now come from /projects/categories/.
+    const adminItems = items
+      .filter((obj) => obj.section !== "hot_categories")
+      .map(convertFeedSidebarItem);
+    const adminMainItems = adminItems.filter(({ section }) => !section);
+    const topicItems = adminItems.filter(
+      ({ section }) => section == "hot_topics"
+    );
+    const categoryItems = categories
+      .filter((category) => category.posts_count > 0)
+      .map((category) =>
+        convertFeedSidebarItem({
+          id: String(category.id),
+          name: category.name,
+          emoji: category.emoji ?? "",
+          section: "hot_categories",
+          project: category,
+        })
+      );
 
-    return [
+    const sidebarSections: SidebarSection[] = [
       {
         type: null,
-        items: menuItems.filter(({ section }) => !section),
+        items: [
+          home,
+          ...(user
+            ? [
+                myPredictions,
+                {
+                  key: FeedType.MY_QUESTIONS_AND_POSTS,
+                  name: t("myQuestionsAndPosts"),
+                  emoji: "✍️",
+                  url: getFeedUrl(FeedType.MY_QUESTIONS_AND_POSTS),
+                  isActive: currentFeed == FeedType.MY_QUESTIONS_AND_POSTS,
+                },
+                following,
+              ]
+            : []),
+          ...(!PUBLIC_MINIMAL_UI
+            ? [
+                {
+                  key: FeedType.WEEKLY_TOP_COMMENTS,
+                  name: t("weeklyTopCommentsShort"),
+                  analyticsLabel: t("weeklyTopComments"),
+                  emoji: "💬",
+                  url: getFeedUrl(FeedType.WEEKLY_TOP_COMMENTS),
+                  isActive: currentFeed == FeedType.WEEKLY_TOP_COMMENTS,
+                },
+              ]
+            : []),
+          ...adminMainItems,
+        ],
       },
       {
         type: "hot_topics",
         title: t("topics"),
-        items: menuItems.filter(({ section }) => section == "hot_topics"),
+        items: topicItems,
       },
       {
         type: "hot_categories",
         title: t("categories"),
-        items: menuItems.filter(({ section }) => section == "hot_categories"),
+        items: categoryItems,
       },
     ];
+
+    const consumerContent: ConsumerSidebarContent = {
+      home,
+      // Only topics that filter the feed
+      topics: topicItems.filter(({ url }) =>
+        isSidebarItemOnPathname(url, pathname)
+      ),
+      categories: categoryItems,
+      personal: user ? [myPredictions, following] : [],
+      // Links that leave the feed: highlighted projects with a page of their
+      // own (hubs, tournaments), then the admin's main links. Other feeds
+      // (comments) stay a Forecaster View concern
+      projects: [...topicItems, ...adminMainItems].filter(
+        ({ url }) => !isSidebarItemOnPathname(url, pathname)
+      ),
+    };
+
+    return { sidebarSections, consumerContent };
   }, [
     PUBLIC_MINIMAL_UI,
     currentFeed,
     categories,
     items,
+    pathname,
     t,
     user,
     getFeedUrl,
     convertFeedSidebarItem,
   ]);
 
+  const handleItemClick: ItemClickHandler = useCallback(
+    (item, section, placement) =>
+      sendSidebarClickEvent({
+        label: item.analyticsLabel ?? item.name,
+        itemKey: item.key,
+        section,
+        variant: sidebarVariant,
+        placement,
+      }),
+    [sidebarVariant]
+  );
+
   const outerRef = useRef<HTMLDivElement | null>(null);
   const mobileTopBarSentinelRef = useRef<HTMLDivElement | null>(null);
   const mobileTopBarObserverRef = useRef<IntersectionObserver | null>(null);
   const mobileMenuChipRef = useRef<HTMLDivElement | null>(null);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const closeMobileDrawer = useCallback(() => setIsMobileDrawerOpen(false), []);
   const [isMobileTopBarStuck, setIsMobileTopBarStuck] = useState(false);
   const mobileMainItems =
     sidebarSections.find(({ type }) => type === null)?.items ?? [];
   const mobileSearchItem: SidebarMenuItem | null = hasActiveSearch
     ? {
+        key: "search",
         name: searchQuery,
         emoji: <FontAwesomeIcon icon={faMagnifyingGlass} />,
         url: fullPathname,
@@ -459,12 +519,34 @@ const FeedSidebar: FC<Props> = ({
                     className="h-full overscroll-contain [-webkit-overflow-scrolling:touch] [touch-action:pan-y]"
                   >
                     <ScrollArea.Content className="p-2">
-                      <SidebarMenu
-                        sections={sidebarSections}
-                        seeAllCategoriesLabel={t("seeAllCategories")}
-                        onItemSelect={() => setIsMobileDrawerOpen(false)}
-                        className="flex w-full flex-col gap-y-1.5 p-1"
-                      />
+                      {sidebarVariant === "grid" ? (
+                        <ConsumerGridMenu
+                          content={consumerContent}
+                          onItemClick={(...args) => {
+                            handleItemClick(...args);
+                            closeMobileDrawer();
+                          }}
+                          className="w-full p-1"
+                          dividerClassName="-mx-3"
+                        />
+                      ) : sidebarVariant === "rail" ? (
+                        <ConsumerRailMenu
+                          content={consumerContent}
+                          onItemClick={(...args) => {
+                            handleItemClick(...args);
+                            closeMobileDrawer();
+                          }}
+                          className="w-full grid-cols-3 gap-x-2 gap-y-1 p-1"
+                        />
+                      ) : (
+                        <SidebarMenu
+                          sections={sidebarSections}
+                          seeAllCategoriesLabel={t("seeAllCategories")}
+                          onItemClick={handleItemClick}
+                          onItemSelect={closeMobileDrawer}
+                          className="flex w-full flex-col gap-y-1.5 p-1"
+                        />
+                      )}
                     </ScrollArea.Content>
                   </ScrollArea.Viewport>
                   <ScrollArea.Scrollbar className="flex w-2 justify-center bg-transparent p-px opacity-0 transition-opacity data-[hovering]:opacity-100 data-[scrolling]:opacity-100">
@@ -478,17 +560,38 @@ const FeedSidebar: FC<Props> = ({
       </Drawer.Root>
 
       <DesktopSidebar
-        sections={sidebarSections}
-        seeAllCategoriesLabel={t("seeAllCategories")}
-      />
+        contentClassName={sidebarVariant === "rail" ? "px-1.5 py-2" : "p-3"}
+      >
+        {sidebarVariant === "grid" ? (
+          <ConsumerGridMenu
+            content={consumerContent}
+            onItemClick={handleItemClick}
+            className="w-56 p-1 lg:w-64"
+            dividerClassName="-mx-4"
+          />
+        ) : sidebarVariant === "rail" ? (
+          <ConsumerRailMenu
+            content={consumerContent}
+            onItemClick={handleItemClick}
+            className="w-[76px] grid-cols-1 gap-0.5"
+          />
+        ) : (
+          <SidebarMenu
+            sections={sidebarSections}
+            seeAllCategoriesLabel={t("seeAllCategories")}
+            onItemClick={handleItemClick}
+            className="w-56 p-1 lg:w-64"
+          />
+        )}
+      </DesktopSidebar>
     </>
   );
 };
 
 const DesktopSidebar: FC<{
-  sections: SidebarSection[];
-  seeAllCategoriesLabel: string;
-}> = ({ sections, seeAllCategoriesLabel }) => {
+  contentClassName: string;
+  children: ReactNode;
+}> = ({ contentClassName, children }) => {
   return (
     <div className="hidden border-r border-blue-400 bg-gray-0/70 backdrop-blur-md dark:border-blue-700 dark:bg-gray-0-dark/70 sm:static sm:block sm:min-h-[calc(100vh-3rem)]">
       <div className={cn("sticky top-header")}>
@@ -498,12 +601,8 @@ const DesktopSidebar: FC<{
               "max-h-[calc(100dvh-var(--top-chrome-height,3rem))] overscroll-contain [-webkit-overflow-scrolling:touch] [touch-action:pan-y] "
             )}
           >
-            <ScrollArea.Content className="p-3">
-              <SidebarMenu
-                sections={sections}
-                seeAllCategoriesLabel={seeAllCategoriesLabel}
-                className="w-56 p-1 lg:w-64"
-              />
+            <ScrollArea.Content className={contentClassName}>
+              {children}
             </ScrollArea.Content>
           </ScrollArea.Viewport>
           <ScrollArea.Scrollbar className="flex w-2 justify-center bg-transparent p-px opacity-0 transition-opacity data-[hovering]:opacity-100 data-[scrolling]:opacity-100">
@@ -517,6 +616,7 @@ const DesktopSidebar: FC<{
 
 const SidebarMenu: FC<SidebarMenuProps> = ({
   sections,
+  onItemClick,
   onItemSelect,
   className,
 }) => {
@@ -548,6 +648,16 @@ const SidebarMenu: FC<SidebarMenuProps> = ({
         .map(({ type: sectionType, title, items }) => {
           const isCollapsed =
             sectionType !== null && collapsedSections.has(sectionType);
+          const getAnalyticsSection = ({
+            key,
+          }: SidebarMenuItem): SidebarAnalyticsSection =>
+            sectionType === "hot_topics"
+              ? "topics"
+              : sectionType === "hot_categories"
+                ? "categories"
+                : PERSONAL_ITEM_KEYS.includes(key)
+                  ? "personal"
+                  : "main";
           return (
             <Fragment key={`menu-${sectionType}`}>
               {title && sectionType !== null && (
@@ -569,56 +679,59 @@ const SidebarMenu: FC<SidebarMenuProps> = ({
               {!isCollapsed &&
                 (sectionType === "hot_categories" ? (
                   <div className="grid w-full grid-cols-3 gap-x-2 gap-y-1 py-1 text-center">
-                    {items.map(({ name, emoji, onClick, url, isActive }) => (
-                      <Link
-                        key={url}
-                        href={url}
-                        onClick={(event) => {
-                          onClick?.(event);
-                          onItemSelect?.();
-                        }}
-                        className={cn(
-                          "flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded py-2 no-underline transition-colors",
-                          isActive
-                            ? "bg-blue-800 dark:bg-blue-800-dark"
-                            : "can-hover:hover:bg-blue-200 dark:can-hover:hover:bg-blue-200-dark"
-                        )}
-                      >
-                        <div
+                    {items.map((item) => {
+                      const { name, emoji, url, isActive } = item;
+                      return (
+                        <Link
+                          key={url}
+                          href={url}
+                          onClick={() => {
+                            onItemClick(item, getAnalyticsSection(item));
+                            onItemSelect?.();
+                          }}
                           className={cn(
-                            "text-base font-bold leading-none",
+                            "flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded py-2 no-underline transition-colors",
                             isActive
-                              ? "text-gray-0 dark:text-gray-200-dark"
-                              : "text-olive-800 dark:text-olive-800-dark"
+                              ? "bg-blue-800 dark:bg-blue-800-dark"
+                              : "can-hover:hover:bg-blue-200 dark:can-hover:hover:bg-blue-200-dark"
                           )}
                         >
-                          {emoji}
-                        </div>
-                        <div
-                          className={cn(
-                            "w-full min-w-0 hyphens-manual whitespace-normal text-center text-[10px] font-medium leading-3 [overflow-wrap:anywhere] [text-wrap:balance] sm:text-[9.5px] lg:text-[10.5px]",
-                            isActive
-                              ? "text-gray-0 dark:text-gray-200-dark"
-                              : "text-blue-800 dark:text-blue-800-dark"
-                          )}
-                        >
-                          {name}
-                        </div>
-                      </Link>
-                    ))}
+                          <div
+                            className={cn(
+                              "text-base font-bold leading-none",
+                              isActive
+                                ? "text-gray-0 dark:text-gray-200-dark"
+                                : "text-olive-800 dark:text-olive-800-dark"
+                            )}
+                          >
+                            {emoji}
+                          </div>
+                          <div
+                            className={cn(
+                              "w-full min-w-0 hyphens-manual whitespace-normal text-center text-[10px] font-medium leading-3 [overflow-wrap:anywhere] [text-wrap:balance] sm:text-[9.5px] lg:text-[10.5px]",
+                              isActive
+                                ? "text-gray-0 dark:text-gray-200-dark"
+                                : "text-blue-800 dark:text-blue-800-dark"
+                            )}
+                          >
+                            {name}
+                          </div>
+                        </Link>
+                      );
+                    })}
                   </div>
                 ) : (
-                  items.map(({ name, emoji, onClick, url, isActive }, idx) => (
+                  items.map((item, idx) => (
                     <TopicItem
                       key={`menu-${sectionType}-${idx}`}
-                      text={name}
-                      emoji={emoji}
-                      href={url}
-                      onClick={(event) => {
-                        onClick?.(event);
+                      text={item.name}
+                      emoji={item.emoji}
+                      href={item.url}
+                      onClick={() => {
+                        onItemClick(item, getAnalyticsSection(item));
                         onItemSelect?.();
                       }}
-                      isActive={isActive ?? false}
+                      isActive={item.isActive ?? false}
                       variant="sidebar"
                     />
                   ))

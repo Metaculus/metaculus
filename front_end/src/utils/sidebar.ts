@@ -1,9 +1,21 @@
-import { SidebarItem, SidebarMenuItem } from "@/types/sidebar";
+import { ConsumerSidebarVariant } from "@/constants/experiments";
+import {
+  SidebarAnalyticsSection,
+  SidebarItem,
+  SidebarMenuItem,
+} from "@/types/sidebar";
 import { sendAnalyticsEvent } from "@/utils/analytics";
 import { getPostLink, getProjectLink } from "@/utils/navigation";
 
 const normalizePathname = (pathname: string) =>
   pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+
+export const isSidebarItemOnPathname = (
+  itemUrl: string,
+  pathname: string
+): boolean =>
+  normalizePathname(new URL(itemUrl, "https://metaculus.local").pathname) ===
+  normalizePathname(pathname);
 
 const isSidebarItemActive = (currentUrl: string, itemUrl: string): boolean => {
   // Parse-only base URL. This is not used for navigation; it just lets URL handle relative URLs.
@@ -24,10 +36,43 @@ const isSidebarItemActive = (currentUrl: string, itemUrl: string): boolean => {
   return currentPathname.startsWith(itemPathname);
 };
 
+type SidebarClickEvent = {
+  label: string;
+  itemKey: string;
+  section: SidebarAnalyticsSection;
+  // The consumer sidebar experiment arm being shown, null when not enrolled
+  variant: ConsumerSidebarVariant | null;
+  placement?: "grid" | "list";
+};
+
+export const sendSidebarClickEvent = ({
+  label,
+  itemKey,
+  section,
+  variant,
+  placement,
+}: SidebarClickEvent) => {
+  sendAnalyticsEvent("sidebarClick", {
+    event_category: label,
+    sidebar_item: itemKey,
+    sidebar_section: section,
+    sidebar_variant: variant ?? "none",
+    ...(placement && { sidebar_placement: placement }),
+  });
+};
+
+const getSidebarItemKey = ({ post, project, section, url }: SidebarItem) => {
+  if (project) {
+    return `${section === "hot_categories" ? "category" : "project"}:${project.slug}`;
+  }
+  return post ? `post:${post.id}` : `url:${url}`;
+};
+
 export const convertSidebarItem = (
-  { name, post, project, section, url, emoji }: SidebarItem,
+  item: SidebarItem,
   fullPathname?: string
 ): SidebarMenuItem => {
+  const { name, post, project, section, url, emoji } = item;
   const itemUrl: string = post
     ? getPostLink(post)
     : project
@@ -37,6 +82,7 @@ export const convertSidebarItem = (
   const itemName = name || post?.title || project?.name || "";
 
   return {
+    key: getSidebarItemKey(item),
     name: itemName,
     emoji: emoji || project?.emoji,
     section,
@@ -44,10 +90,5 @@ export const convertSidebarItem = (
     isActive: fullPathname
       ? isSidebarItemActive(fullPathname, itemUrl)
       : undefined,
-    onClick: () => {
-      sendAnalyticsEvent("sidebarClick", {
-        event_category: itemName,
-      });
-    },
   };
 };

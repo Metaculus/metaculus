@@ -55,6 +55,10 @@ const EMPTY_PROJECT_TILES: CombinedFeedTile[] = [];
 const GRID_COLUMNS = [1, 2, 3];
 const GRID_GAPS = [12, 12, 12];
 const GRID_MEDIA = [1024, 1280, 1536];
+// A fourth column from 1440px, for feeds given the room (wideGrid)
+const WIDE_GRID_COLUMNS = [1, 2, 3, 4];
+const WIDE_GRID_GAPS = [12, 12, 12, 12];
+const WIDE_GRID_MEDIA = [1024, 1280, 1440, 1536];
 const GRID_OVERSCAN = 9;
 const LIST_GAP = 12;
 const LIST_OVERSCAN = 12;
@@ -97,6 +101,7 @@ type Props = {
   isCommunity?: boolean;
   indexWeights?: Record<string, number>;
   forceLayout?: FeedLayout;
+  wideGrid?: boolean;
   clientFilterOptions?: FiltersFromSearchParamsOptions;
   useInitialData?: boolean;
 };
@@ -111,6 +116,7 @@ const PaginatedPostsFeed: FC<Props> = ({
   isCommunity,
   indexWeights = EMPTY_INDEX_WEIGHTS,
   forceLayout,
+  wideGrid,
   clientFilterOptions,
   useInitialData = true,
 }) => {
@@ -316,9 +322,9 @@ const PaginatedPostsFeed: FC<Props> = ({
   const compactSearchMode = !!queryFilters.search;
   const layout = compactSearchMode ? "list" : forceLayout ?? contextLayout;
   const { columns: gridColumns, gap: gridGap } = useMediaValues(
-    GRID_MEDIA,
-    GRID_COLUMNS,
-    GRID_GAPS
+    wideGrid ? WIDE_GRID_MEDIA : GRID_MEDIA,
+    wideGrid ? WIDE_GRID_COLUMNS : GRID_COLUMNS,
+    wideGrid ? WIDE_GRID_GAPS : GRID_GAPS
   );
   const isFeedLayoutReady = layout !== "grid" || mounted;
   const isConsumerView =

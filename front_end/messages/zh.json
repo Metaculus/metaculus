@@ -394,6 +394,7 @@
   "notebooks": "筆記本",
   "otherWithCount": "{count, plural, =1 {# 其他} other {# 其他} }",
   "feedHome": "動態首頁",
+  "metaculusProjects": "Metaculus 项目",
   "topics": "主題",
   "categories": "分類",
   "seeAllCategories": "查看所有分類",
