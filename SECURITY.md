@@ -4,10 +4,9 @@ This policy covers metaculus.com and the code in this repository. It applies to 
 
 ## Reporting a vulnerability
 
-Report privately through one of these channels:
+Open a private report on GitHub: https://github.com/Metaculus/metaculus/security/advisories/new
 
-- Email `support [at] metaculus [.com]` with the subject `Security Vulnerability`.
-- Open a private report on GitHub: https://github.com/Metaculus/metaculus/security/advisories/new
+This is the only channel we accept, so that every report is tracked in one place. We don't review security reports sent by email or any other way, and they are not eligible for the bounty.
 
 Do not report security problems in public issues, pull requests, discussions, or comments.
 
@@ -26,7 +25,7 @@ Include in your report:
 ## Rules of engagement
 
 - Reproduce locally. The code is open source, so almost everything can be tested on a local setup (see [Setup](README.md#setup)).
-- Contact us before you reproduce anything against any system we run, including metaculus.com.
+- Ask us in a private GitHub report before you reproduce anything against any system we run, including metaculus.com.
 - If we agree that you can test against a live system, use only accounts you own, access the least data you need, and stop as soon as you have confirmed the issue. Do not change or delete data, keep access, or move to other systems.
 - Do not use exposed credentials, tokens, or data to access our systems. Report the exposure to us instead.
 - Do not run denial-of-service attacks, load tests, or high-volume automated scans against our live systems. Do not use spam, social engineering, or physical attacks.
@@ -51,6 +50,10 @@ Out of scope, unless you show a concrete impact on Metaculus users or data:
 - Version numbers, banners, or error pages that contain no sensitive data
 - Outdated dependencies without a working exploit against Metaculus
 - Vulnerabilities in third-party services that we use (report these to the vendor)
+- Default or placeholder secrets in the code that apply only when a setting is missing (our deployments set their own)
+- Attacks that need access to our infrastructure first, such as our database, cache, servers, or credentials
+- Actions that need Metaculus staff access, such as the Django admin (project and community admin roles are still in scope)
+- Features that work as designed for the people who are allowed to use them
 
 ## Bug bounty
 
