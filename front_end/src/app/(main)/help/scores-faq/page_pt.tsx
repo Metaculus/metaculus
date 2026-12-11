@@ -638,9 +638,7 @@ export default function ScoresFAQ() {
                   Pontuação empírica mediana de base
                 </td>
                 <td className="p-4 text-xs font-light md:text-sm">+17</td>
-                <td className="p-4 text-xs font-light md:text-sm">
-                  Ainda não há dados
-                </td>
+                <td className="p-4 text-xs font-light md:text-sm">+11</td>
                 <td className="p-4 text-xs font-light md:text-sm">+14</td>
               </tr>
               <tr>
@@ -648,9 +646,7 @@ export default function ScoresFAQ() {
                   Pontuação empírica média de linha de base
                 </td>
                 <td className="p-4 text-xs font-light md:text-sm">+13</td>
-                <td className="p-4 text-xs font-light md:text-sm">
-                  Ainda não há dados
-                </td>
+                <td className="p-4 text-xs font-light md:text-sm">+10</td>
                 <td className="p-4 text-xs font-light md:text-sm">+13</td>
               </tr>
             </tbody>
@@ -663,7 +659,9 @@ export default function ScoresFAQ() {
           previsões binárias entre 0,1% e 99,9%, e os pdfs contínuos estão entre
           0,01 e 35o, levando aos escores acima. Os escores empíricos são
           baseados em todos os escores observados em todas as questões
-          resolvidas do Metaculus, a partir de novembro de 2023.
+          resolvidas do Metaculus, até novembro de 2023 para perguntas binárias
+          e contínuas, e até dezembro de 2026 para perguntas de múltipla escolha
+          (com qualquer número de opções).
         </p>
         <p>
           Observe que o acima descreve a pontuação de linha de base em um único

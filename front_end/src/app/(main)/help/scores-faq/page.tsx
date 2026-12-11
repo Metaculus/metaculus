@@ -524,7 +524,7 @@ export default async function ScoresFAQ() {
                 Median Baseline empirical score
               </td>
               <td className="p-4 text-xs font-light md:text-sm">+17</td>
-              <td className="p-4 text-xs font-light md:text-sm">no data yet</td>
+              <td className="p-4 text-xs font-light md:text-sm">+11</td>
               <td className="p-4 text-xs font-light md:text-sm">+14</td>
             </tr>
             <tr>
@@ -532,7 +532,7 @@ export default async function ScoresFAQ() {
                 Average Baseline empirical score
               </td>
               <td className="p-4 text-xs font-light md:text-sm">+13</td>
-              <td className="p-4 text-xs font-light md:text-sm">no data yet</td>
+              <td className="p-4 text-xs font-light md:text-sm">+10</td>
               <td className="p-4 text-xs font-light md:text-sm">+13</td>
             </tr>
           </tbody>
@@ -544,7 +544,9 @@ export default async function ScoresFAQ() {
         practice, Metaculus restricts binary predictions to be between 0.1% and
         99.9%, and continuous pdfs to be between 0.01 and ~35, leading to the
         scores above. The empirical scores are based on all scores observed on
-        all resolved Metaculus questions, as of November 2023.
+        all resolved Metaculus questions, as of November 2023 for binary and
+        continuous questions, and as of December 2026 for multiple choice
+        questions (covering all numbers of options).
       </p>
       <p>
         Note that the above describes the Baseline score at a single point in
