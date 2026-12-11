@@ -10,7 +10,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   FC,
@@ -39,7 +39,6 @@ import {
   POST_COMMENTS_FEED_FILTER,
   POST_FOLLOWING_FILTER,
   POST_FORECASTER_ID_FILTER,
-  POST_ORDER_BY_FILTER,
   POST_TEXT_SEARCH_FILTER,
   POST_TOPIC_FILTER,
   POST_USERNAMES_FILTER,
@@ -48,7 +47,6 @@ import {
 import { useAuth } from "@/contexts/auth_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 import { Category } from "@/types/projects";
-import { QuestionOrder } from "@/types/question";
 import {
   SidebarAnalyticsSection,
   SidebarItem,
@@ -56,9 +54,7 @@ import {
   SidebarSectionType,
 } from "@/types/sidebar";
 import { InterfaceType } from "@/types/users";
-import { sendAnalyticsEvent } from "@/utils/analytics";
 import cn from "@/utils/core/cn";
-import { encodeQueryParams } from "@/utils/navigation";
 import {
   convertSidebarItem,
   isSidebarItemOnPathname,
@@ -109,7 +105,6 @@ const FeedSidebar: FC<Props> = ({
   mobileFilterBar,
 }) => {
   const t = useTranslations();
-  const router = useRouter();
   const { user } = useAuth();
   const sidebarVariant =
     !user || user.interface_type === InterfaceType.ConsumerView
@@ -252,16 +247,16 @@ const FeedSidebar: FC<Props> = ({
 
     const consumerContent: ConsumerSidebarContent = {
       home,
-      // Only topics that filter the feed. Highlighted projects with a page of
-      // their own (hubs, tournaments) stay a Forecaster View concern
+      // Only topics that filter the feed
       topics: topicItems.filter(({ url }) =>
         isSidebarItemOnPathname(url, pathname)
       ),
       categories: categoryItems,
       personal: user ? [myPredictions, following] : [],
-      // Links that leave the feed; other feeds (comments) stay a
-      // Forecaster View concern
-      projects: adminMainItems.filter(
+      // Links that leave the feed: highlighted projects with a page of their
+      // own (hubs, tournaments), then the admin's main links. Other feeds
+      // (comments) stay a Forecaster View concern
+      projects: [...topicItems, ...adminMainItems].filter(
         ({ url }) => !isSidebarItemOnPathname(url, pathname)
       ),
     };
@@ -297,29 +292,6 @@ const FeedSidebar: FC<Props> = ({
   const mobileMenuChipRef = useRef<HTMLDivElement | null>(null);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const closeMobileDrawer = useCallback(() => setIsMobileDrawerOpen(false), []);
-  const handleSidebarSearch = useCallback(
-    (query: string) => {
-      sendSidebarClickEvent({
-        label: "Search",
-        itemKey: "search",
-        section: "search",
-        variant: sidebarVariant,
-      });
-      if (query) {
-        sendAnalyticsEvent("feedSearch", { event_category: "fromSidebar" });
-      }
-      router.push(
-        query
-          ? `${pathname}${encodeQueryParams({
-              [POST_TEXT_SEARCH_FILTER]: query,
-              [POST_ORDER_BY_FILTER]: QuestionOrder.RankDesc,
-            })}`
-          : pathname
-      );
-      setIsMobileDrawerOpen(false);
-    },
-    [pathname, router, sidebarVariant]
-  );
   const [isMobileTopBarStuck, setIsMobileTopBarStuck] = useState(false);
   const mobileMainItems =
     sidebarSections.find(({ type }) => type === null)?.items ?? [];
@@ -550,8 +522,6 @@ const FeedSidebar: FC<Props> = ({
                       {sidebarVariant === "grid" ? (
                         <ConsumerGridMenu
                           content={consumerContent}
-                          searchQuery={searchQuery}
-                          onSearch={handleSidebarSearch}
                           onItemClick={(...args) => {
                             handleItemClick(...args);
                             closeMobileDrawer();
@@ -595,8 +565,6 @@ const FeedSidebar: FC<Props> = ({
         {sidebarVariant === "grid" ? (
           <ConsumerGridMenu
             content={consumerContent}
-            searchQuery={searchQuery}
-            onSearch={handleSidebarSearch}
             onItemClick={handleItemClick}
             className="w-56 p-1 lg:w-64"
             dividerClassName="-mx-4"

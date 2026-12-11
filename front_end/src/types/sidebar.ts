@@ -43,8 +43,7 @@ export type SidebarAnalyticsSection =
   | "personal"
   | "topics"
   | "categories"
-  | "projects"
-  | "search";
+  | "projects";
 
 export type SidebarMenuItem = {
   // Stable across languages and renames, unlike the translated name

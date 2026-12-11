@@ -1,10 +1,8 @@
 "use client";
 
-import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { FC, FormEvent, useMemo, useState } from "react";
+import { FC, useMemo } from "react";
 
 import TopicItem from "@/app/(main)/questions/components/topic_item";
 import { SidebarAnalyticsSection, SidebarMenuItem } from "@/types/sidebar";
@@ -24,7 +22,8 @@ type ItemClickHandler = (
   placement?: "grid" | "list"
 ) => void;
 
-const GRID_SIZE = 6;
+// Feed Home takes the first cell
+const GRID_SIZE = 9;
 
 // Categories in the order anonymous visitors clicked them most in the
 // sidebar (PostHog sidebarClick, September to December 2026). They fill the
@@ -126,81 +125,31 @@ const SectionLabel: FC<{ children: string }> = ({ children }) => (
   </div>
 );
 
-const SidebarSearch: FC<{
-  query: string;
-  onSubmit: (query: string) => void;
-}> = ({ query, onSubmit }) => {
-  const t = useTranslations();
-  const [value, setValue] = useState(query);
-  const [syncedQuery, setSyncedQuery] = useState(query);
-  if (syncedQuery !== query) {
-    setSyncedQuery(query);
-    setValue(query);
-  }
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = value.trim();
-    if (trimmed || query) {
-      onSubmit(trimmed);
-    }
-  };
-
-  return (
-    <form
-      role="search"
-      onSubmit={handleSubmit}
-      className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-blue-500 bg-gray-0 px-3 text-blue-700 focus-within:border-blue-700 dark:border-blue-500-dark dark:bg-gray-0-dark dark:text-blue-700-dark dark:focus-within:border-blue-700-dark"
-    >
-      <FontAwesomeIcon icon={faMagnifyingGlass} className="text-sm" />
-      <input
-        type="text"
-        enterKeyHint="search"
-        autoComplete="off"
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        placeholder={t("questionSearchPlaceholder")}
-        aria-label={t("search")}
-        className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm leading-5 text-gray-900 outline-none placeholder:text-gray-500 focus:ring-0 dark:text-gray-900-dark dark:placeholder:text-gray-500-dark"
-      />
-    </form>
-  );
-};
-
 /**
- * Grid arm: Feed Home, search, a 3x2 grid of tiles (feed topics first, the
- * most-clicked categories filling up to six), then the remaining categories
+ * Grid arm: a 3x3 grid of tiles (Feed Home, then feed topics, the
+ * most-clicked categories filling up to nine), then the remaining categories
  * as rows, the viewer's own feeds, and links to Metaculus projects.
  */
 export const ConsumerGridMenu: FC<{
   content: ConsumerSidebarContent;
-  searchQuery: string;
-  onSearch: (query: string) => void;
   onItemClick: ItemClickHandler;
   className?: string;
   // Negative margin that carries the divider to the sidebar's edges
   dividerClassName: string;
-}> = ({
-  content,
-  searchQuery,
-  onSearch,
-  onItemClick,
-  className,
-  dividerClassName,
-}) => {
+}> = ({ content, onItemClick, className, dividerClassName }) => {
   const t = useTranslations();
   const { home, topics, categories, personal, projects } = content;
 
   const { gridTopics, gridCategories, listTopics, listCategories } =
     useMemo(() => {
-      const gridTopics = topics.slice(0, GRID_SIZE);
-      const freeCells = GRID_SIZE - gridTopics.length;
+      const gridTopics = topics.slice(0, GRID_SIZE - 1);
+      const freeCells = GRID_SIZE - 1 - gridTopics.length;
       const gridCategories = rankCategories(categories).slice(0, freeCells);
 
       return {
         gridTopics,
         gridCategories,
-        listTopics: topics.slice(GRID_SIZE),
+        listTopics: topics.slice(GRID_SIZE - 1),
         listCategories: categories.filter(
           (category) => !gridCategories.includes(category)
         ),
@@ -219,9 +168,12 @@ export const ConsumerGridMenu: FC<{
 
   return (
     <nav className={cn("relative z-10 flex flex-col gap-y-1.5", className)}>
-      <Row item={home} onClick={() => onItemClick(home, "main")} />
-      <SidebarSearch query={searchQuery} onSubmit={onSearch} />
-      <div className="grid auto-rows-fr grid-cols-3 gap-1.5 pb-1 pt-0.5">
+      <div className="grid auto-rows-fr grid-cols-3 gap-1.5 pb-1">
+        <Tile
+          item={home}
+          size="grid"
+          onClick={() => onItemClick(home, "main", "grid")}
+        />
         {gridTopics.map((item) => (
           <Tile
             key={item.key}
