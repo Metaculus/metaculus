@@ -185,6 +185,7 @@ const ContinuousInput: FC<Props> = ({
             hasUserForecast={hasUserForecast}
             showCP={!user || !hideCP || !!question.resolution}
             outlineUser={outlineUser}
+            withResolutionRange
           />
 
           {forecastInputMode === ContinuousForecastInputType.Slider && (
