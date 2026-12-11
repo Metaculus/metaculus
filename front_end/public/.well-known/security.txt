@@ -1,5 +1,4 @@
 # Report vulnerabilities privately. Read the policy before testing against live systems.
-Contact: mailto:support@metaculus.com
 Contact: https://github.com/Metaculus/metaculus/security/advisories/new
 Expires: 2029-11-30T23:59:59.000Z
 Policy: https://github.com/Metaculus/metaculus/security/policy
