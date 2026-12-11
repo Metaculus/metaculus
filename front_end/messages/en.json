@@ -613,6 +613,7 @@
   "notebooks": "Notebooks",
   "otherWithCount": "{count, plural, =1 {# other} other {# others} }",
   "feedHome": "Feed Home",
+  "metaculusProjects": "Metaculus projects",
   "topics": "Topics",
   "categories": "categories",
   "Categories": "Categories",

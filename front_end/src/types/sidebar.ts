@@ -1,4 +1,4 @@
-import { MouseEvent, ReactNode } from "react";
+import { ReactNode } from "react";
 
 import { Post } from "@/types/post";
 import { Project } from "@/types/projects";
@@ -37,11 +37,23 @@ type SidebarWithUrl = BaseSidebarItem & {
 
 export type SidebarItem = SidebarWithProject | SidebarWithPost | SidebarWithUrl;
 
+// Where an item sits in the sidebar, as reported in sidebarClick events
+export type SidebarAnalyticsSection =
+  | "main"
+  | "personal"
+  | "topics"
+  | "categories"
+  | "projects"
+  | "search";
+
 export type SidebarMenuItem = {
+  // Stable across languages and renames, unlike the translated name
+  key: string;
   name: string;
+  // Overrides name as the sidebarClick label, where the two have differed
+  analyticsLabel?: string;
   emoji: string | ReactNode | undefined;
   section?: SidebarSectionType;
   url: string;
   isActive?: boolean;
-  onClick?: (event: MouseEvent<HTMLElement>) => void;
 };
