@@ -233,17 +233,17 @@ export const ConsumerGridMenu: FC<{
 };
 
 /**
- * Rail arm: every destination as an icon tile, feed topics first and then
- * categories from the most clicked. One narrow column on desktop,
- * which leaves the feed room for another column of cards; three across in
- * the mobile drawer.
+ * Rail arm: every destination as an icon tile, feed topics first, then
+ * categories from the most clicked, and links to Metaculus projects after a
+ * line. One narrow column on desktop, which leaves the feed room for another
+ * column of cards; three across in the mobile drawer.
  */
 export const ConsumerRailMenu: FC<{
   content: ConsumerSidebarContent;
   onItemClick: ItemClickHandler;
   className?: string;
 }> = ({ content, onItemClick, className }) => {
-  const { home, topics, categories, personal } = content;
+  const { home, topics, categories, personal, projects } = content;
   const rankedCategories = useMemo(
     () => rankCategories(categories),
     [categories]
@@ -267,6 +267,20 @@ export const ConsumerRailMenu: FC<{
           />
         ))
       )}
+      {projects.length > 0 && (
+        <div
+          aria-hidden
+          className="col-span-full my-1 h-px bg-blue-400 dark:bg-blue-700"
+        />
+      )}
+      {projects.map((item) => (
+        <Tile
+          key={item.key}
+          item={item}
+          size="rail"
+          onClick={() => onItemClick(item, "projects")}
+        />
+      ))}
     </nav>
   );
 };
