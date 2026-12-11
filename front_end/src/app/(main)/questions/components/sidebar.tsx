@@ -252,7 +252,11 @@ const FeedSidebar: FC<Props> = ({
 
     const consumerContent: ConsumerSidebarContent = {
       home,
-      topics: topicItems,
+      // Only topics that filter the feed. Highlighted projects with a page of
+      // their own (hubs, tournaments) stay a Forecaster View concern
+      topics: topicItems.filter(({ url }) =>
+        isSidebarItemOnPathname(url, pathname)
+      ),
       categories: categoryItems,
       personal: user ? [myPredictions, following] : [],
       // Links that leave the feed; other feeds (comments) stay a

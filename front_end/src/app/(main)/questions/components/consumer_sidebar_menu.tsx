@@ -24,11 +24,11 @@ type ItemClickHandler = (
   placement?: "grid" | "list"
 ) => void;
 
-const GRID_SIZE = 9;
+const GRID_SIZE = 6;
 
 // Categories in the order anonymous visitors clicked them most in the
 // sidebar (PostHog sidebarClick, September to December 2026). They fill the
-// grid's free cells after the admin-managed topics.
+// grid's free cells after the topics, and lead the categories in the rail.
 const TOP_CATEGORY_KEYS = [
   "category:artificial-intelligence",
   "category:economy-business",
@@ -39,6 +39,13 @@ const TOP_CATEGORY_KEYS = [
   "category:health-pandemics",
   "category:cryptocurrencies",
   "category:computing-and-math",
+];
+
+const rankCategories = (categories: SidebarMenuItem[]) => [
+  ...TOP_CATEGORY_KEYS.flatMap(
+    (key) => categories.find((category) => category.key === key) ?? []
+  ),
+  ...categories.filter(({ key }) => !TOP_CATEGORY_KEYS.includes(key)),
 ];
 
 const TILE_STATE_CLASSES = {
@@ -161,8 +168,8 @@ const SidebarSearch: FC<{
 };
 
 /**
- * Grid arm: Feed Home, search, a 3x3 grid of tiles (admin topics first, the
- * most-clicked categories filling up to nine), then the remaining categories
+ * Grid arm: Feed Home, search, a 3x2 grid of tiles (feed topics first, the
+ * most-clicked categories filling up to six), then the remaining categories
  * as rows, the viewer's own feeds, and links to Metaculus projects.
  */
 export const ConsumerGridMenu: FC<{
@@ -188,13 +195,7 @@ export const ConsumerGridMenu: FC<{
     useMemo(() => {
       const gridTopics = topics.slice(0, GRID_SIZE);
       const freeCells = GRID_SIZE - gridTopics.length;
-      const ranked = [
-        ...TOP_CATEGORY_KEYS.flatMap(
-          (key) => categories.find((category) => category.key === key) ?? []
-        ),
-        ...categories.filter(({ key }) => !TOP_CATEGORY_KEYS.includes(key)),
-      ];
-      const gridCategories = ranked.slice(0, freeCells);
+      const gridCategories = rankCategories(categories).slice(0, freeCells);
 
       return {
         gridTopics,
@@ -280,7 +281,8 @@ export const ConsumerGridMenu: FC<{
 };
 
 /**
- * Rail arm: every destination as an icon tile. One narrow column on desktop,
+ * Rail arm: every destination as an icon tile, feed topics first and then
+ * categories from the most clicked. One narrow column on desktop,
  * which leaves the feed room for another column of cards; three across in
  * the mobile drawer.
  */
@@ -290,10 +292,14 @@ export const ConsumerRailMenu: FC<{
   className?: string;
 }> = ({ content, onItemClick, className }) => {
   const { home, topics, categories, personal } = content;
+  const rankedCategories = useMemo(
+    () => rankCategories(categories),
+    [categories]
+  );
   const groups: [SidebarAnalyticsSection, SidebarMenuItem[]][] = [
     ["main", [home]],
     ["topics", topics],
-    ["categories", categories],
+    ["categories", rankedCategories],
     ["personal", personal],
   ];
 

@@ -30,7 +30,7 @@ export type ExperimentVariant = AutotranslationVariant;
 export type ExperimentAssignment = AutotranslationAssignment;
 
 // Consumer feed sidebar experiment: control keeps today's sidebar, "rail"
-// is a narrow icon rail, "grid" is a 3x3 tile grid over a category list.
+// is a narrow icon rail, "grid" is a six-tile grid over a category list.
 // Anonymous visitors are enrolled by the middleware like the experiments
 // above; logged-in Consumer View users are evaluated by user id on the feed.
 export const CONSUMER_SIDEBAR_FLAG_KEY = "consumer_sidebar_experiment";
