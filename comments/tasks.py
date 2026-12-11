@@ -6,6 +6,7 @@ import dramatiq
 from django.utils import timezone
 
 from comments.models import Comment, CommentsOfTheWeekNotification
+from comments.services.ai_detection import run_comment_ai_detection
 from comments.services.futureeval_comment_reminders import (
     send_futureeval_comment_reminders,
 )
@@ -28,6 +29,12 @@ def run_on_post_comment_create(comment_id: int):
 
     # Notify new comments
     notify_new_comments(post)
+
+    # Last and never raising: a retry would resend notifications and rescan
+    try:
+        run_comment_ai_detection(comment)
+    except Exception:
+        logger.exception("AI detection failed for comment %s", comment_id)
 
 
 def _get_week_start_for_date(today: date) -> date:

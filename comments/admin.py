@@ -7,7 +7,13 @@ from django.utils.html import format_html
 from comments.services.text_archive import get_full_text
 from utils.models import CustomTranslationAdmin, uniques_ordered_list
 from utils.translation import build_supported_localized_fieldname
-from .models import Comment, KeyFactor, KeyFactorDriver
+from .models import (
+    Comment,
+    CommentAIDetection,
+    CommentAIScan,
+    KeyFactor,
+    KeyFactorDriver,
+)
 
 
 class KeyFactorInline(admin.TabularInline):
@@ -156,3 +162,48 @@ class KeyFactorAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("comment__on_post")
+
+
+class CommentAIScanInline(admin.TabularInline):
+    model = CommentAIScan
+    extra = 0
+    fields = ["comment"]
+    readonly_fields = ["comment"]
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CommentAIDetection)
+class CommentAIDetectionAdmin(admin.ModelAdmin):
+    list_display = [
+        "id",
+        "author",
+        "fraction_ai",
+        "fraction_ai_assisted",
+        "fraction_human",
+        "prediction",
+        "scanned_words",
+        "created_at",
+    ]
+    list_select_related = ["author"]
+    ordering = ["-created_at"]
+    search_fields = ["author__username"]
+    readonly_fields = [
+        "author",
+        "fraction_ai",
+        "fraction_ai_assisted",
+        "fraction_human",
+        "prediction",
+        "scanned_words",
+        "created_at",
+    ]
+    inlines = [CommentAIScanInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    # Read-only: deleting a detection would also free its author's scan slots
+    def has_delete_permission(self, request, obj=None):
+        return False

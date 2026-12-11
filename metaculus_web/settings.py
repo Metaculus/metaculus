@@ -650,6 +650,15 @@ CHECK_FOR_SPAM_IN_COMMENTS_AND_POSTS = (
     os.environ.get("CHECK_FOR_SPAM_IN_COMMENTS_AND_POSTS", "false").lower() == "true"
 )
 
+# AI-generated comment detection via Pangram (https://www.pangram.com/).
+# Disabled when no API key is set
+PANGRAM_API_KEY = os.environ.get("PANGRAM_API_KEY")
+AI_COMMENT_DETECTION_ALERT_EMAILS = [
+    email.strip()
+    for email in os.environ.get("AI_COMMENT_DETECTION_ALERT_EMAILS", "").split(",")
+    if email.strip()
+]
+
 WEEKLY_TOP_COMMENTS_SEND_EMAILS = (
     os.environ.get("WEEKLY_TOP_COMMENTS_SEND_EMAILS", "false").lower() == "true"
 )

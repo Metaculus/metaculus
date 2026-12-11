@@ -176,14 +176,16 @@ def create_comment(
         obj.save(update_fields=["is_soft_deleted"])
         raise spam_error
 
+    # Handle translations
+    trigger_update_comment_translations(obj)
+
     # Send related notifications and update counters
     # Only if comment is public
     if on_post and not obj.is_private:
         on_post.update_comment_count()
-        run_on_post_comment_create.send(obj.id)
-
-    # Handle translations
-    trigger_update_comment_translations(obj)
+        transaction.on_commit(
+            lambda: run_on_post_comment_create.send(obj.id), robust=True
+        )
 
     return obj
 
@@ -315,8 +317,9 @@ def should_translate_comment(comment: Comment) -> bool:
 
 
 def trigger_update_comment_translations(comment: Comment):
-    if should_translate_comment(comment):
-        comment.update_and_maybe_translate()
+    comment.update_and_maybe_translate(
+        should_translate_if_dirty=should_translate_comment(comment)
+    )
 
 
 def pin_comment(comment: Comment):
