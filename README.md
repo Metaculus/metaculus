@@ -246,4 +246,4 @@ By default, we use the Mailgun provider.
 # Bug Bounty
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability, the rules of engagement, and bounty payouts.
 
-Do not test against our live systems without contacting us first. Report privately to `support [at] metaculus [.com]` with the subject `Security Vulnerability`.
+Do not test against our live systems without contacting us first. Report privately on GitHub: https://github.com/Metaculus/metaculus/security/advisories/new. We don't accept security reports by email.
