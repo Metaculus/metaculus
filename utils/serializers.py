@@ -125,6 +125,15 @@ class DataGetRequestSerializer(serializers.Serializer):
         uids = [int(user_id) for user_id in user_ids]
         return uids
 
+    def validate_joined_before_date(self, value):
+        if value and not (
+            self.context.get("is_staff") or self.context.get("has_data_access")
+        ):
+            raise serializers.ValidationError(
+                "Current user cannot filter by joined_before_date."
+            )
+        return value
+
     def validate(self, attrs):
         # Check if there are any unexpected fields
         allowed_fields = {
