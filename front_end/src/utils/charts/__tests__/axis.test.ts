@@ -5,6 +5,7 @@ import { unscaleNominalLocation } from "@/utils/math";
 import {
   generateScale,
   generateTimeSeriesYDomain,
+  generateTimestampXScale,
   restrictScaleTicksToDomain,
   widenDomainToTicks,
 } from "../axis";
@@ -995,5 +996,71 @@ describe("generateTimeSeriesYDomain", () => {
     });
 
     expect(scale.zoomedYDomain).toEqual([0.49, 0.51]);
+  });
+});
+
+describe("generateTimestampXScale", () => {
+  const toUnix = (date: Date) => Math.floor(date.getTime() / 1000);
+  const getLabels = (domain: [number, number], width: number, fontSize = 9) => {
+    const scale = generateTimestampXScale(domain, width, fontSize);
+    return scale.ticks.map((tick, index) => scale.tickFormat(tick, index));
+  };
+  const countLabels = (labels: string[]) =>
+    labels.filter((label) => label !== "").length;
+
+  it("should label every other month when monthly labels do not fit", () => {
+    const domain: [number, number] = [
+      toUnix(new Date(2025, 5, 15)),
+      toUnix(new Date(2026, 11, 1)),
+    ];
+
+    const labels = getLabels(domain, 860);
+
+    expect(labels).toHaveLength(17);
+    expect(labels.filter((label) => label !== "")).toEqual([
+      "Jul 2025",
+      "Sep 2025",
+      "Nov 2025",
+      "2026",
+      "Mar 2026",
+      "May 2026",
+      "Jul 2026",
+      "Sep 2026",
+      "Nov 2026",
+    ]);
+  });
+
+  it("should keep every label when all of them fit", () => {
+    const domain: [number, number] = [
+      toUnix(new Date(2025, 5, 15)),
+      toUnix(new Date(2026, 11, 1)),
+    ];
+
+    const labels = getLabels(domain, 1600);
+
+    expect(countLabels(labels)).toBe(17);
+  });
+
+  it("should never show more labels than fit the width", () => {
+    const day = 24 * 60 * 60;
+    const start = toUnix(new Date(2025, 5, 15));
+    const spansInDays = [0.02, 0.2, 1, 5, 45, 170, 250, 500, 700, 1200, 3000];
+    const widths = [200, 320, 480, 640, 860, 1100];
+    const fontSizes = [9, 12];
+
+    for (const span of spansInDays) {
+      for (const width of widths) {
+        for (const fontSize of fontSizes) {
+          const labels = getLabels(
+            [start, start + span * day],
+            width,
+            fontSize
+          );
+          const maxLabels = Math.floor(width / (fontSize * 10));
+
+          expect(countLabels(labels)).toBeLessThanOrEqual(maxLabels);
+        }
+      }
+    }
   });
 });
