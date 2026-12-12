@@ -81,6 +81,9 @@ class User(TimeStampedModel, AbstractUser):
         default=10, null=True, blank=True
     )
     automatically_follow_on_predict = models.BooleanField(default=True)
+    # Shows the optional resilience input (see Forecast.resilience) on
+    # forecast makers. Off by default.
+    show_resilience_input = models.BooleanField(default=False)
     # default follow notification settings - these follow values in PostSubscription
     follow_notify_cp_change_threshold = models.FloatField(
         null=True,

@@ -34,6 +34,7 @@ import {
   useExpirationModalState,
 } from "../forecast_expiration";
 import PredictButton from "../predict_button";
+import ResilienceInput, { useResilienceState } from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -77,8 +78,10 @@ const ForecastMakerBinary: FC<Props> = ({
   const hasUserForecast = !!prevForecastValue;
   const [forecast, setForecast] = useState<number | null>(prevForecastValue);
 
-  const [isForecastDirty, setIsForecastDirty] = useState(false);
+  const [isValueDirty, setIsForecastDirty] = useState(false);
   const [showSuccessBox, setShowSuccessBox] = useState(false);
+  const resilience = useResilienceState(previousUserForecast?.resilience);
+  const isForecastDirty = isValueDirty || resilience.isDirty;
 
   const pathname = usePathname();
 
@@ -125,6 +128,7 @@ const ForecastMakerBinary: FC<Props> = ({
           forecastExpiration,
           getExpirationBaseDate(question)
         ),
+        resilience: resilience.payload,
       },
     ];
   };
@@ -144,6 +148,7 @@ const ForecastMakerBinary: FC<Props> = ({
     if (response && "errors" in response && !!response.errors) {
       setSubmitError(response.errors);
     } else {
+      resilience.clearDirty();
       setShowSuccessBox(true);
     }
     onPredictionSubmit?.();
@@ -192,7 +197,7 @@ const ForecastMakerBinary: FC<Props> = ({
       <BinarySlider
         forecast={forecast}
         onChange={setForecast}
-        isDirty={isForecastDirty}
+        isDirty={isValueDirty}
         communityForecast={!!user && hideCP ? null : communityForecast}
         onBecomeDirty={() => {
           setIsForecastDirty(true);
@@ -200,6 +205,17 @@ const ForecastMakerBinary: FC<Props> = ({
         }}
         disabled={!canPredict}
       />
+
+      {resilience.isInputEnabled && canPredict && (
+        <ResilienceInput
+          state={resilience.state}
+          onChange={(state) => {
+            resilience.setState(state);
+            setShowSuccessBox(false);
+          }}
+          className="mx-auto mb-4 max-w-md"
+        />
+      )}
 
       <ForecastPredictionMessage predictionMessage={predictionMessage} />
       <div className="flex flex-col items-center justify-center gap-6">
