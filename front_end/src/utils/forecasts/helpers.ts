@@ -12,13 +12,22 @@ import {
   DistributionQuantileComponent,
   DistributionSlider,
   DistributionSliderComponent,
+  PinnedOutOfBounds,
   Quantile,
   Question,
   QuestionWithForecasts,
   UserForecast,
 } from "@/types/question";
-import { getSliderNumericForecastDataset } from "@/utils/forecasts/dataset";
-import { computeQuartilesFromCDF } from "@/utils/math";
+import {
+  getQuantileNumericForecastDataset,
+  getSliderNumericForecastDataset,
+} from "@/utils/forecasts/dataset";
+import { hasAdvancedQuantileComponents } from "@/utils/forecasts/quantile_components";
+import {
+  hasAdvancedSliderComponents,
+  makeDefaultSliderComponent,
+} from "@/utils/forecasts/slider_components";
+import { computeQuartilesFromCDF, scaleInternalLocation } from "@/utils/math";
 
 export function isAllQuantileComponentsDirty(
   components: DistributionQuantileComponent
@@ -53,17 +62,14 @@ export function clearQuantileComponents(
   }));
 }
 
-export function makeDefaultSliderComponent(): DistributionSliderComponent {
-  return { left: 0.4, center: 0.5, right: 0.6, weight: 1 };
-}
-
 export const getNormalizedContinuousForecast = (
   forecast: DistributionSliderComponent[] | null | undefined
 ): DistributionSliderComponent[] => forecast ?? [makeDefaultSliderComponent()];
 
 export function getUserContinuousQuartiles(
   components?: DistributionSliderComponent[],
-  question?: Question
+  question?: Question,
+  pinnedOutOfBounds?: PinnedOutOfBounds | null
 ) {
   if (
     !components?.length ||
@@ -73,9 +79,73 @@ export function getUserContinuousQuartiles(
     return null;
   }
 
-  const dataset = getSliderNumericForecastDataset(components, question);
+  const dataset = getSliderNumericForecastDataset(
+    components,
+    question,
+    pinnedOutOfBounds
+  );
+  if (dataset.error) {
+    return null;
+  }
 
   return computeQuartilesFromCDF(dataset.cdf);
+}
+
+/** Internal quartiles of a table forecast, or null if it isn't valid */
+export function getQuantileContinuousQuartiles(
+  components: DistributionQuantileComponent,
+  question: Question
+) {
+  const { cdf } = getQuantileNumericForecastDataset(components, question);
+  return cdf.length ? computeQuartilesFromCDF(cdf) : null;
+}
+
+/**
+ * Whether the input state holds anything only advanced mode can show. In
+ * advanced mode the slider and table are separate drafts, so neither should
+ * be overwritten by a conversion of the other.
+ */
+export function hasAdvancedInput(
+  slider: DistributionSliderComponent[],
+  pinnedOutOfBounds: PinnedOutOfBounds | null | undefined,
+  quantile: DistributionQuantileComponent
+): boolean {
+  return (
+    hasAdvancedSliderComponents(slider) ||
+    !!pinnedOutOfBounds ||
+    hasAdvancedQuantileComponents(quantile)
+  );
+}
+
+/**
+ * Median (in the question's units) of a table forecast: the 50th percentile
+ * row if there is one, otherwise read off the table's CDF. Null if the table
+ * doesn't describe a valid distribution.
+ */
+export function getQuantileMedianValue(
+  components: DistributionQuantileComponent,
+  question: Question
+): number | null {
+  const median = components.find((c) => c.quantile === Quantile.q2)?.value;
+  if (!isNil(median)) return median;
+  const { cdf } = getQuantileNumericForecastDataset(components, question);
+  if (!cdf.length) return null;
+  return scaleInternalLocation(
+    computeQuartilesFromCDF(cdf).median,
+    question.scaling
+  );
+}
+
+/** The `distribution_input` payload for a slider forecast */
+export function buildSliderDistributionInput(
+  components: DistributionSliderComponent[],
+  pinnedOutOfBounds: PinnedOutOfBounds | null | undefined
+): DistributionSlider {
+  return {
+    type: ContinuousForecastInputType.Slider,
+    components,
+    ...(pinnedOutOfBounds ? { pinned_out_of_bounds: pinnedOutOfBounds } : {}),
+  };
 }
 
 export const isSliderForecast = (
