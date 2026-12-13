@@ -18,8 +18,10 @@ from utils.serializers import DataGetRequestSerializer
 
 
 class TestDataGetRequestSerializerAggregationMethods:
-    def _validated(self, data: dict) -> dict:
-        serializer = DataGetRequestSerializer(data=data, context={"user": None})
+    def _validated(self, data: dict, **context) -> dict:
+        serializer = DataGetRequestSerializer(
+            data=data, context={"user": None, **context}
+        )
         assert serializer.is_valid(), serializer.errors
         return serializer.validated_data
 
@@ -34,7 +36,8 @@ class TestDataGetRequestSerializerAggregationMethods:
             {
                 "aggregation_methods": "all",
                 "joined_before_date": datetime_aware(2024, 1, 1).isoformat(),
-            }
+            },
+            is_staff=True,
         )["aggregation_methods"]
 
         assert "joined_before_date" in methods
@@ -128,7 +131,25 @@ class TestAggregationExplorer:
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_joined_before_date_with_date_is_accepted(
+    def test_joined_before_date_with_date_is_accepted_for_staff(
+        self, user1, user1_client, question_binary: Question
+    ):
+        user1.is_staff = True
+        user1.save()
+        post = self._post_for(question_binary)
+
+        response = user1_client.get(
+            self.url,
+            {
+                "post_id": post.id,
+                "aggregation_methods": "joined_before_date",
+                "joined_before_date": datetime_aware(2024, 1, 1).isoformat(),
+            },
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
+    def test_joined_before_date_with_date_is_rejected_for_non_staff(
         self, user1_client, question_binary: Question
     ):
         post = self._post_for(question_binary)
@@ -142,7 +163,7 @@ class TestAggregationExplorer:
             },
         )
 
-        assert response.status_code == status.HTTP_200_OK
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 
 class TestDownloadData:
