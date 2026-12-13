@@ -1,7 +1,4 @@
-import {
-  GroupOfQuestionsGraphType,
-  PostWithForecasts,
-} from "@/types/post";
+import { GroupOfQuestionsGraphType, PostWithForecasts } from "@/types/post";
 import { QuestionType } from "@/types/question";
 
 import { getOgEmbedLayout } from "../embed_size";
