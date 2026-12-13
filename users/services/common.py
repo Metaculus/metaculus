@@ -22,7 +22,7 @@ from posts.services.subscriptions import (
     disable_global_cp_reminders,
     enable_global_cp_reminders,
 )
-from projects.models import Project, ProjectUserPermission
+from projects.models import ProjectUserPermission
 from projects.permissions import ObjectPermission
 from users.models import User, UserCampaignRegistration
 from users.serializers import UserPrivateSerializer
@@ -205,20 +205,11 @@ def user_unsubscribe_tags(user: User, tags: list[str]) -> None:
     user.unsubscribed_mailing_tags = tags
 
 
-def register_user_to_campaign(
-    user: User, campaign_key: str, campaign_data: dict, project: Project
-):
+def register_user_to_campaign(user: User, campaign_key: str, campaign_data: dict):
     try:
         UserCampaignRegistration.objects.create(
             user=user, key=campaign_key, details=campaign_data
         )
-        if project is not None:
-            if project.default_permission is None:
-                raise ValidationError("Cannot add user to a private project")
-
-            ProjectUserPermission.objects.create(
-                user=user, project=project, permission=ObjectPermission.FORECASTER
-            )
 
         if settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR is not None:
             [key, url] = settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR.split(
