@@ -2,7 +2,6 @@ import { useTranslations } from "next-intl";
 
 import { MenuItemProps } from "@/components/ui/dropdown_menu";
 import useEmbedModalContext from "@/contexts/embed_modal_context";
-import { usePublicSettings } from "@/contexts/public_settings_context";
 import {
   useCopyUrl,
   useShareOnFacebookLink,
@@ -24,7 +23,6 @@ export const useShareMenuItems = ({
 }: UseShareMenuItemsProps): MenuItemProps[] => {
   const isLargeScreen = useBreakpoint("md");
   const t = useTranslations();
-  const { PUBLIC_SCREENSHOT_SERVICE_ENABLED } = usePublicSettings();
   const { updateIsOpen } = useEmbedModalContext();
   const copyUrl = useCopyUrl();
   const shareOnTwitterLink = useShareOnTwitterLink(
@@ -55,7 +53,7 @@ export const useShareMenuItems = ({
       link: shareOnTwitterLink,
       openNewTab: true,
     },
-    ...(questionId && PUBLIC_SCREENSHOT_SERVICE_ENABLED
+    ...(questionId
       ? [
           {
             id: "image",

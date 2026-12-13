@@ -10,10 +10,9 @@ import { getPostLink } from "@/utils/navigation";
 
 type Props = {
   post: PostWithForecasts;
-  ogReady?: boolean;
 };
 
-const EmbedQuestionFooter: React.FC<Props> = ({ post, ogReady }) => {
+const EmbedQuestionFooter: React.FC<Props> = ({ post }) => {
   const t = useTranslations();
   const questionUrl = useMemo(() => getPostLink(post), [post]);
 
@@ -34,22 +33,20 @@ const EmbedQuestionFooter: React.FC<Props> = ({ post, ogReady }) => {
         />
       </div>
 
-      {ogReady && (
-        <Link
-          href={questionUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block"
-          aria-label={t("openOnMetaculus")}
-        >
-          <div id="id-logo-used-by-screenshot-donot-change">
-            <MetaculusWordmark
-              aria-hidden
-              className="h-[15px] w-auto text-blue-800 dark:text-blue-800-dark"
-            />
-          </div>
-        </Link>
-      )}
+      <Link
+        href={questionUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block"
+        aria-label={t("openOnMetaculus")}
+      >
+        <div>
+          <MetaculusWordmark
+            aria-hidden
+            className="h-[15px] w-auto text-blue-800 dark:text-blue-800-dark"
+          />
+        </div>
+      </Link>
     </div>
   );
 };
