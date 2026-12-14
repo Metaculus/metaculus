@@ -213,6 +213,38 @@ class TestPagination:
         }
 
 
+@pytest.mark.parametrize(
+    "sort",
+    [
+        "created_at",
+        "-created_at",
+        "-vote_score",
+        "-cmm_count",
+        "-key_factor_votes_score",
+    ],
+)
+def test_comments_list_accepts_supported_sort(sort, user1, anon_client):
+    post = factory_post(author=user1)
+    factory_comment(author=user1, on_post=post)
+
+    response = anon_client.get(f"/api/comments/?post={post.pk}&sort={sort}")
+
+    assert response.status_code == 200
+    assert len(response.data["results"]) == 1
+
+
+@pytest.mark.parametrize(
+    "sort", ["author__email", "-author__last_login", "author__password", "nope"]
+)
+def test_comments_list_rejects_other_sort_fields(sort, user1, anon_client):
+    post = factory_post(author=user1)
+    factory_comment(author=user1, on_post=post)
+
+    response = anon_client.get(f"/api/comments/?post={post.pk}&sort={sort}")
+
+    assert response.status_code == 400
+
+
 def test_get_comments_feed_permissions(user1, user2):
     private_post = factory_post(
         author=user2,
