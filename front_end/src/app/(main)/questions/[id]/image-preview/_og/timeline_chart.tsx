@@ -96,10 +96,6 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
     yDomainOptions: { source: DEFAULT_TIMELINE_Y_DOMAIN_OPTIONS.source },
   });
 
-  if (!chartWidth || !xScale.ticks.length || !yScale.ticks.length) {
-    return <div style={{ display: "flex", width, height }} />;
-  }
-
   const yLabel =
     question.unit?.length && question.unit.length > 3
       ? question.unit
@@ -110,6 +106,32 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
     yLabel
   );
   const rightPad = Math.max(rightPadding, MIN_RIGHT_PADDING);
+  const boxHeight = chartWidth ? (width / chartWidth) * height : height;
+  // The continuous chart card suppresses the "No forecasts yet" text; the
+  // overlay leaves room for the (hidden) zoom picker.
+  const availabilityOverlay = (
+    <OgAvailabilityOverlay
+      availability={forecastAvailability}
+      showEmpty={false}
+      width={width}
+      height={boxHeight}
+      fontSize={12}
+      lineHeight={16}
+      paddingTop={24}
+      paddingRight={rightPad}
+      ctx={ctx}
+    />
+  );
+
+  // Without ticks there's no chart, but the old embed still drew the reveal
+  // date: its overlay sat outside the Victory canvas.
+  if (!chartWidth || !xScale.ticks.length || !yScale.ticks.length) {
+    return (
+      <div style={{ display: "flex", position: "relative", width, height }}>
+        {!!chartWidth && availabilityOverlay}
+      </div>
+    );
+  }
   const padding = {
     top: 10,
     bottom: BOTTOM_PADDING + 15,
@@ -220,7 +242,7 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
         display: "flex",
         position: "relative",
         width,
-        height: (width / chartWidth) * height,
+        height: boxHeight,
       }}
     >
       {/* Victory draws at the rounded container width; the sub-pixel
@@ -380,19 +402,7 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
           </SvgText>
         )}
       </div>
-      {/* The continuous chart card suppresses the "No forecasts yet" text;
-          the overlay leaves room for the (hidden) zoom picker. */}
-      <OgAvailabilityOverlay
-        availability={forecastAvailability}
-        showEmpty={false}
-        width={width}
-        height={(width / chartWidth) * height}
-        fontSize={12}
-        lineHeight={16}
-        paddingTop={24}
-        paddingRight={padding.right}
-        ctx={ctx}
-      />
+      {availabilityOverlay}
     </div>
   );
 }

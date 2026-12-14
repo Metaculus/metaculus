@@ -1,10 +1,21 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { formatRelativeTime } from "../relative_time";
 
-// Expected strings recorded from <relative-time lang="en"> in Chromium with
-// Date.now() pinned to NOW (identical in UTC and Europe/Istanbul).
+// Expected strings recorded from <relative-time lang="en"> in Chromium, in
+// UTC, with Date.now() pinned to NOW. Dates use the local calendar, so the
+// test pins the time zone too.
 const NOW = Date.UTC(2026, 11, 15, 12);
+const originalTimeZone = process.env.TZ;
+
+beforeAll(() => {
+  process.env.TZ = "UTC";
+});
+
+afterAll(() => {
+  if (originalTimeZone === undefined) delete process.env.TZ;
+  else process.env.TZ = originalTimeZone;
+});
 
 const CASES: [offsetSeconds: number, expected: string][] = [
   [0, "now"],
