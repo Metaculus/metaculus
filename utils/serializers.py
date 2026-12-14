@@ -117,7 +117,12 @@ class DataGetRequestSerializer(serializers.Serializer):
     def validate_user_ids(self, user_ids: list[int]):
         if not user_ids:
             return user_ids
-        if not (self.context.get("is_staff") or self.context.get("has_data_access")):
+        # Picking users by id tells the caller whose data comes back, which an
+        # anonymized-only grant must not reveal
+        if not (
+            self.context.get("is_staff")
+            or self.context.get("has_deanonymized_data_access")
+        ):
             raise serializers.ValidationError(
                 "Current user cannot view user-specific data. "
                 "Please remove user_ids parameter."
@@ -244,7 +249,12 @@ class DataPostRequestSerializer(DataGetRequestSerializer):
     def validate_user_ids(self, user_ids: list[int]):
         if not user_ids:
             return user_ids
-        if not (self.context.get("is_staff") or self.context.get("has_data_access")):
+        # Picking users by id tells the caller whose data comes back, which an
+        # anonymized-only grant must not reveal
+        if not (
+            self.context.get("is_staff")
+            or self.context.get("has_deanonymized_data_access")
+        ):
             raise serializers.ValidationError(
                 "Current user cannot view user-specific data. "
                 "Please remove user_ids parameter."
