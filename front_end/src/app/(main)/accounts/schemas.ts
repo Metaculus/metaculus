@@ -22,7 +22,6 @@ export const generateSignUpSchema = (turnstileToken: string) =>
           })
         : z.string().optional(),
       inviteToken: z.string().optional(),
-      addToProject: z.number().optional(),
       campaignKey: z.string().optional(),
       campaignData: z.record(z.string(), z.any()).optional(),
       newsletterOptin: z.boolean().optional(),

@@ -336,6 +336,11 @@ def comment_toggle_pin_view(request: Request, pk: int):
     permission = get_post_permission_for_user(comment.on_post, user=request.user)
     ObjectPermission.can_pin_comment(permission, raise_exception=True)
 
+    # The response carries the comment text, and a private comment is only
+    # visible to its author, whatever their role on the post
+    comment_permission = get_comment_permission_for_user(comment, user=request.user)
+    ObjectPermission.can_view(comment_permission, raise_exception=True)
+
     if pin:
         pin_comment(comment)
     else:

@@ -2,13 +2,11 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from projects.models import Project
 from users.models import User
 from users.serializers import validate_username
 
 
 class SignupSerializer(serializers.ModelSerializer):
-    add_to_project = serializers.IntegerField(required=False)
     campaign_key = serializers.CharField(required=False)
     campaign_data = serializers.JSONField(required=False)
     redirect_url = serializers.CharField(required=False)
@@ -29,7 +27,6 @@ class SignupSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "password",
-            "add_to_project",
             "campaign_key",
             "campaign_data",
             "redirect_url",
@@ -55,15 +52,6 @@ class SignupSerializer(serializers.ModelSerializer):
             ).run_validation(value)
         except serializers.ValidationError:
             return
-
-    def validate_add_to_project(self, value):
-        try:
-            return Project.objects.get(pk=value)
-
-        except Project.DoesNotExist:
-            raise serializers.ValidationError(
-                "Project to add the user to doesn't exist"
-            )
 
     def validate_email(self, value):
         if User.objects.filter(email__iexact=value).exists():

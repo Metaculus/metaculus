@@ -273,6 +273,40 @@ def test_upvote_own_comment(user1, user2, user2_client, user1_client):
     assert response.status_code == 200
 
 
+class TestCommentTogglePin:
+    def test_project_admin_pins_public_comment(self, user1, user2, user2_client):
+        project = factory_project(override_permissions={user2.id: "admin"})
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(author=user1, on_post=post, text_original="Public")
+
+        response = user2_client.post(
+            f"/api/comments/{comment.pk}/toggle-pin/", {"pin": True}, format="json"
+        )
+
+        assert response.status_code == 200
+        assert response.data["text"] == "Public"
+        comment.refresh_from_db()
+        assert comment.is_pinned
+
+    def test_project_admin_cannot_read_private_comment_of_another_user(
+        self, user1, user2, user2_client
+    ):
+        project = factory_project(override_permissions={user2.id: "admin"})
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(
+            author=user1, on_post=post, text_original="Private note", is_private=True
+        )
+
+        response = user2_client.post(
+            f"/api/comments/{comment.pk}/toggle-pin/", {"pin": True}, format="json"
+        )
+
+        assert response.status_code == 403
+        assert "Private note" not in str(response.data)
+        comment.refresh_from_db()
+        assert not comment.is_pinned
+
+
 class TestCommentDelete:
     def test_author_can_delete_own_comment(self, user1, user1_client):
         post = factory_post(author=user1)

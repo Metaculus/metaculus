@@ -32,13 +32,11 @@ import { sendAnalyticsEvent } from "@/utils/analytics";
 
 export interface CampaignRegistrationProps {
   campaignKey: string;
-  addToProject?: number;
   className?: string;
 }
 
 export const tournamentRegistrationSchema = z
   .object({
-    addToProject: z.number().optional(),
     fullName: z.string().min(1, "Field required"),
     country: z.string().min(1, "Field required"),
     undergrad: z.boolean(),
@@ -220,7 +218,7 @@ export const RegistrationAndSignupForm: FC<
   {
     onSuccess: (email: string) => void;
   } & CampaignRegistrationProps
-> = ({ onSuccess, campaignKey, addToProject }) => {
+> = ({ onSuccess, campaignKey }) => {
   const t = useTranslations();
   const { themeChoice } = useAppTheme();
   const [isTurnstileValidated, setIsTurnstileValidate] = useState(false);
@@ -235,7 +233,6 @@ export const RegistrationAndSignupForm: FC<
     ),
     defaultValues: {
       undergrad: false,
-      addToProject,
       campaignKey,
     },
   });
@@ -413,7 +410,7 @@ export const RegistrationForm: FC<
   {
     onSuccess: () => void;
   } & CampaignRegistrationProps
-> = ({ onSuccess, campaignKey, addToProject }) => {
+> = ({ onSuccess, campaignKey }) => {
   const t = useTranslations();
   const methods = useForm<TournamentRegistrationSchema>({
     resolver: zodResolver(tournamentRegistrationSchema),
@@ -426,21 +423,15 @@ export const RegistrationForm: FC<
   const { watch, formState, handleSubmit, setError, setValue } = methods;
 
   const onSubmit = async () => {
-    const response = await registerUserCampaignAction(
-      campaignKey,
-      {
-        full_name: watch("fullName"),
-        country: watch("country"),
-        undergrad: watch("undergrad"),
-        institution: watch("undergrad") ? watch("institution") : undefined,
-        major: watch("undergrad") ? watch("major") : undefined,
-        graduation_year: watch("undergrad")
-          ? watch("graduationYear")
-          : undefined,
-        accepted_terms: watch("accepted_terms"),
-      },
-      addToProject
-    );
+    const response = await registerUserCampaignAction(campaignKey, {
+      full_name: watch("fullName"),
+      country: watch("country"),
+      undergrad: watch("undergrad"),
+      institution: watch("undergrad") ? watch("institution") : undefined,
+      major: watch("undergrad") ? watch("major") : undefined,
+      graduation_year: watch("undergrad") ? watch("graduationYear") : undefined,
+      accepted_terms: watch("accepted_terms"),
+    });
 
     if (response && response.errors) {
       for (const error in response.errors) {
