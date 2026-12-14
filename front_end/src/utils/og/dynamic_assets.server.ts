@@ -77,7 +77,9 @@ async function load(code: string, segment: string) {
     const response = await fetch(url[1], {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    if (!response.ok) continue;
+    if (!response.ok) {
+      throw new Error(`OG font request failed: ${response.status} ${url[1]}`);
+    }
     fonts.push({
       name: `og-fallback-${lang}`,
       data: await response.arrayBuffer(),

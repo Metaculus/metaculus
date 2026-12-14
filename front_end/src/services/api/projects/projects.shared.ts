@@ -87,7 +87,7 @@ class ProjectsApi extends ApiService {
   async getTournament(
     slug: string | number,
     fetchOptions?: FetchOptions,
-    config?: Pick<FetchConfig, "forceLocale">
+    config?: Pick<FetchConfig, "forceLocale" | "passAuthHeader">
   ): Promise<Tournament | null> {
     return await this.get<Tournament>(
       `/projects/tournaments/${slug}/`,

@@ -26,6 +26,7 @@ import { SvgText } from "@/utils/og/svg_text";
 import { getGroupForecastAvailability } from "@/utils/questions/forecastAvailability";
 
 import { OgContext } from "./context";
+import { overflowSvgProps } from "./overflow_svg";
 
 // FanChart as the embed renders it (isEmbedded, default variant): a legend
 // of the first, middle and last option over a category chart.
@@ -179,7 +180,12 @@ function getTickCharWidth(): Promise<number> {
     >
       {CHAR_WIDTH_SAMPLE}
     </div>
-  ).then((w) => Math.round(w) / CHAR_WIDTH_SAMPLE.length);
+  )
+    .then((w) => Math.round(w) / CHAR_WIDTH_SAMPLE.length)
+    .catch((error) => {
+      charWidthPromise = null;
+      throw error;
+    });
   return charWidthPromise;
 }
 
@@ -418,9 +424,12 @@ function OgFanChart({
       </div>
       {outOfRange.length > 0 && (
         <svg
-          {...svgBox}
-          viewBox={`0 0 ${chartWidth} ${height}`}
-          style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}
+          {...overflowSvgProps({
+            viewWidth: chartWidth,
+            viewHeight: height,
+            boxWidth: svgBox.width,
+            boxHeight: svgBox.height,
+          })}
         >
           {outOfRange.map((point, index) => {
             const value = point.placement === "below" ? 0 : 1;

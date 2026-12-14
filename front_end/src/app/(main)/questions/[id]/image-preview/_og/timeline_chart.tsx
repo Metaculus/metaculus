@@ -25,8 +25,10 @@ import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvail
 import { getPostDrivenTime } from "@/utils/questions/helpers";
 import { isUnsuccessfullyResolved } from "@/utils/questions/resolution";
 
+import { OgAvailabilityOverlay } from "./availability_overlay";
 import { UnitAxisLabel } from "./axis_label";
 import { OgContext } from "./context";
+import { overflowSvgProps } from "./overflow_svg";
 
 // Mirrors NumericTimeline + NumericChart as the embed renders them for an
 // anonymous visitor: no zoom picker, cursor at the latest point.
@@ -201,6 +203,16 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
       : null;
 
   const resolutionMarker = getResolutionMarker(resolutionPoint, yMin, yMax);
+  // Only an out-of-range marker reaches past the chart edge.
+  const svgProps =
+    resolutionMarker && resolutionMarker.placement !== "in"
+      ? overflowSvgProps({ viewWidth: chartWidth, viewHeight: height })
+      : {
+          width: chartWidth,
+          height,
+          viewBox: `0 0 ${chartWidth} ${height}`,
+          style: { position: "absolute" as const, left: 0, top: 0 },
+        };
 
   return (
     <div
@@ -214,12 +226,7 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
       {/* Victory draws at the rounded container width; the sub-pixel
           difference from `width` isn't worth a nested transform, which
           satori composes slightly off. */}
-      <svg
-        width={chartWidth}
-        height={height}
-        viewBox={`0 0 ${chartWidth} ${height}`}
-        style={{ position: "absolute", left: 0, top: 0 }}
-      >
+      <svg {...svgProps}>
         <defs>
           <clipPath id="plot">
             <rect
@@ -373,6 +380,19 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
           </SvgText>
         )}
       </div>
+      {/* The continuous chart card suppresses the "No forecasts yet" text;
+          the overlay leaves room for the (hidden) zoom picker. */}
+      <OgAvailabilityOverlay
+        availability={forecastAvailability}
+        showEmpty={false}
+        width={width}
+        height={(width / chartWidth) * height}
+        fontSize={12}
+        lineHeight={16}
+        paddingTop={24}
+        paddingRight={padding.right}
+        ctx={ctx}
+      />
     </div>
   );
 }

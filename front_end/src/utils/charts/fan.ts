@@ -171,14 +171,29 @@ export function buildFanChartData({
             ? getResolutionPosition({ question: option.question, scaling })
             : NaN;
 
+      // Compared before the log transform too: a resolution past a log
+      // scale's zero point (allowed with an open bound) maps to NaN, which
+      // would also poison the y domain.
+      const resolution = option.question?.resolution;
+      const nominal = isNil(resolution) ? NaN : Number(resolution);
       const isAboveUpperBound =
-        option.question?.resolution === "above_upper_bound" || yVal > 1;
+        resolution === "above_upper_bound" ||
+        yVal > 1 ||
+        (!isNil(scaling.range_max) && nominal > scaling.range_max);
       const isBelowLowerBound =
-        option.question?.resolution === "below_lower_bound" || yVal < 0;
+        resolution === "below_lower_bound" ||
+        yVal < 0 ||
+        (!isNil(scaling.range_min) && nominal < scaling.range_min);
 
       resolutionPoints.push({
         x: option.name,
-        y: yVal,
+        y: Number.isFinite(yVal)
+          ? yVal
+          : isBelowLowerBound
+            ? 0
+            : isAboveUpperBound
+              ? 1
+              : yVal,
         unsuccessfullyResolved: false,
         resolved: true,
         placement: isAboveUpperBound

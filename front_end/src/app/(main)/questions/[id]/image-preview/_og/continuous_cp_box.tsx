@@ -483,14 +483,19 @@ function OgMiniAreaChart({
           </g>
         );
       })}
-      {resolutionPoint && !isNil(resolutionPoint.y) && (
-        <path
-          d={diamond(x(resolutionPoint.y), y(yDomain[0]), 3.5)}
-          fill={ctx.color("gray", 0)}
-          stroke={ctx.color("purple", 800)}
-          strokeWidth={2}
-        />
-      )}
+      {/* Victory drops scatter points outside the x domain, like a
+          resolution past an open bound. */}
+      {resolutionPoint &&
+        !isNil(resolutionPoint.y) &&
+        resolutionPoint.y >= Math.min(...xDomain) &&
+        resolutionPoint.y <= Math.max(...xDomain) && (
+          <path
+            d={diamond(x(resolutionPoint.y), y(yDomain[0]), 3.5)}
+            fill={ctx.color("gray", 0)}
+            stroke={ctx.color("purple", 800)}
+            strokeWidth={2}
+          />
+        )}
     </svg>
   );
 }

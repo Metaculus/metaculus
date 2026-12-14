@@ -35,14 +35,13 @@ export async function GET(
 
   let tournament: Tournament | null;
   try {
-    // Revalidating makes the fetch anonymous, so private projects 404 and
-    // never reach the CDN-cached image.
-    // English like the old screenshot browser: one cached image per URL
-    // is shared by every visitor.
+    // Anonymous and in English, like the old screenshot browser: one
+    // CDN-cached image per URL is shared by every visitor, so private
+    // projects must 404 here.
     tournament = await ServerProjectsApi.getTournament(
       slug,
       { next: { revalidate: 3600 } },
-      { forceLocale: "en" }
+      { forceLocale: "en", passAuthHeader: false }
     );
   } catch (error) {
     if (!isNotFound(error)) {

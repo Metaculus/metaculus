@@ -18,6 +18,7 @@ import { measureWidth } from "@/utils/og/measure.server";
 import { SvgText } from "@/utils/og/svg_text";
 import { themeColor } from "@/utils/og/theme";
 
+import { OgAvailabilityOverlay } from "./availability_overlay";
 import { OgContext } from "./context";
 import { FaIcon } from "./icons";
 
@@ -558,6 +559,15 @@ export async function buildMultipleChoiceChart({
           ) : null
         )}
       </div>
+      <OgAvailabilityOverlay
+        availability={forecastAvailability}
+        width={width}
+        height={height}
+        fontSize={14}
+        lineHeight={20}
+        maxWidth={300}
+        ctx={ctx}
+      />
     </div>
   );
 }
@@ -574,18 +584,16 @@ function stackSeries(
   const xs = Array.from(
     new Set(graphs.flatMap((g) => g.line.map((p) => p.x)))
   ).sort((a, b) => a - b);
-  const valueAt = (pts: { x: number; y: number | null }[], at: number) => {
-    let value: number | null | undefined;
-    for (const p of pts) {
-      if (p.x > at) break;
-      value = p.y;
-    }
-    return value;
-  };
   const cumulative = xs.map(() => 0);
   return graphs.map((g) => {
+    // Each band holds its last value at or before `at`; xs is sorted, so
+    // one cursor walks the line once.
+    let cursor = 0;
+    let value: number | null | undefined;
     const points = xs.map((at, i) => {
-      const value = valueAt(g.line, at);
+      for (let p = g.line[cursor]; p && p.x <= at; p = g.line[++cursor]) {
+        value = p.y;
+      }
       const y0 = cumulative[i] ?? 0;
       const y1 = y0 + (value ?? 0);
       cumulative[i] = y1;

@@ -12,7 +12,11 @@ import {
   TimelineChartZoomOption,
 } from "@/types/charts";
 import { GroupOfQuestionsPost, PostStatus } from "@/types/post";
-import { QuestionType, QuestionWithNumericForecasts } from "@/types/question";
+import {
+  ForecastAvailability,
+  QuestionType,
+  QuestionWithNumericForecasts,
+} from "@/types/question";
 import {
   getAxisRightPadding,
   Y_AXIS_LABEL_ANCHOR_OFFSET,
@@ -31,9 +35,11 @@ import {
 } from "@/utils/questions/helpers";
 import { getCommonUnit } from "@/utils/questions/units";
 
+import { OgAvailabilityOverlay } from "./availability_overlay";
 import { UnitAxisLabel } from "./axis_label";
 import { OgContext } from "./context";
 import { MC_TILE_GAP, OgMultipleChoiceLegend } from "./multiple_choice";
+import { overflowSvgProps } from "./overflow_svg";
 
 // DetailedGroupCard → MultipleChoiceTile → GroupChart, for binary and
 // continuous groups drawn as a multiple-choice graph in a wide embed.
@@ -126,6 +132,7 @@ export function buildGroupPlot({
             post.actual_close_time ?? post.scheduled_close_time
           )}
           openTime={getPostDrivenTime(post.open_time)}
+          availability={availability}
           width={columnWidth}
           height={chartHeight}
           ctx={ctx}
@@ -143,6 +150,7 @@ function OgGroupChart({
   yLabel,
   actualCloseTime,
   openTime,
+  availability,
   width,
   height,
   ctx,
@@ -154,6 +162,7 @@ function OgGroupChart({
   yLabel?: string;
   actualCloseTime?: number;
   openTime?: number;
+  availability: ForecastAvailability;
   width: number;
   height: number;
   ctx: OgContext;
@@ -220,6 +229,14 @@ function OgGroupChart({
     .filter((tick) => !!tick.text);
 
   const active = graphs.filter((g) => g.active);
+  const activePaths = active.map((g) => ({ g, d: linePath(g.line) }));
+  // Drawn last and unclipped, like the site's VictoryPortal.
+  const outOfRange = active.flatMap((g) => {
+    const point = g.resolutionPoint;
+    return point && !isNil(point.x) && isOutOfRange(point)
+      ? [{ g, point: { ...point, x: point.x } }]
+      : [];
+  });
 
   return (
     <div style={{ display: "flex", position: "relative", width, height }}>
@@ -252,20 +269,20 @@ function OgGroupChart({
           />
         ))}
         <g clipPath="url(#group-plot)">
-          {active.map((g) => (
+          {activePaths.map(({ g, d }) => (
             <path
               key={`bg-${g.choice}`}
-              d={linePath(g.line)}
+              d={d}
               fill="none"
               stroke={themeColor(g.color, theme)}
               strokeOpacity={0.2}
               strokeWidth={CHART_STROKE_WIDTH.forecastLine}
             />
           ))}
-          {active.map((g) => (
+          {activePaths.map(({ g, d }) => (
             <path
               key={`main-${g.choice}`}
-              d={linePath(g.line)}
+              d={d}
               fill="none"
               stroke={themeColor(g.color, theme)}
               strokeWidth={CHART_STROKE_WIDTH.forecastLine}
@@ -290,25 +307,8 @@ function OgGroupChart({
         })}
         {active.map((g) => {
           const point = g.resolutionPoint;
-          if (!point || isNil(point.x)) return null;
+          if (!point || isNil(point.x) || isOutOfRange(point)) return null;
           const stroke = themeColor(g.color, theme);
-          if (point.placement === "below" || point.placement === "above") {
-            return (
-              <OutOfRangeMarker
-                key={`res-${g.choice}`}
-                x={x(point.x)}
-                y={y(point.placement === "below" ? 0 : 1)}
-                from={
-                  !isNil(point.x1) && !isNil(point.y1)
-                    ? { x: x(point.x1), y: y(point.y1) }
-                    : null
-                }
-                placement={point.placement}
-                color={stroke}
-                ctx={ctx}
-              />
-            );
-          }
           return (
             <ResolutionPointMarks
               key={`res-${g.choice}`}
@@ -403,6 +403,36 @@ function OgGroupChart({
           );
         })}
       </div>
+      {outOfRange.length > 0 && (
+        <svg
+          {...overflowSvgProps({ viewWidth: chartWidth, viewHeight: height })}
+        >
+          {outOfRange.map(({ g, point }) => (
+            <OutOfRangeMarker
+              key={`res-${g.choice}`}
+              x={x(point.x)}
+              y={y(point.placement === "below" ? 0 : 1)}
+              from={
+                !isNil(point.x1) && !isNil(point.y1)
+                  ? { x: x(point.x1), y: y(point.y1) }
+                  : null
+              }
+              placement={point.placement}
+              color={themeColor(g.color, theme)}
+              ctx={ctx}
+            />
+          ))}
+        </svg>
+      )}
+      <OgAvailabilityOverlay
+        availability={availability}
+        width={width}
+        height={height}
+        fontSize={14}
+        lineHeight={20}
+        maxWidth={300}
+        ctx={ctx}
+      />
     </div>
   );
 }
@@ -535,4 +565,10 @@ function cropSteps<T extends { x: number }>(points: T[], xMin: number): T[] {
     if (point.x <= xMin) start = index;
   });
   return points.slice(start);
+}
+
+function isOutOfRange<T extends { placement?: string }>(
+  point: T
+): point is T & { placement: "below" | "above" } {
+  return point.placement === "below" || point.placement === "above";
 }
