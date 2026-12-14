@@ -1,0 +1,15 @@
+<svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="72" height="12" fill="white"/>
+<rect y="19.5" width="13.5" height="13.5" fill="white" opacity="0.25"/>
+<rect x="19.5" y="19.5" width="13.5" height="13.5" fill="white" opacity="0.3"/>
+<rect x="39" y="19.5" width="13.5" height="13.5" fill="white" opacity="0.35"/>
+<rect x="58.5" y="19.5" width="13.5" height="13.5" fill="white" opacity="0.4"/>
+<rect y="39" width="13.5" height="13.5" fill="white" opacity="0.45"/>
+<rect x="19.5" y="39" width="13.5" height="13.5" fill="white" opacity="0.5"/>
+<rect x="39" y="39" width="13.5" height="13.5" fill="white" opacity="0.55"/>
+<rect x="58.5" y="39" width="13.5" height="13.5" fill="white" opacity="0.6"/>
+<rect y="58.5" width="13.5" height="13.5" fill="white" opacity="0.65"/>
+<rect x="19.5" y="58.5" width="13.5" height="13.5" fill="white" opacity="0.7"/>
+<rect x="39" y="58.5" width="13.5" height="13.5" fill="white" opacity="0.75"/>
+<rect x="58.5" y="58.5" width="13.5" height="13.5" fill="white"/>
+</svg>
