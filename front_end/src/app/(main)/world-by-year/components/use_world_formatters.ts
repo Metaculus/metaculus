@@ -3,6 +3,7 @@
 import { useLocale } from "next-intl";
 import { useMemo } from "react";
 
+import { todayAsYear } from "../helpers/area_section";
 import { medianDate } from "../helpers/forecast";
 
 export const useWorldFormatters = () => {
@@ -13,22 +14,22 @@ export const useWorldFormatters = () => {
       year: "numeric",
       timeZone: "UTC",
     });
-    const percent = new Intl.NumberFormat(locale, {
-      style: "percent",
-      maximumFractionDigits: 0,
-    });
     const count = new Intl.NumberFormat(locale);
+    const age = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+    const thisMonth = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
     return {
       // Chinese sentences run on without a space.
       sentenceGap: locale.startsWith("zh") ? "" : " ",
       formatDate: (median: number) => date.format(medianDate(median)),
       formatCount: (value: number) => count.format(value),
-      formatProbability: (p: number) =>
-        p < 0.01
-          ? `<${percent.format(0.01)}`
-          : p > 0.99
-            ? `>${percent.format(0.99)}`
-            : percent.format(p),
+      // How long ago a fractional year was, in months and then in years.
+      formatAge: (year: number) => {
+        const months = Math.round((todayAsYear() - year) * 12);
+        if (months < 1) return thisMonth.format(0, "month");
+        return months < 12
+          ? age.format(-months, "month")
+          : age.format(-Math.round(months / 12), "year");
+      },
     };
   }, [locale]);
 };

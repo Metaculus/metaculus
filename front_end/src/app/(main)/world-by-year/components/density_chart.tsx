@@ -1,4 +1,4 @@
-import { FC, ReactNode, SVGProps, useId } from "react";
+import { FC, useId } from "react";
 
 import cn from "@/utils/core/cn";
 
@@ -13,33 +13,24 @@ import { linearPosition } from "../helpers/forecast";
 
 const AXIS_YEARS = [2026, 2040, 2050];
 
-// Where the line for the end of a year falls, as a fraction of the width.
-export const yearLineFraction = (year: number) => linearPosition(year + 1);
-
 type Props = {
   question: WorldQuestion;
-  year: number;
   className?: string;
   svgClassName: string;
-  svgProps?: SVGProps<SVGSVGElement> & { [key: `data-${string}`]: string };
-  children?: ReactNode;
+  hideAxis?: boolean;
 };
 
-// The forecast's density with the median dashed and the year's line solid;
-// the part up to the year is filled.
+// The forecast's density with the median dashed.
 const DensityChart: FC<Props> = ({
   question,
-  year,
   className,
   svgClassName,
-  svgProps,
-  children,
+  hideAxis,
 }) => {
   const fadeId = useId();
   const color = KIND_COLOR[question.kind];
-  const yearX = yearLineFraction(year) * DENSITY_WIDTH;
   const medianX = linearPosition(question.median) * DENSITY_WIDTH;
-  const paths = densityPaths(question, yearX);
+  const paths = densityPaths(question);
 
   return (
     <div className={className}>
@@ -47,7 +38,6 @@ const DensityChart: FC<Props> = ({
         viewBox={`0 0 ${DENSITY_WIDTH} ${DENSITY_HEIGHT}`}
         preserveAspectRatio="none"
         aria-hidden
-        {...svgProps}
         className={cn("block w-full", svgClassName)}
       >
         <defs>
@@ -56,13 +46,7 @@ const DensityChart: FC<Props> = ({
             <stop offset="1" stopColor={color} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <path
-          d={paths.area}
-          fill={`color-mix(in oklch, ${color} 6%, transparent)`}
-        />
-        {paths.areaToYear && (
-          <path d={paths.areaToYear} fill={`url(#${fadeId})`} />
-        )}
+        <path d={paths.area} fill={`url(#${fadeId})`} />
         <path
           d={paths.line}
           fill="none"
@@ -80,22 +64,14 @@ const DensityChart: FC<Props> = ({
           strokeDasharray="3 3"
           vectorEffect="non-scaling-stroke"
         />
-        <line
-          x1={yearX}
-          x2={yearX}
-          y1={0}
-          y2={DENSITY_HEIGHT}
-          stroke="var(--wby-year)"
-          strokeWidth={2}
-          vectorEffect="non-scaling-stroke"
-        />
       </svg>
-      <div className="mt-[5px] flex justify-between text-[11px] tabular-nums text-[var(--wby-dim)]">
-        {AXIS_YEARS.map((axisYear) => (
-          <span key={axisYear}>{axisYear}</span>
-        ))}
-      </div>
-      {children}
+      {!hideAxis && (
+        <div className="mt-[5px] flex justify-between text-[11px] tabular-nums text-[var(--wby-dim)]">
+          {AXIS_YEARS.map((axisYear) => (
+            <span key={axisYear}>{axisYear}</span>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

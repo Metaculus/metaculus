@@ -9,41 +9,30 @@ import cn from "@/utils/core/cn";
 import { LongArrowIcon } from "./icons";
 import { useWorldFormatters } from "./use_world_formatters";
 import { WorldQuestion } from "../data/questions";
-import { probabilityByEndOf } from "../helpers/forecast";
 
 type Props = {
   question: WorldQuestion;
-  year: number;
   className?: string;
   labelClassName: string;
   valueClassName: string;
 };
 
-// Median date, odds by the year and forecaster count, shared by the statement
-// deck and the forecast cards.
+// Median date and forecaster count, shared by the forecast cards and the
+// forecast overlay.
 const ForecastMeta: FC<Props> = ({
   question,
-  year,
   className,
   labelClassName,
   valueClassName,
 }) => {
   const t = useTranslations();
-  const { formatDate, formatCount, formatProbability } = useWorldFormatters();
+  const { formatDate, formatCount } = useWorldFormatters();
   const forecasters = formatCount(question.forecasters);
 
   const cells = [
     {
       label: t("worldByYearMedianDate"),
       value: formatDate(question.median),
-    },
-    {
-      label: t("worldByYearByYear", { year: String(year) }),
-      value: (
-        <span className="font-medium text-[var(--wby-year)]">
-          {formatProbability(probabilityByEndOf(year, question))}
-        </span>
-      ),
     },
     {
       label: t("worldByYearForecasters"),

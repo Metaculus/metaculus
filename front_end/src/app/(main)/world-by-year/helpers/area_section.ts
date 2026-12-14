@@ -1,6 +1,12 @@
 import type { Messages } from "next-intl";
 
-import { DENSITY_STEPS, linearPosition, YEAR_MAX, YEAR_MIN } from "./forecast";
+import {
+  DENSITY_STEPS,
+  interpolate,
+  linearPosition,
+  YEAR_MAX,
+  YEAR_MIN,
+} from "./forecast";
 import { AreaSectionCopy } from "../data/area_sections";
 import { WorldArea, WorldQuestion } from "../data/questions";
 
@@ -13,17 +19,6 @@ const areaQuestions = (questions: WorldQuestion[], area: WorldArea) =>
 
 export const statementsFor = (questions: WorldQuestion[], area: WorldArea) =>
   areaQuestions(questions, area).sort((a, b) => a.median - b.median);
-
-// The first statement that has not yet crossed 50% by the year, else the last.
-export const defaultStatementIndex = (
-  statements: WorldQuestion[],
-  year: number
-) => {
-  const index = statements.findIndex(
-    (q) => q.firstLikelyYear == null || q.firstLikelyYear > year
-  );
-  return index < 0 ? statements.length - 1 : index;
-};
 
 export type Period = { from: number; to: number; textKeys: MessageKey[] };
 
@@ -68,31 +63,120 @@ export const periodsFor = (
 export const periodLabel = ({ from, to }: Period) =>
   from === to ? String(from) : `${from}–${String(to).slice(2)}`;
 
-export const closestQuestions = (
+export const earliestQuestions = (
   questions: WorldQuestion[],
-  area: WorldArea,
-  year: number
-) =>
-  areaQuestions(questions, area)
-    .sort(
-      (a, b) =>
-        Math.abs(a.median - (year + 1)) - Math.abs(b.median - (year + 1))
-    )
-    .slice(0, FORECAST_CARD_COUNT);
+  area: WorldArea
+) => statementsFor(questions, area).slice(0, FORECAST_CARD_COUNT);
 
-export const LANE_START = 2026;
-export const LANE_END = 2056;
+export type Lane = {
+  question: WorldQuestion;
+  // The other lane of a hand-set capability and adoption pair.
+  partnerIndex: number | null;
+  // An adoption moved up to sit right under the capability that links to it.
+  linkedAdoption: boolean;
+};
 
-// 10th and 90th percentiles of the forecast.
-export const quantileBounds = (question: WorldQuestion) =>
-  [question.p10, question.p90] as const;
+// Date order, except that each adoption a capability links to (pairId) sits
+// right under that capability. A link only counts when both questions are in
+// the list, and a question is in one pair at most.
+export const lanesFor = (statements: WorldQuestion[]): Lane[] => {
+  const byId = new Map(statements.map((q) => [q.id, q]));
+  const adoptionOf = new Map<string, WorldQuestion>();
+  const paired = new Set<string>();
+  statements.forEach((capability) => {
+    const adoption = capability.pairId ? byId.get(capability.pairId) : null;
+    if (
+      !adoption ||
+      adoption.id === capability.id ||
+      paired.has(capability.id) ||
+      paired.has(adoption.id)
+    ) {
+      return;
+    }
+    adoptionOf.set(capability.id, adoption);
+    paired.add(capability.id).add(adoption.id);
+  });
 
-export const percentileRange = (question: WorldQuestion) => {
-  const [low, high] = quantileBounds(question);
-  const from = Math.floor(low);
-  const to = Math.floor(high);
-  if (high > LANE_END) return `${from}–${LANE_END}+`;
-  return from === to ? String(from) : `${from}–${to}`;
+  const lanes: Lane[] = [];
+  statements.forEach((question) => {
+    const adoption = adoptionOf.get(question.id);
+    if (adoption) {
+      const index = lanes.length;
+      lanes.push(
+        { question, partnerIndex: index + 1, linkedAdoption: false },
+        { question: adoption, partnerIndex: index, linkedAdoption: true }
+      );
+    } else if (!paired.has(question.id)) {
+      lanes.push({ question, partnerIndex: null, linkedAdoption: false });
+    }
+  });
+  return lanes;
+};
+
+const LANE_START = 2026;
+// The area card's timeline stops at the end of YEAR_MAX.
+const TIMELINE_END = YEAR_MAX + 1;
+export const LANE_YEARS = [2030, 2035, 2040, 2045, 2050];
+
+// A forecast still open when the area card's timeline ends.
+export const isOpenEnded = (p90: number) => p90 >= TIMELINE_END;
+
+// The area card's lanes: an even scale that fits the chart, with today
+// `todayX` pixels in and the end of the timeline at the right edge. Returns
+// the position as a fraction of the chart's width.
+export const laneScale =
+  (width: number, todayX: number, today: number) => (t: number) =>
+    Math.max(
+      0,
+      Math.min(
+        1,
+        (todayX + ((t - today) * (width - todayX)) / (TIMELINE_END - today)) /
+          width
+      )
+    );
+
+// From under the capability's dot down to the adoption's bar: onto it, or
+// round a corner to whichever end of the bar is nearer.
+export const pairLinkPath = (
+  x: number,
+  fromY: number,
+  toY: number,
+  barStart: number,
+  barEnd: number
+) => {
+  if (barStart > x + 14) {
+    return `M${x} ${fromY}V${toY - 6}Q${x} ${toY} ${x + 6} ${toY}H${barStart - 4}`;
+  }
+  if (barEnd < x - 14) {
+    return `M${x} ${fromY}V${toY - 6}Q${x} ${toY} ${x - 6} ${toY}H${barEnd + 4}`;
+  }
+  return `M${x} ${fromY}V${toY - 7}`;
+};
+
+const AXIS_LABEL_GAP = 8;
+
+// A year's label is centred on its tick, pulled inside at the chart's edges,
+// and left out when it would touch the one before it.
+export const axisTicks = (xs: number[], width: number, labelWidth: number) => {
+  const placed: [number, number][] = [];
+  return xs.map((x) => {
+    let left = x - labelWidth / 2;
+    let align: "start" | "center" | "end" = "center";
+    if (left < 0) {
+      align = "start";
+      left = x;
+    } else if (left + labelWidth > width + 1) {
+      align = "end";
+      left = x - labelWidth;
+    }
+    const right = left + labelWidth;
+    const hidden = placed.some(
+      ([from, to]) =>
+        left < to + AXIS_LABEL_GAP && right > from - AXIS_LABEL_GAP
+    );
+    if (!hidden) placed.push([left, right]);
+    return { align, hidden };
+  });
 };
 
 export const DENSITY_WIDTH = 350;
@@ -118,48 +202,95 @@ const densityPoints = (question: WorldQuestion) => {
   return points;
 };
 
-export const densityPaths = (question: WorldQuestion, upToX: number) => {
-  const points = densityPoints(question);
-  const line = toPath(points);
-  const closed = (path: string, endX: number) =>
-    `${path} L${endX.toFixed(1)} ${DENSITY_HEIGHT} L0 ${DENSITY_HEIGHT} Z`;
-  const before = points.filter(([x]) => x <= upToX);
-  const last = before[before.length - 1];
+export const densityPaths = (question: WorldQuestion) => {
+  const line = toPath(densityPoints(question));
   return {
     line,
-    area: closed(line, DENSITY_WIDTH),
-    areaToYear: last ? closed(toPath(before), last[0]) : "",
+    area: `${line} L${DENSITY_WIDTH} ${DENSITY_HEIGHT} L0 ${DENSITY_HEIGHT} Z`,
   };
 };
 
-export type LaneGeometry = {
-  pxPerYear: number;
-  padLeft: number;
-  padRight: number;
-  rowHeight: number;
-  header: number;
-  axis: number;
+// Fine enough that a narrow forecast's peak still draws as a curve.
+export const DISTRIBUTION_STEPS = 240;
+export const DISTRIBUTION_HEIGHT = 88;
+// How far the curve's ticks reach below it, toward the stops.
+export const DISTRIBUTION_TICK = 4;
+const DISTRIBUTION_MARGIN = 0.4;
+const DISTRIBUTION_MIN_SPAN = 1 / 12;
+
+// The stretch of time the area card's curve is sampled over: the 10th to
+// 90th percentile and a margin either side, or up to the end of the timeline
+// for a forecast still open there.
+export const distributionWindow = (p10: number, p90: number) => {
+  const open = isOpenEnded(p90);
+  const end = open ? Math.max(TIMELINE_END, p10 + 1) : p90;
+  const margin =
+    DISTRIBUTION_MARGIN * Math.max(DISTRIBUTION_MIN_SPAN, end - p10);
+  return { from: p10 - margin, to: open ? end : end + margin };
 };
 
-export const laneGeometry = (compact: boolean): LaneGeometry => ({
-  pxPerYear: compact ? 34 : 46,
-  padLeft: compact ? 18 : 26,
-  padRight: compact ? 34 : 40,
-  rowHeight: compact ? 42 : 46,
-  header: 6,
-  axis: 48,
-});
+type DistributionLayout = {
+  // Width of the block the stops sit in.
+  width: number;
+  // How far the curve runs on past the block on either side.
+  bleed: number;
+  // Centres of the "as early as" and "as late as" labels.
+  earlyX: number;
+  lateX: number;
+};
 
-export const laneX = (g: LaneGeometry, t: number) =>
-  g.padLeft +
-  (Math.max(LANE_START, Math.min(LANE_END, t)) - LANE_START) * g.pxPerYear;
+// The area card's curve is on a scale of its own, not the lanes' axis: the
+// 10th and 90th percentiles land above the two outer labels, and a forecast
+// still open at the end of the timeline runs off the right edge instead.
+// Coordinates are the SVG's, which starts `bleed` left of the block.
+export const distributionCurve = (
+  question: WorldQuestion,
+  { width, bleed, earlyX, lateX }: DistributionLayout
+) => {
+  const { p10, p90, median } = question;
+  const { from, to, values } = question.distribution;
+  const open = isOpenEnded(p90);
+  const fullWidth = width + 2 * bleed;
+  const height = DISTRIBUTION_HEIGHT;
+  const pxPerYear = open
+    ? (width + bleed - earlyX) / (to - p10)
+    : (lateX - earlyX) / Math.max(DISTRIBUTION_MIN_SPAN, p90 - p10);
+  const x = (t: number) => bleed + earlyX + (t - p10) * pxPerYear;
 
-export const laneWidth = (g: LaneGeometry) =>
-  Math.round(g.padLeft + (LANE_END - LANE_START) * g.pxPerYear + g.padRight);
+  const times = values.map(
+    (_, i) => from + ((to - from) * i) / (values.length - 1)
+  );
+  const xs = times.map(x);
+  const inView = values.filter((_, i) => {
+    const at = xs[i] as number;
+    return at >= 0 && at <= fullWidth;
+  });
+  const peak = Math.max(...(inView.length ? inView : values));
+  const y = (value: number) =>
+    height - 1 - (peak > 0 ? value / peak : 0) * (height - 4);
 
-// Vertical centre of lane j inside the lanes SVG.
-export const laneCenter = (g: LaneGeometry, j: number) =>
-  8 + j * g.rowHeight + 26;
+  const first = values[0] ?? 0;
+  const last = values[values.length - 1] ?? 0;
+  const points: Point[] = [
+    [Math.min(0, xs[0] ?? 0), y(first)],
+    ...values.map((value, i): Point => [xs[i] as number, y(value)]),
+    [Math.max(fullWidth, xs[xs.length - 1] ?? 0), y(last)],
+  ];
+  const line = toPath(points);
+  const tick = (t: number) => ({
+    x: x(t),
+    y: y(interpolate(t, times, values)),
+  });
+
+  return {
+    fullWidth,
+    line,
+    area: `${line} L${fullWidth} ${height} L0 ${height} Z`,
+    medianX: Math.min(x(median), fullWidth - 1),
+    early: tick(p10),
+    late: open ? null : tick(p90),
+  };
+};
 
 export const todayAsYear = () => {
   const now = new Date();

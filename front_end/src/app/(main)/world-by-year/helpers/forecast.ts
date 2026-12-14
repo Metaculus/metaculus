@@ -1,35 +1,26 @@
-import { QuestionKind, WorldQuestion } from "../data/questions";
+import {
+  HERO_PHONE_QUESTION_IDS,
+  QuestionKind,
+  WorldQuestion,
+} from "../data/questions";
 
 export const YEAR_MIN = 2026;
 export const YEAR_MAX = 2050;
-export const INITIAL_YEAR = 2030;
-export const PLAY_END_YEAR = 2040;
-export const YEAR_LABELS = [2026, 2028, 2030, 2032, 2035, 2040, 2045, 2050];
-export const YEAR_JUMPS = [2026, 2030, 2035, 2040, 2045, 2050];
-export const YEAR_STEP_KEYS: Record<string, number> = {
-  ArrowLeft: -1,
-  ArrowDown: -1,
-  ArrowRight: 1,
-  ArrowUp: 1,
-  PageDown: -5,
-  PageUp: 5,
-};
+export const YEAR_LABELS = [2028, 2030, 2032, 2035, 2040, 2045, 2050];
+export const YEAR_LABELS_SHORT = [2030, 2040, 2050];
 // Density charts sample this many steps from YEAR_MIN to the end of YEAR_MAX.
 export const DENSITY_STEPS = 180;
 export const LIKELY_THRESHOLD = 0.5;
 
-const DIM_BELOW_PROBABILITY = 0.2;
 const T0 = 2026;
 const T1 = 2051;
 const SCALE_POWER = 0.66;
-const MAX_GROUPS_PER_KIND = 4;
+const HERO_PHONE_RULE_GROUPS = 3;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const SECONDS_PER_YEAR = 365.25 * 24 * 60 * 60;
 const YEAR_MIN_TIMESTAMP = Date.UTC(YEAR_MIN, 0, 1) / 1000;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-
-export const clampYear = (year: number) =>
-  Math.max(YEAR_MIN, Math.min(YEAR_MAX, year));
 
 // Years count as equally long, which keeps each year's end within a day of
 // the calendar.
@@ -61,36 +52,29 @@ export const interpolate = (value: number, from: number[], to: number[]) => {
   return a === b ? ya : ya + ((yb - ya) * (value - a)) / (b - a);
 };
 
-export const probabilityByEndOf = (year: number, question: WorldQuestion) =>
-  question.probabilityByYearEnd[clampYear(year) - YEAR_MIN] ?? 0;
+// The hero's scale, from today on: near years are stretched and far years
+// compressed.
+export const timelinePosition = (t: number, today: number) =>
+  Math.pow(clamp01((t - today) / (T1 - today)), SCALE_POWER);
 
-export const isLikelyByEndOf = (year: number, question: WorldQuestion) =>
-  probabilityByEndOf(year, question) >= LIKELY_THRESHOLD;
-
-export const isDimmedIn = (year: number, question: WorldQuestion) =>
-  probabilityByEndOf(year, question) < DIM_BELOW_PROBABILITY;
-
-// Near years are stretched and far years compressed.
-export const timelinePosition = (t: number) =>
-  Math.pow(clamp01((t - T0) / (T1 - T0)), SCALE_POWER);
-
-export const yearAtPosition = (fraction: number) =>
-  clampYear(
-    Math.floor(
-      T0 + Math.pow(clamp01(fraction), 1 / SCALE_POWER) * (T1 - T0) - 0.5
-    )
-  );
-
-export const yearFillPosition = (year: number) =>
-  timelinePosition(Math.min(year + 1, T1));
+// Today as a fractional year, to the UTC day. The hero's line is in the
+// server's HTML, so the server and the browser have to arrive at the same
+// number.
+export const todayToTheDay = () => {
+  const now = Date.now();
+  const year = new Date(now).getUTCFullYear();
+  const start = Date.UTC(year, 0, 1);
+  const elapsed = Math.floor((now - start) / MS_PER_DAY) * MS_PER_DAY;
+  return Math.max(T0, year + elapsed / (Date.UTC(year + 1, 0, 1) - start));
+};
 
 export const linearPosition = (t: number) => clamp01((t - T0) / (T1 - T0));
 
-export const yearAtLinearPosition = (fraction: number) =>
-  clampYear(Math.floor(T0 + clamp01(fraction) * (T1 - T0) - 0.5));
-
 export const medianDate = (median: number) =>
   new Date(Date.UTC(Math.floor(median), Math.floor((median % 1) * 12), 1));
+
+export const sortByMedian = (questions: WorldQuestion[]) =>
+  [...questions].sort((a, b) => a.median - b.median);
 
 export type MilestoneGroup = {
   kind: QuestionKind;
@@ -101,17 +85,13 @@ export type MilestoneGroup = {
 // the widest neighbouring gap.
 const groupMilestones = (
   questions: WorldQuestion[],
-  kind: QuestionKind
+  kind: QuestionKind,
+  maxGroups: number
 ): MilestoneGroup[] => {
-  const sorted = questions
-    .filter((q) => q.kind === kind)
-    .sort((a, b) => a.median - b.median);
+  const sorted = sortByMedian(questions.filter((q) => q.kind === kind));
   if (!sorted.length) return [];
 
-  const count = Math.min(
-    MAX_GROUPS_PER_KIND,
-    Math.max(1, Math.round(sorted.length / 3))
-  );
+  const count = Math.min(maxGroups, Math.max(1, Math.round(sorted.length / 3)));
   const size = sorted.length / count;
   const cuts: number[] = [];
   for (let c = 1; c < count; c++) {
@@ -150,8 +130,25 @@ const groupMilestones = (
 };
 
 export const buildMilestoneGroups = (
-  questions: WorldQuestion[]
+  questions: WorldQuestion[],
+  maxGroupsPerKind: number
 ): MilestoneGroup[] => [
-  ...groupMilestones(questions, "cap"),
-  ...groupMilestones(questions, "use"),
+  ...groupMilestones(questions, "cap", maxGroupsPerKind),
+  ...groupMilestones(questions, "use", maxGroupsPerKind),
 ];
+
+// The phone hero's pages, in date order: the hand-set sample, less any id
+// missing from the data, or when none of it is in the data the first forecast
+// of each group.
+export const heroPhoneMilestones = (questions: WorldQuestion[]) => {
+  const sample = questions.filter((q) =>
+    HERO_PHONE_QUESTION_IDS.includes(q.id)
+  );
+  return sortByMedian(
+    sample.length
+      ? sample
+      : buildMilestoneGroups(questions, HERO_PHONE_RULE_GROUPS).flatMap(
+          (group) => group.milestones.slice(0, 1)
+        )
+  );
+};

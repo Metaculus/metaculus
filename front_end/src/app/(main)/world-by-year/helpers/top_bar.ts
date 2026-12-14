@@ -1,21 +1,6 @@
-import { YEAR_MAX, YEAR_MIN } from "./forecast";
 import { AREA_ORDER, AREA_PALETTES, Rgb } from "../data/area_sections";
 import { WorldArea } from "../data/questions";
 
-export type PageSection = "hero" | "overview" | WorldArea;
-
-export const PAGE_SECTIONS: PageSection[] = ["hero", "overview", ...AREA_ORDER];
-
-export const YEARS = Array.from(
-  { length: YEAR_MAX - YEAR_MIN + 1 },
-  (_, i) => YEAR_MIN + i
-);
-
-const PAGE_PALETTE: [Rgb, Rgb, Rgb] = [
-  [82, 207, 160],
-  [90, 169, 242],
-  [240, 140, 196],
-];
 const DARK_PAGE: Rgb = [34, 38, 46];
 const WHITE: Rgb = [255, 255, 255];
 const KNOCKOUT_CELLS = [
@@ -44,11 +29,8 @@ const rgb = (color: Rgb) => `rgb(${color.join(",")})`;
 
 // An 8x8 crop of a section's pixel band in its own palette, with a few cells
 // breaking in from one corner the way the dither edge does.
-const buildTile = (section: PageSection, seed: number): TileCell[] => {
-  const palette =
-    section === "hero" || section === "overview"
-      ? PAGE_PALETTE
-      : AREA_PALETTES[section];
+const buildTile = (area: WorldArea, seed: number): TileCell[] => {
+  const palette = AREA_PALETTES[area];
   let state = seed * 9301 + 49297;
   const random = () => {
     state = (state * 9301 + 49297) % 233280;
@@ -91,5 +73,5 @@ const buildTile = (section: PageSection, seed: number): TileCell[] => {
 };
 
 export const SECTION_TILES = Object.fromEntries(
-  PAGE_SECTIONS.map((section, i) => [section, buildTile(section, i * 7 + 3)])
-) as Record<PageSection, TileCell[]>;
+  AREA_ORDER.map((area, i) => [area, buildTile(area, i * 7 + 17)])
+) as Record<WorldArea, TileCell[]>;

@@ -12,7 +12,6 @@ export type CuratedQuestion = {
   kind: QuestionKind;
   metaculusId?: number;
   headlineKey: keyof Messages;
-  changeKey: keyof Messages;
   // The adoption question this capability unlocks.
   pairId?: string;
 };
@@ -36,11 +35,40 @@ export type WorldQuestion = CuratedQuestion & {
   p25: number;
   p75: number;
   p90: number;
-  // Chance of having happened by the end of each year, YEAR_MIN to YEAR_MAX.
-  probabilityByYearEnd: number[];
   firstLikelyYear: number | null;
   // Density relative to its peak, at evenly spaced times across the chart.
   density: number[];
+  // The same density sampled finely over the forecast's own window, a little
+  // wider than its 10th to 90th percentile, for the area card's curve.
+  distribution: { from: number; to: number; values: number[] };
+};
+
+export type KeyFactor = {
+  direction: "earlier" | "later";
+  strength: 1 | 2 | 3;
+  text: string;
+};
+
+export type QuestionComment = {
+  author: string;
+  postedAt: number;
+  votes: number;
+  text: string;
+  featured?: boolean;
+};
+
+// The question's own content, shown under its forecast in the overlay. Dates
+// are fractional years.
+export type QuestionDetails = {
+  keyFactors?: KeyFactor[];
+  comments?: QuestionComment[];
+  // The whole thread, of which `comments` is a few.
+  commentCount?: number;
+  resolutionCriteria?: string;
+  finePrint?: string;
+  openedAt?: number;
+  closesAt?: number;
+  background?: string;
 };
 
 export const AREA_TITLE_KEYS: Record<WorldArea, keyof Messages> = {
@@ -50,6 +78,19 @@ export const AREA_TITLE_KEYS: Record<WorldArea, keyof Messages> = {
   robo: "worldByYearAreaRobotics",
   media: "worldByYearAreaMedia",
 };
+
+// The phone hero's pages: a hand-set sample that alternates the two kinds,
+// covers every area and spans the timeline. Empty it to pick by rule instead:
+// the first forecast of each of three groups per kind, as the narrow desktop
+// hero rests.
+export const HERO_PHONE_QUESTION_IDS: string[] = [
+  "mq38391",
+  "h6",
+  "m1",
+  "w3",
+  "mq10411",
+  "mq19356",
+];
 
 export const FORECASTS_READ_AT = new Date(Date.UTC(2026, 8, 26));
 
@@ -61,7 +102,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "sci",
     kind: "cap",
     headlineKey: "worldByYearMilestoneHe1",
-    changeKey: "worldByYearChangeHe1",
     pairId: "he2",
   },
   {
@@ -69,14 +109,12 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "sci",
     kind: "use",
     headlineKey: "worldByYearMilestoneHe2",
-    changeKey: "worldByYearChangeHe2",
   },
   {
     id: "he5",
     area: "sci",
     kind: "cap",
     headlineKey: "worldByYearMilestoneHe5",
-    changeKey: "worldByYearChangeHe5",
     pairId: "he6",
   },
   {
@@ -84,35 +122,30 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "sci",
     kind: "use",
     headlineKey: "worldByYearMilestoneHe3",
-    changeKey: "worldByYearChangeHe3",
   },
   {
     id: "he6",
     area: "sci",
     kind: "use",
     headlineKey: "worldByYearMilestoneHe6",
-    changeKey: "worldByYearChangeHe6",
   },
   {
     id: "he4",
     area: "sci",
     kind: "use",
     headlineKey: "worldByYearMilestoneHe4",
-    changeKey: "worldByYearChangeHe4",
   },
   {
     id: "he7",
     area: "sci",
     kind: "use",
     headlineKey: "worldByYearMilestoneHe7",
-    changeKey: "worldByYearChangeHe7",
   },
   {
     id: "l6",
     area: "sci",
     kind: "cap",
     headlineKey: "worldByYearMilestoneL6",
-    changeKey: "worldByYearChangeL6",
   },
   {
     id: "mq10411",
@@ -120,14 +153,12 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "cap",
     metaculusId: 10411,
     headlineKey: "worldByYearMilestoneMq10411",
-    changeKey: "worldByYearChangeMq10411",
   },
   {
     id: "w5",
     area: "prog",
     kind: "cap",
     headlineKey: "worldByYearMilestoneW5",
-    changeKey: "worldByYearChangeW5",
     pairId: "w6",
   },
   {
@@ -135,21 +166,18 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "prog",
     kind: "use",
     headlineKey: "worldByYearMilestoneW6",
-    changeKey: "worldByYearChangeW6",
   },
   {
     id: "p3",
     area: "prog",
     kind: "use",
     headlineKey: "worldByYearMilestoneP3",
-    changeKey: "worldByYearChangeP3",
   },
   {
     id: "p1",
     area: "prog",
     kind: "cap",
     headlineKey: "worldByYearMilestoneP1",
-    changeKey: "worldByYearChangeP1",
     pairId: "p2",
   },
   {
@@ -157,7 +185,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "prog",
     kind: "use",
     headlineKey: "worldByYearMilestoneP2",
-    changeKey: "worldByYearChangeP2",
   },
   {
     id: "mq38391",
@@ -165,7 +192,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "cap",
     metaculusId: 38391,
     headlineKey: "worldByYearMilestoneMq38391",
-    changeKey: "worldByYearChangeMq38391",
   },
   {
     id: "mq406",
@@ -173,14 +199,12 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "cap",
     metaculusId: 406,
     headlineKey: "worldByYearMilestoneMq406",
-    changeKey: "worldByYearChangeMq406",
   },
   {
     id: "w1",
     area: "work",
     kind: "cap",
     headlineKey: "worldByYearMilestoneW1",
-    changeKey: "worldByYearChangeW1",
     pairId: "w3",
   },
   {
@@ -188,35 +212,30 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "work",
     kind: "use",
     headlineKey: "worldByYearMilestoneW2",
-    changeKey: "worldByYearChangeW2",
   },
   {
     id: "w7",
     area: "work",
     kind: "use",
     headlineKey: "worldByYearMilestoneW7",
-    changeKey: "worldByYearChangeW7",
   },
   {
     id: "w3",
     area: "work",
     kind: "use",
     headlineKey: "worldByYearMilestoneW3",
-    changeKey: "worldByYearChangeW3",
   },
   {
     id: "w4",
     area: "work",
     kind: "use",
     headlineKey: "worldByYearMilestoneW4",
-    changeKey: "worldByYearChangeW4",
   },
   {
     id: "l3",
     area: "work",
     kind: "cap",
     headlineKey: "worldByYearMilestoneL3",
-    changeKey: "worldByYearChangeL3",
     pairId: "l4",
   },
   {
@@ -224,21 +243,18 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "work",
     kind: "use",
     headlineKey: "worldByYearMilestoneL4",
-    changeKey: "worldByYearChangeL4",
   },
   {
     id: "l5",
     area: "work",
     kind: "use",
     headlineKey: "worldByYearMilestoneL5",
-    changeKey: "worldByYearChangeL5",
   },
   {
     id: "c1",
     area: "work",
     kind: "cap",
     headlineKey: "worldByYearMilestoneC1",
-    changeKey: "worldByYearChangeC1",
     pairId: "c2",
   },
   {
@@ -246,7 +262,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "work",
     kind: "use",
     headlineKey: "worldByYearMilestoneC2",
-    changeKey: "worldByYearChangeC2",
   },
   {
     id: "mq19356",
@@ -254,7 +269,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "use",
     metaculusId: 19356,
     headlineKey: "worldByYearMilestoneMq19356",
-    changeKey: "worldByYearChangeMq19356",
   },
   {
     id: "mq16625",
@@ -262,7 +276,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "cap",
     metaculusId: 16625,
     headlineKey: "worldByYearMilestoneMq16625",
-    changeKey: "worldByYearChangeMq16625",
     pairId: "h4",
   },
   {
@@ -270,21 +283,18 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "robo",
     kind: "use",
     headlineKey: "worldByYearMilestoneH4",
-    changeKey: "worldByYearChangeH4",
   },
   {
     id: "h5",
     area: "robo",
     kind: "use",
     headlineKey: "worldByYearMilestoneH5",
-    changeKey: "worldByYearChangeH5",
   },
   {
     id: "m1",
     area: "robo",
     kind: "cap",
     headlineKey: "worldByYearMilestoneM1",
-    changeKey: "worldByYearChangeM1",
     pairId: "m3",
   },
   {
@@ -292,35 +302,30 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "robo",
     kind: "use",
     headlineKey: "worldByYearMilestoneM2",
-    changeKey: "worldByYearChangeM2",
   },
   {
     id: "m3",
     area: "robo",
     kind: "use",
     headlineKey: "worldByYearMilestoneM3",
-    changeKey: "worldByYearChangeM3",
   },
   {
     id: "m4",
     area: "robo",
     kind: "use",
     headlineKey: "worldByYearMilestoneM4",
-    changeKey: "worldByYearChangeM4",
   },
   {
     id: "m5",
     area: "robo",
     kind: "use",
     headlineKey: "worldByYearMilestoneM5",
-    changeKey: "worldByYearChangeM5",
   },
   {
     id: "m6",
     area: "robo",
     kind: "use",
     headlineKey: "worldByYearMilestoneM6",
-    changeKey: "worldByYearChangeM6",
   },
   {
     id: "mq43262",
@@ -328,7 +333,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "cap",
     metaculusId: 43262,
     headlineKey: "worldByYearMilestoneMq43262",
-    changeKey: "worldByYearChangeMq43262",
   },
   {
     id: "mq43263",
@@ -336,14 +340,12 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "cap",
     metaculusId: 43263,
     headlineKey: "worldByYearMilestoneMq43263",
-    changeKey: "worldByYearChangeMq43263",
   },
   {
     id: "h6",
     area: "media",
     kind: "use",
     headlineKey: "worldByYearMilestoneH6",
-    changeKey: "worldByYearChangeH6",
   },
   {
     id: "mq17401",
@@ -351,7 +353,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "cap",
     metaculusId: 17401,
     headlineKey: "worldByYearMilestoneMq17401",
-    changeKey: "worldByYearChangeMq17401",
     pairId: "c4",
   },
   {
@@ -359,28 +360,24 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     area: "media",
     kind: "use",
     headlineKey: "worldByYearMilestoneC4",
-    changeKey: "worldByYearChangeC4",
   },
   {
     id: "c5",
     area: "media",
     kind: "use",
     headlineKey: "worldByYearMilestoneC5",
-    changeKey: "worldByYearChangeC5",
   },
   {
     id: "md2",
     area: "media",
     kind: "use",
     headlineKey: "worldByYearMilestoneMd2",
-    changeKey: "worldByYearChangeMd2",
   },
   {
     id: "md1",
     area: "media",
     kind: "use",
     headlineKey: "worldByYearMilestoneMd1",
-    changeKey: "worldByYearChangeMd1",
   },
   {
     id: "mq10955",
@@ -388,7 +385,6 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "use",
     metaculusId: 10955,
     headlineKey: "worldByYearMilestoneMq10955",
-    changeKey: "worldByYearChangeMq10955",
   },
   {
     id: "mq11679",
@@ -396,6 +392,5 @@ export const CURATED_QUESTIONS: CuratedQuestion[] = [
     kind: "use",
     metaculusId: 11679,
     headlineKey: "worldByYearMilestoneMq11679",
-    changeKey: "worldByYearChangeMq11679",
   },
 ];

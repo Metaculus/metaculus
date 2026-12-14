@@ -1,6 +1,5 @@
 "use client";
 
-import type { Messages } from "next-intl";
 import { useTranslations } from "next-intl";
 import {
   FC,
@@ -14,28 +13,21 @@ import {
 
 import cn from "@/utils/core/cn";
 
-import HeroYearControl, { HeroYearControlTwin } from "./hero_year_control";
-import MiniTimeline from "./mini_timeline";
 import SectionTile from "./section_tile";
 import { WORLD_BY_YEAR_THEME_CLASSNAME } from "./theme";
-import { useWorldYear } from "./world_year_provider";
-import { AREA_TITLE_KEYS } from "../data/questions";
-import { PAGE_SECTIONS, PageSection } from "../helpers/top_bar";
+import { AREA_ORDER } from "../data/area_sections";
+import { AREA_TITLE_KEYS, WorldArea } from "../data/questions";
 
 // How far below the bar the section under the title is read.
 const SECTION_PROBE_PX = 24;
 const ROLL_SETTLE_MS = 520;
 
-const TITLE_KEYS: Record<PageSection, keyof Messages> = {
-  hero: "worldByYearTopBarHero",
-  overview: "worldByYearTopBarOverview",
-  ...AREA_TITLE_KEYS,
-};
+const FIRST_AREA = AREA_ORDER[0] as WorldArea;
 
 type Direction = 1 | -1;
 
 type ActiveSection = {
-  section: PageSection;
+  section: WorldArea;
   direction: Direction;
   animate: boolean;
 };
@@ -97,7 +89,7 @@ const rollTitle = (
 
 const rollTile = (
   el: HTMLElement,
-  section: PageSection,
+  section: WorldArea,
   direction: Direction,
   animate: boolean
 ) => {
@@ -142,12 +134,11 @@ const RollingTitle: FC<{ text: string } & Omit<ActiveSection, "section">> = ({
 
 export default function TopBar() {
   const t = useTranslations();
-  const { year, scrubbing, changeYear, changeScrubbing } = useWorldYear();
   const barRef = useRef<HTMLDivElement>(null);
   const tileRef = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState(false);
   const [active, setActive] = useState<ActiveSection>({
-    section: "hero",
+    section: FIRST_AREA,
     direction: 1,
     animate: false,
   });
@@ -155,33 +146,38 @@ export default function TopBar() {
   const titles = useMemo(
     () =>
       Object.fromEntries(
-        PAGE_SECTIONS.map((section) => [section, t(TITLE_KEYS[section])])
-      ) as Record<PageSection, string>,
+        AREA_ORDER.map((area) => [area, t(AREA_TITLE_KEYS[area])])
+      ) as Record<WorldArea, string>,
     [t]
   );
 
-  // Shown once the hero timeline has scrolled under the site header; the
-  // title names the section just below the bar.
+  // Shown once the first area's own title has scrolled under the site
+  // header; the title names the area just below the bar.
   useEffect(() => {
-    const track = document.querySelector("[data-wby-track]");
     const sections = Array.from(
       document.querySelectorAll<HTMLElement>("[data-wby-section]")
     );
+    const firstSection = sections[0];
+    const firstTitle = firstSection?.querySelector("h2");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let lastScrollY = window.scrollY;
     let frame = 0;
     const update = () => {
       frame = 0;
       const bar = barRef.current;
-      if (!bar || !track) return;
+      if (!bar || !firstTitle) return;
       const chromeBottom = bar.offsetTop;
-      const nextShown = track.getBoundingClientRect().bottom < chromeBottom;
+      const nextShown =
+        firstTitle.getBoundingClientRect().bottom <= chromeBottom;
       const probe = chromeBottom + bar.offsetHeight + SECTION_PROBE_PX;
-      let section: PageSection | null = null;
+      // Above the first area the bar is out of sight, waiting with its name.
+      let section = nextShown
+        ? null
+        : (firstSection?.dataset.wbySection as WorldArea);
       for (const el of sections) {
         const rect = el.getBoundingClientRect();
         if (rect.top <= probe && rect.bottom > probe) {
-          section = el.dataset.wbySection as PageSection;
+          section = el.dataset.wbySection as WorldArea;
         }
       }
       const direction: Direction = window.scrollY >= lastScrollY ? 1 : -1;
@@ -239,62 +235,23 @@ export default function TopBar() {
             aria-hidden
             className="wby-tile relative size-7 flex-none overflow-hidden rounded-[4px] shadow-[inset_0_0_0_1px_rgba(44,73,105,.1)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,.1)]"
           >
-            {PAGE_SECTIONS.map((section) => (
+            {AREA_ORDER.map((area) => (
               <span
-                key={section}
-                data-section={section}
-                className={section === "hero" ? "wby-tile-on" : undefined}
+                key={area}
+                data-section={area}
+                className={area === FIRST_AREA ? "wby-tile-on" : undefined}
               >
-                <SectionTile section={section} />
+                <SectionTile section={area} />
               </span>
             ))}
           </span>
-          {/* Every title is laid out invisibly in the same cell, so the block
-              is as wide as the longest one and the timeline never moves. */}
-          <p className="m-0 inline-grid flex-none items-baseline justify-items-start whitespace-nowrap text-[18px] font-normal leading-[1.2] tracking-[-0.005em] text-[var(--wby-fg)]">
-            <span
-              aria-hidden
-              className="pointer-events-none invisible grid select-none [grid-area:1/1]"
-            >
-              {PAGE_SECTIONS.map((section) => (
-                <span
-                  key={section}
-                  className="whitespace-nowrap [grid-area:1/1]"
-                >
-                  {t.rich("worldByYearTopBarTitle", {
-                    title: () => titles[section],
-                    year: () => <HeroYearControlTwin year={year} />,
-                  })}
-                </span>
-              ))}
-            </span>
-            <span className="whitespace-nowrap [grid-area:1/1]">
-              {t.rich("worldByYearTopBarTitle", {
-                title: () => (
-                  <RollingTitle
-                    text={titles[active.section]}
-                    direction={active.direction}
-                    animate={active.animate}
-                  />
-                ),
-                year: () => (
-                  <HeroYearControl
-                    year={year}
-                    scrubbing={scrubbing}
-                    onYearChange={changeYear}
-                    onScrubChange={changeScrubbing}
-                  />
-                ),
-              })}
-            </span>
+          <p className="m-0 whitespace-nowrap text-[18px] font-normal leading-[1.2] tracking-[-0.005em] text-[var(--wby-fg)]">
+            <RollingTitle
+              text={titles[active.section]}
+              direction={active.direction}
+              animate={active.animate}
+            />
           </p>
-        </div>
-        <div className="min-w-0 flex-1 max-[900px]:hidden">
-          <MiniTimeline
-            year={year}
-            onYearChange={changeYear}
-            onScrubChange={changeScrubbing}
-          />
         </div>
       </div>
     </div>

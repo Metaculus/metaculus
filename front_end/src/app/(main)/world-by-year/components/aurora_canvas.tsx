@@ -7,18 +7,19 @@ import useAppTheme from "@/hooks/use_app_theme";
 import {
   AuroraConfig,
   CLOCK_RATE,
-  FROST_INTERVAL_MS,
   SCROLL_HOLD_MS,
 } from "../helpers/aurora_effect";
 import { createAuroraRenderer } from "../helpers/aurora_renderer";
+
+// From half a screen away the band is repainted and its loop runs, so it is
+// never first drawn in view.
+const NEAR_ROOT_MARGIN = "50% 0px";
 
 type Props = {
   config: AuroraConfig;
   className?: string;
   headRef: RefObject<HTMLElement | null>;
-  holdRef: RefObject<boolean>;
   pauseRef?: RefObject<boolean>;
-  frostRef?: RefObject<HTMLElement | null>;
   onDrawRef?: RefObject<((canvas: HTMLCanvasElement) => void) | null>;
 };
 
@@ -26,9 +27,7 @@ const AuroraCanvas: FC<Props> = ({
   config,
   className,
   headRef,
-  holdRef,
   pauseRef,
-  frostRef,
   onDrawRef,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,17 +51,11 @@ const AuroraCanvas: FC<Props> = ({
     let clock = config.phase;
     let last: number | null = null;
     let lastDraw = 0;
-    let lastFrost = 0;
     let raf: number | null = null;
     let running = false;
     let scrolling = false;
     let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     let near = !("IntersectionObserver" in window);
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      renderer.resize(rect.width, rect.height, window.devicePixelRatio);
-    };
 
     const headArea = () => {
       const head = headRef.current;
@@ -77,61 +70,25 @@ const AuroraCanvas: FC<Props> = ({
       };
     };
 
-    // The frosted headline is the blurred patch of aurora behind it, clipped
-    // to the glyphs with background-clip: text.
-    const paintFrost = () => {
-      const frost = frostRef?.current;
-      if (!frost) return;
-      const rect = frost.getBoundingClientRect();
-      const canvasRect = canvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio;
-      const patch = document.createElement("canvas");
-      patch.width = Math.max(1, rect.width);
-      patch.height = Math.max(1, rect.height);
-      const patchCtx = patch.getContext("2d");
-      if (!patchCtx) return;
-      patchCtx.filter = "blur(10px)";
-      patchCtx.drawImage(
-        canvas,
-        (rect.left - canvasRect.left) * dpr,
-        (rect.top - canvasRect.top) * dpr,
-        rect.width * dpr,
-        rect.height * dpr,
-        0,
-        0,
-        rect.width,
-        rect.height
-      );
-      frost.style.backgroundImage = `url(${patch.toDataURL()})`;
+    const paint = () => {
+      renderer.draw(clock, lightRef.current, headArea());
+      onDrawRef?.current?.(canvas);
     };
 
     const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
       if (
-        running &&
-        ((lastDraw && now - lastDraw < config.frameIntervalMs) ||
-          scrolling ||
-          pauseRef?.current)
+        (lastDraw && now - lastDraw < config.frameIntervalMs) ||
+        scrolling ||
+        pauseRef?.current
       ) {
-        raf = requestAnimationFrame(frame);
         return;
       }
       lastDraw = now;
-      if (holdRef.current) {
-        last = null;
-        if (running) raf = requestAnimationFrame(frame);
-        return;
-      }
-      const dt = last == null || !running ? 0 : Math.min(now - last, 50);
-      last = running ? now : null;
+      const dt = last == null ? 0 : Math.min(now - last, 50);
+      last = now;
       clock += (dt / 1000) * CLOCK_RATE;
-
-      renderer.draw(clock, lightRef.current, headArea());
-      if (frostRef && now - lastFrost > FROST_INTERVAL_MS) {
-        lastFrost = now;
-        paintFrost();
-      }
-      onDrawRef?.current?.(canvas);
-      if (running) raf = requestAnimationFrame(frame);
+      paint();
     };
 
     const start = () => {
@@ -150,13 +107,18 @@ const AuroraCanvas: FC<Props> = ({
       if (near && active && !reduceMotion) start();
       else stop();
     };
-    const redraw = () => {
-      lastFrost = 0;
-      if (!running) frame(performance.now());
-    };
+    // Sizing clears the canvas and the loop holds its frames while the page
+    // scrolls, so a new size is painted at once.
     const onResize = () => {
-      resize();
-      redraw();
+      const rect = canvas.getBoundingClientRect();
+      if (renderer.resize(rect.width, rect.height, window.devicePixelRatio)) {
+        paint();
+      }
+    };
+    // A tab coming back from the background may have lost its canvas pixels.
+    const onVisibilityChange = () => {
+      if (!document.hidden) paint();
+      sync();
     };
     const onScroll = () => {
       scrolling = true;
@@ -166,18 +128,19 @@ const AuroraCanvas: FC<Props> = ({
       }, SCROLL_HOLD_MS);
     };
 
-    redrawRef.current = redraw;
-    resize();
-    frame(performance.now());
+    redrawRef.current = paint;
+    onResize();
 
     const observer =
       "IntersectionObserver" in window
         ? new IntersectionObserver(
             ([entry]) => {
+              const wasNear = near;
               near = !!entry?.isIntersecting;
+              if (near && !wasNear) paint();
               sync();
             },
-            { rootMargin: "120px" }
+            { rootMargin: NEAR_ROOT_MARGIN }
           )
         : null;
     observer?.observe(canvas);
@@ -185,8 +148,8 @@ const AuroraCanvas: FC<Props> = ({
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("blur", sync);
     window.addEventListener("focus", sync);
-    document.addEventListener("visibilitychange", sync);
-    document.fonts?.ready.then(redraw);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    document.fonts?.ready.then(paint);
     sync();
 
     return () => {
@@ -198,9 +161,9 @@ const AuroraCanvas: FC<Props> = ({
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("blur", sync);
       window.removeEventListener("focus", sync);
-      document.removeEventListener("visibilitychange", sync);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [config, headRef, holdRef, pauseRef, frostRef, onDrawRef]);
+  }, [config, headRef, pauseRef, onDrawRef]);
 
   return <canvas ref={canvasRef} className={className} />;
 };

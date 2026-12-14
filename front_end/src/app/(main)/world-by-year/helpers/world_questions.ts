@@ -5,6 +5,7 @@ import {
   scaleInternalLocation,
 } from "@/utils/math";
 
+import { DISTRIBUTION_STEPS, distributionWindow } from "./area_section";
 import {
   DENSITY_STEPS,
   interpolate,
@@ -29,9 +30,10 @@ const DENSITY_PRECISION = 1e4;
 const round = (value: number, precision: number) =>
   Math.round(value * precision) / precision;
 
-// Density per year across the chart: each CDF step's share over its width in
-// time, joined through the step centres.
-const sampleDensity = (cdf: number[], scaling: Scaling) => {
+// Density per year: each CDF step's share over its width in time, joined
+// through the step centres. The sampler reads it at evenly spaced times,
+// relative to the peak among them.
+const densitySampler = (cdf: number[], scaling: Scaling) => {
   const edges = cdf.map((_, i) =>
     timestampToYear(scaleInternalLocation(i / (cdf.length - 1), scaling))
   );
@@ -45,16 +47,18 @@ const sampleDensity = (cdf: number[], scaling: Scaling) => {
   }
   const rangeStart = edges[0] as number;
   const rangeEnd = edges[edges.length - 1] as number;
-  const values = Array.from({ length: DENSITY_STEPS + 1 }, (_, i) => {
-    const year = YEAR_MIN + ((YEAR_MAX + 1 - YEAR_MIN) * i) / DENSITY_STEPS;
-    return year < rangeStart || year > rangeEnd
-      ? 0
-      : interpolate(year, centers, rates);
-  });
-  const peak = Math.max(...values);
-  return values.map((value) =>
-    peak > 0 ? round(value / peak, DENSITY_PRECISION) : 0
-  );
+  return (from: number, to: number, steps: number) => {
+    const values = Array.from({ length: steps + 1 }, (_, i) => {
+      const year = from + ((to - from) * i) / steps;
+      return year < rangeStart || year > rangeEnd
+        ? 0
+        : interpolate(year, centers, rates);
+    });
+    const peak = Math.max(...values);
+    return values.map((value) =>
+      peak > 0 ? round(value / peak, DENSITY_PRECISION) : 0
+    );
+  };
 };
 
 const summarize = ({ cdf, scaling, forecasters }: WorldForecast) => {
@@ -102,7 +106,8 @@ const summarize = ({ cdf, scaling, forecasters }: WorldForecast) => {
   const p25 = toYear(quartiles.lower25, 0.25);
   const p75 = toYear(quartiles.upper75, 0.75);
   const p90 = toYear(quartiles.upper90, 0.9);
-  const density = sampleDensity(cdf, scaling);
+  const sampleDensity = densitySampler(cdf, scaling);
+  const density = sampleDensity(YEAR_MIN, YEAR_MAX + 1, DENSITY_STEPS);
 
   if (
     ![median, p10, p25].every(Number.isFinite) ||
@@ -113,6 +118,14 @@ const summarize = ({ cdf, scaling, forecasters }: WorldForecast) => {
     return null;
   }
 
+  const { from, to } = distributionWindow(p10, p90);
+  const distribution = {
+    from,
+    to,
+    values: sampleDensity(from, to, DISTRIBUTION_STEPS),
+  };
+  if (distribution.values.some((value) => !Number.isFinite(value))) return null;
+
   return {
     forecasters,
     median,
@@ -120,9 +133,9 @@ const summarize = ({ cdf, scaling, forecasters }: WorldForecast) => {
     p25,
     p75,
     p90,
-    probabilityByYearEnd,
     firstLikelyYear: firstLikely < 0 ? null : YEAR_MIN + firstLikely,
     density,
+    distribution,
   };
 };
 

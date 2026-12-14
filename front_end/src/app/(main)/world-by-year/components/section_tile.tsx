@@ -1,6 +1,7 @@
 import { FC } from "react";
 
-import { PageSection, SECTION_TILES, TileCell } from "../helpers/top_bar";
+import { WorldArea } from "../data/questions";
+import { SECTION_TILES, TileCell } from "../helpers/top_bar";
 
 const Cells: FC<{ cells: TileCell[]; theme: "dark" | "light" }> = ({
   cells,
@@ -18,7 +19,7 @@ const Cells: FC<{ cells: TileCell[]; theme: "dark" | "light" }> = ({
     />
   ));
 
-const SectionTile: FC<{ section: PageSection }> = ({ section }) => (
+const SectionTile: FC<{ section: WorldArea }> = ({ section }) => (
   <svg
     viewBox="0 0 8 8"
     shapeRendering="crispEdges"

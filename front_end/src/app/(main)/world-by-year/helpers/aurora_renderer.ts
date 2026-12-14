@@ -7,14 +7,12 @@ import {
   RESOLUTION,
 } from "./aurora_effect";
 
-export type ClearArea = {
+type ClearArea = {
   left: number;
   top: number;
   width: number;
   height: number;
 };
-
-export type AuroraRenderer = ReturnType<typeof createAuroraRenderer>;
 
 // Draws one frame of the aurora: soft ribbons under a wandering edge, then
 // resampled as dithered pixels, with grain and a clearing behind the headline.
@@ -36,15 +34,24 @@ export const createAuroraRenderer = (
   const { ribbons, shape, pixel } = config;
   let width = 0;
   let height = 0;
+  let scale = 0;
 
+  // Returns whether the size changed. Assigning a canvas's size clears it, so
+  // an unchanged size is left alone: iOS Safari sends a resize each time its
+  // toolbar slides in or out.
   const resize = (cssWidth: number, cssHeight: number, dpr: number) => {
+    if (cssWidth === width && cssHeight === height && dpr === scale) {
+      return false;
+    }
     width = cssWidth;
     height = cssHeight;
+    scale = dpr;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     band.width = mask.width = Math.max(2, width * RESOLUTION);
     band.height = mask.height = Math.max(2, height * RESOLUTION);
+    return true;
   };
 
   const drawBand = (t: number, light: boolean) => {
@@ -219,8 +226,8 @@ export const createAuroraRenderer = (
       cy,
       Math.max(w, h) * config.headClearing.radius
     );
-    gradient.addColorStop(0, "rgba(0,0,0,0.22)");
-    gradient.addColorStop(0.55, "rgba(0,0,0,0.132)");
+    gradient.addColorStop(0, "rgba(0,0,0,0.56)");
+    gradient.addColorStop(0.55, "rgba(0,0,0,0.42)");
     gradient.addColorStop(1, "rgba(0,0,0,0)");
     ctx.save();
     ctx.globalCompositeOperation = "destination-out";

@@ -2,13 +2,13 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import {
-  CSSProperties,
   FC,
   KeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   RefObject,
-  useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -18,634 +18,572 @@ import {
 import useContainerSize from "@/hooks/use_container_size";
 import cn from "@/utils/core/cn";
 
-import { AreaIcon, LongArrowIcon } from "./icons";
-import MilestoneCard from "./milestone_card";
-import { GLASS_CARD_CLASSNAME, KIND_COLOR, STAGE_FADE_IMAGE } from "./theme";
+import MilestoneCard, { MilestoneFace } from "./milestone_card";
+import { KIND_COLOR, TODAY_PILL_CLASSNAME } from "./theme";
+import { useWorldFormatters } from "./use_world_formatters";
 import { useWorldData } from "./world_data_provider";
-import {
-  SETTLE_AFTER_EDGE_KEY_MS,
-  SETTLE_AFTER_KEY_MS,
-} from "./world_year_provider";
 import { AREA_TITLE_KEYS, WorldQuestion } from "../data/questions";
 import {
-  clampYear,
-  isDimmedIn,
-  isLikelyByEndOf,
-  medianDate,
-  MilestoneGroup,
-  timelinePosition,
-  YEAR_LABELS,
+  buildMilestoneGroups,
+  sortByMedian,
+  todayToTheDay,
   YEAR_MAX,
-  YEAR_MIN,
-  YEAR_STEP_KEYS,
-  yearAtPosition,
-  yearFillPosition,
 } from "../helpers/forecast";
 import {
-  MOUSE_SCROLL_START_PX,
-  percent,
-  placeZone,
-  Side,
-  STACK_BELOW_PX,
+  CARD_FADE,
+  cardsPerSide,
+  cardStep,
+  DOT_FADE,
+  FLOAT_GAP,
+  FLOAT_STEM_END,
+  HOVER_REACH,
+  markPositions,
+  nearestMark,
+  PAGE_KEY_STEP,
+  placeCards,
   STEM_BASE,
   stemPath,
+  STEP_DEFAULT,
+  yearLabels,
 } from "../helpers/timeline_layout";
 
-const PEEK_HIDE_DELAY_MS = 260;
+type Metrics = { pillWidth: number; cardHeight: number; step: number };
 
-type Peek = { id: string; left: number; arrow: number };
-
-type Props = {
-  year: number;
-  playing: boolean;
-  heroRef: RefObject<HTMLElement | null>;
-  headRef: RefObject<HTMLElement | null>;
-  onYearChange: (year: number, settleAfterMs?: number) => void;
-  onScrubChange: (scrubbing: boolean) => void;
-  onJump: (question: WorldQuestion) => void;
+// The milestone the floating card is on. It stays after the card is put away,
+// for the slider's value and for the keys to carry on from.
+type Pick = {
+  id: string;
+  shown: boolean;
+  // Put up by a finger: it stays, and can itself be tapped.
+  tapped: boolean;
+  // Sliding from the mark before; false when it appears or changes sides.
+  glide: boolean;
 };
 
-const HeroTimeline: FC<Props> = ({
-  year,
-  playing,
-  heroRef,
-  headRef,
-  onYearChange,
-  onScrubChange,
-  onJump,
-}) => {
+type Props = {
+  heroRef: RefObject<HTMLElement | null>;
+  headRef: RefObject<HTMLElement | null>;
+  onJump: (question: WorldQuestion) => void;
+  className?: string;
+};
+
+// The desktop hero: a to-scale band from today with every forecast as a
+// mark, capability above the line and adoption below. A few cards rest
+// around it and never change; moving along the band shows the nearest
+// milestone in a separate card that floats by its mark.
+const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
   const t = useTranslations();
   const locale = useLocale();
-  const { questions, byId, milestoneGroups } = useWorldData();
-  const { ref: trackRef, width: trackWidth } =
-    useContainerSize<HTMLDivElement>();
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const trackDragRef = useRef(false);
-  const trackRafRef = useRef<number | null>(null);
-  const trackPointerXRef = useRef<number | null>(null);
-  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
+  const hintId = useId();
+  const { questions, byId } = useWorldData();
+  const { formatDate } = useWorldFormatters();
+  const { ref: rootRef, width: column } = useContainerSize<HTMLDivElement>();
+  const pillRef = useRef<HTMLElement>(null);
+  const floatRef = useRef<HTMLDivElement>(null);
+  const zoneRef = useRef<HTMLDivElement>(null);
+  const pointerRef = useRef<{
+    inside: boolean;
+    type: string;
+    shownAtPress: string | null;
+  }>({ inside: false, type: "mouse", shownAtPress: null });
+  const [today] = useState(todayToTheDay);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [litGroup, setLitGroup] = useState<number | null>(null);
+
+  const sorted = useMemo(() => sortByMedian(questions), [questions]);
+  const maxGroups = cardsPerSide(column);
+  const groups = useMemo(
+    () => buildMilestoneGroups(questions, maxGroups),
+    [questions, maxGroups]
   );
-  const [activeIndexes, setActiveIndexes] = useState(() =>
-    milestoneGroups.map(() => 0)
+  const resting = useMemo(
+    () => new Set(groups.map((group) => group.milestones[0]?.id)),
+    [groups]
   );
-  const [hoveredGroup, setHoveredGroup] = useState<number | null>(null);
-  const [peek, setPeek] = useState<Peek | null>(null);
-  const [metrics, setMetrics] = useState({ cardHeight: 0, step: 16 });
-  const [grabbedZone, setGrabbedZone] = useState<Side | null>(null);
 
-  const stacked = trackWidth === 0 || trackWidth < STACK_BELOW_PX;
-  const measured = trackWidth > 0 && (stacked || metrics.cardHeight > 0);
+  const cardHeight = metrics?.cardHeight ?? 0;
+  const todayX = (metrics?.pillWidth ?? 0) / 2;
+  const layout = placeCards(
+    groups,
+    column,
+    cardHeight,
+    metrics?.step ?? STEP_DEFAULT
+  );
+  const { perSide, lineY } = layout;
+  const markX = useMemo(
+    () => markPositions(sorted, column, todayX, today),
+    [sorted, column, todayX, today]
+  );
 
-  const formatDate = useMemo(() => {
-    const formatter = new Intl.DateTimeFormat(locale, {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-    return (median: number) => formatter.format(medianDate(median));
-  }, [locale]);
-
-  const currentMilestone = (index: number) => {
-    const group = milestoneGroups[index] as MilestoneGroup;
-    return group.milestones[activeIndexes[index] ?? 0] as WorldQuestion;
-  };
-  const isHidden = (index: number) =>
-    year < Math.floor(currentMilestone(index).median);
-
-  // Cards share the tallest card's height; later cards step further from the
-  // line, by as much as the viewport height leaves room for.
-  const measure = useCallback(() => {
-    if (!trackWidth || trackWidth < STACK_BELOW_PX) return;
-    const heights = cardRefs.current.map((el) => {
-      if (!el) return 0;
-      const minHeight = el.style.minHeight;
-      el.style.minHeight = "";
-      const height = el.offsetHeight;
-      el.style.minHeight = minHeight;
-      return height;
-    });
-    const cardHeight = Math.max(0, ...heights);
-    const heroTop = heroRef.current
-      ? heroRef.current.getBoundingClientRect().top + window.scrollY
-      : 0;
-    const used =
-      (headRef.current?.offsetHeight ?? 0) + 60 + 2 * cardHeight + 92 + 40 + 52;
-    const step = Math.max(
-      16,
-      Math.min(72, (window.innerHeight - heroTop - used) / 4)
-    );
-    setMetrics((prev) =>
-      prev.cardHeight === cardHeight && prev.step === step
-        ? prev
-        : { cardHeight, step }
-    );
-  }, [trackWidth, heroRef, headRef]);
-
+  // Every card is as tall as the tallest of all the statements, and the
+  // cards step away from the line by as much as the hero's height leaves.
   useLayoutEffect(() => {
-    const frame = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(frame);
-  }, [measure, locale]);
-
-  useEffect(() => {
+    if (!column) return;
+    const measure = () => {
+      const float = floatRef.current;
+      const pill = pillRef.current;
+      const hero = heroRef.current;
+      const frame = rootRef.current?.parentElement;
+      if (!float || !pill || !hero || !frame) return;
+      // The floating card holds every statement in one cell, so left to
+      // itself it is as tall as the tallest.
+      const height = float.style.height;
+      float.style.height = "";
+      const tallest = float.offsetHeight;
+      float.style.height = height;
+      const fill = parseFloat(getComputedStyle(hero).minHeight) || 0;
+      const frameStyle = getComputedStyle(frame);
+      const free =
+        fill -
+        (headRef.current?.offsetHeight ?? 0) -
+        parseFloat(frameStyle.paddingTop) -
+        parseFloat(frameStyle.paddingBottom) -
+        2 * tallest -
+        STEM_BASE.cap -
+        STEM_BASE.use;
+      const next: Metrics = {
+        pillWidth: pill.offsetWidth,
+        cardHeight: tallest,
+        step: fill ? cardStep(free, perSide) : STEP_DEFAULT,
+      };
+      setMetrics((prev) =>
+        prev &&
+        prev.pillWidth === next.pillWidth &&
+        prev.cardHeight === next.cardHeight &&
+        prev.step === next.step
+          ? prev
+          : next
+      );
+    };
+    measure();
     window.addEventListener("resize", measure);
     document.fonts?.ready.then(measure);
     return () => window.removeEventListener("resize", measure);
-  }, [measure]);
+  }, [column, perSide, locale, heroRef, headRef, rootRef]);
 
-  const cardOpacity = (index: number) => {
-    if (isHidden(index)) return 0;
-    if (peek) return 0.15;
-    if (hoveredGroup != null && hoveredGroup !== index) return 0.28;
-    return isDimmedIn(year, currentMilestone(index)) ? 0.55 : 1;
-  };
+  const picked = pick ? byId.get(pick.id) : undefined;
+  const floating = !!pick?.shown && !!picked;
+  const tapped = floating && !!pick?.tapped;
 
-  const page = (index: number, delta: number) =>
-    setActiveIndexes((prev) =>
-      prev.map((value, i) => {
-        if (i !== index) return value;
-        const count = (milestoneGroups[i] as MilestoneGroup).milestones.length;
-        return (value + delta + count) % count;
-      })
+  const show = (question: WorldQuestion, byTouch: boolean) =>
+    setPick((prev) =>
+      prev?.shown && prev.id === question.id && prev.tapped === byTouch
+        ? prev
+        : {
+            id: question.id,
+            shown: true,
+            tapped: byTouch,
+            glide: !!prev?.shown && byId.get(prev.id)?.kind === question.kind,
+          }
+    );
+  const hide = () =>
+    setPick((prev) =>
+      prev?.shown ? { ...prev, shown: false, tapped: false } : prev
     );
 
-  const keepPeek = () => clearTimeout(peekTimerRef.current);
-  const hidePeekLater = () => {
-    keepPeek();
-    peekTimerRef.current = setTimeout(() => setPeek(null), PEEK_HIDE_DELAY_MS);
+  // A card put up by a finger goes away with a tap anywhere else.
+  useEffect(() => {
+    if (!tapped) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        !zoneRef.current?.contains(target) &&
+        !floatRef.current?.contains(target)
+      ) {
+        setPick((prev) =>
+          prev?.shown ? { ...prev, shown: false, tapped: false } : prev
+        );
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () =>
+      document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [tapped]);
+
+  // Above the line the nearest capability, from the line down the nearest
+  // adoption.
+  const markAt = (event: ReactPointerEvent | ReactMouseEvent) => {
+    const zone = event.currentTarget.getBoundingClientRect();
+    return nearestMark(
+      sorted,
+      markX,
+      event.clientY - zone.top < HOVER_REACH.cap ? "cap" : "use",
+      event.clientX - zone.left
+    );
   };
-  const jump = (question: WorldQuestion) => {
-    setPeek(null);
+
+  const onZonePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pointer = pointerRef.current;
+    pointer.type = event.pointerType || "mouse";
+    pointer.shownAtPress = floating && pick ? pick.id : null;
+    if (pointer.type === "mouse") pointer.inside = true;
+    const question = markAt(event);
+    if (question) show(question, pointer.type !== "mouse");
+  };
+
+  const onZonePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const byMouse = event.pointerType === "mouse";
+    if (byMouse) pointerRef.current.inside = true;
+    // A finger dragged along the band moves the card from mark to mark.
+    else if (!event.buttons && !(event.pressure > 0)) return;
+    const question = markAt(event);
+    if (question) show(question, !byMouse);
+  };
+
+  const onZonePointerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse") return;
+    pointerRef.current.inside = false;
+    hide();
+  };
+
+  // A mouse click goes to the forecast. A finger's first tap only shows the
+  // card; a second tap on the same milestone goes.
+  const onZoneClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const { type, shownAtPress } = pointerRef.current;
+    const question = markAt(event);
+    if (!question || (type !== "mouse" && shownAtPress !== question.id)) {
+      return;
+    }
+    if (type !== "mouse") hide();
     onJump(question);
   };
-  const showPeek = (id: string) => {
-    const question = byId.get(id);
-    if (!question || !trackWidth) return;
-    const x = timelinePosition(question.median) * trackWidth;
-    const width = Math.min(262, Math.max(190, window.innerWidth * 0.2));
-    const left = Math.max(0, Math.min(trackWidth - width, x - width / 2));
-    setPeek({ id, left, arrow: x - left });
-  };
 
-  useEffect(() => () => clearTimeout(peekTimerRef.current), []);
-
-  useEffect(() => {
-    if (!peek) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (!target?.closest?.("[data-question-tick],[data-question-peek]")) {
-        setPeek(null);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [peek]);
-
-  const yearFromPointer = (clientX: number) => {
-    const rect = trackRef.current?.getBoundingClientRect();
-    if (!rect || !rect.width) return year;
-    return yearAtPosition((clientX - rect.left) / rect.width);
-  };
-
-  const onTrackPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.target as Element).closest("[data-question-peek]")) return;
-    trackDragRef.current = true;
-    trackPointerXRef.current = event.clientX;
-    onScrubChange(true);
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {}
-    onYearChange(yearFromPointer(event.clientX));
-  };
-  const onTrackPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!trackDragRef.current) return;
-    event.preventDefault();
-    trackPointerXRef.current = event.clientX;
-    if (trackRafRef.current != null) return;
-    trackRafRef.current = requestAnimationFrame(() => {
-      trackRafRef.current = null;
-      const clientX = trackPointerXRef.current;
-      if (trackDragRef.current && clientX != null) {
-        onYearChange(yearFromPointer(clientX));
-      }
-    });
-  };
-  const onTrackPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!trackDragRef.current) return;
-    if (trackRafRef.current != null) {
-      cancelAnimationFrame(trackRafRef.current);
-      trackRafRef.current = null;
+  const onZoneFocus = () => {
+    if (
+      pointerRef.current.inside ||
+      tapped ||
+      !zoneRef.current?.matches(":focus-visible")
+    ) {
+      return;
     }
-    const clientX =
-      event.type === "pointerup" ? event.clientX : trackPointerXRef.current;
-    trackPointerXRef.current = null;
-    trackDragRef.current = false;
-    if (clientX != null) onYearChange(yearFromPointer(clientX));
-    onScrubChange(false);
-  };
-  const onTrackKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) return;
-    const step = YEAR_STEP_KEYS[event.key];
-    if (step != null) {
-      event.preventDefault();
-      onYearChange(year + step, SETTLE_AFTER_KEY_MS);
-    } else if (event.key === "Home" || event.key === "End") {
-      event.preventDefault();
-      onYearChange(
-        event.key === "Home" ? YEAR_MIN : YEAR_MAX,
-        SETTLE_AFTER_EDGE_KEY_MS
-      );
-    } else if (event.key === "Enter" && questions.length) {
-      event.preventDefault();
-      const nearest = questions.reduce((best, question) =>
-        Math.abs(question.median - (year + 0.5)) <
-        Math.abs(best.median - (year + 0.5))
-          ? question
-          : best
-      );
-      showPeek(nearest.id);
-    } else if (event.key === "Escape") {
-      setPeek(null);
-    }
+    const question = picked ?? sorted[0];
+    if (question) show(question, false);
   };
 
-  // Mouse users can drag the stacked card rows sideways; touch already swipes.
-  const zoneDragRef = useRef<{
-    el: HTMLDivElement;
-    side: Side;
-    x: number;
-    scroll: number;
-    moved: boolean;
-  } | null>(null);
-  useEffect(() => {
-    if (!stacked) return;
-    const onMove = (event: PointerEvent) => {
-      const drag = zoneDragRef.current;
-      if (!drag) return;
-      const dx = event.clientX - drag.x;
-      if (!drag.moved && Math.abs(dx) > MOUSE_SCROLL_START_PX) {
-        drag.moved = true;
-        setGrabbedZone(drag.side);
-      }
-      if (drag.moved) {
-        drag.el.scrollLeft = drag.scroll - dx;
-        event.preventDefault();
-      }
-    };
-    const onUp = () => {
-      const drag = zoneDragRef.current;
-      zoneDragRef.current = null;
-      if (!drag?.moved) return;
-      setGrabbedZone(null);
-      const swallowClick = (event: MouseEvent) => {
-        event.stopPropagation();
-        event.preventDefault();
-      };
-      document.addEventListener("click", swallowClick, {
-        capture: true,
-        once: true,
-      });
-      setTimeout(
-        () =>
-          document.removeEventListener("click", swallowClick, {
-            capture: true,
-          }),
-        0
-      );
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [stacked]);
+  const onZoneBlur = () => {
+    if (!pointerRef.current.inside && !tapped) hide();
+  };
 
-  const onZonePointerDown =
-    (side: Side) => (event: ReactPointerEvent<HTMLDivElement>) => {
-      const el = event.currentTarget;
-      if (
-        !stacked ||
-        event.pointerType !== "mouse" ||
-        event.button ||
-        (event.target as Element).closest("button,a") ||
-        el.scrollWidth <= el.clientWidth + 2
-      ) {
+  const onZoneKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const last = sorted.length - 1;
+    const index = picked ? sorted.indexOf(picked) : -1;
+    let to: number;
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        to = Math.min(last, index + 1);
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        to = Math.max(0, index - 1);
+        break;
+      case "PageUp":
+        to = Math.min(last, index + PAGE_KEY_STEP);
+        break;
+      case "PageDown":
+        to = Math.max(0, index - PAGE_KEY_STEP);
+        break;
+      case "Home":
+        to = 0;
+        break;
+      case "End":
+        to = last;
+        break;
+      case "Escape":
+        hide();
         return;
-      }
-      zoneDragRef.current = {
-        el,
-        side,
-        x: event.clientX,
-        scroll: el.scrollLeft,
-        moved: false,
-      };
-    };
-
-  const renderZone = (side: Side) => {
-    const placed = placeZone(milestoneGroups, side, trackWidth, metrics.step);
-    const below = side === "below";
-    const zoneHeight =
-      metrics.cardHeight + (placed[placed.length - 1]?.offset ?? 0);
-    const base = STEM_BASE[side];
-
-    return (
-      <div
-        onPointerDown={onZonePointerDown(side)}
-        style={stacked ? undefined : { height: zoneHeight }}
-        className={cn(
-          "relative isolate z-[1]",
-          stacked &&
-            "-mx-[var(--wby-pad)] flex cursor-grab snap-x snap-proximity scroll-px-[var(--wby-pad)] gap-2.5 overflow-x-auto overscroll-x-contain px-[var(--wby-pad)] py-2.5 no-scrollbar [mask-image:linear-gradient(90deg,transparent,#000_var(--wby-pad),#000_calc(100%-var(--wby-pad)),transparent)] after:flex-[0_0_1px] after:content-['']",
-          stacked &&
-            grabbedZone === side &&
-            "cursor-grabbing select-none snap-none"
-        )}
-      >
-        {!stacked && (
-          <span
-            className={cn(
-              "pointer-events-none absolute -left-[30px] hidden rotate-180 font-sans text-[11px] font-medium leading-none tracking-[.01em] [writing-mode:vertical-rl] min-[1301px]:block",
-              below ? "top-0" : "bottom-0"
-            )}
-            style={{ color: KIND_COLOR[below ? "use" : "cap"] }}
-          >
-            {t(below ? "worldByYearAdoption" : "worldByYearCapability")}
-          </span>
-        )}
-        {placed.map((card, i) => {
-          const { group, index } = card;
-          const milestone = currentMilestone(index);
-          const hidden = isHidden(index);
-          const hovered = hoveredGroup === index;
-          const stemHeight = base + card.offset;
-          const dot = timelinePosition(milestone.median) * trackWidth;
-          return (
-            <div key={index} className="contents">
-              <MilestoneCard
-                ref={(el) => {
-                  cardRefs.current[index] = el;
-                }}
-                milestones={group.milestones}
-                activeIndex={activeIndexes[index] ?? 0}
-                below={below}
-                stacked={stacked}
-                hidden={hidden}
-                formatDate={formatDate}
-                onPage={(delta) => page(index, delta)}
-                onJump={jump}
-                onHoverChange={(value) =>
-                  setHoveredGroup((prev) =>
-                    value ? index : prev === index ? null : prev
-                  )
-                }
-                style={
-                  stacked
-                    ? { opacity: cardOpacity(index) }
-                    : {
-                        ...(below
-                          ? { top: card.offset }
-                          : { bottom: card.offset }),
-                        left: card.left,
-                        width: card.width,
-                        minHeight: metrics.cardHeight || undefined,
-                        zIndex: 20 - i,
-                        opacity: cardOpacity(index),
-                      }
-                }
-              />
-              {!stacked && measured && (
-                <svg
-                  aria-hidden
-                  width={card.width}
-                  height={stemHeight}
-                  viewBox={`0 0 ${card.width} ${stemHeight}`}
-                  className="pointer-events-none absolute z-0 overflow-visible transition-opacity duration-200"
-                  style={{
-                    ...(below ? { top: -base } : { bottom: -base }),
-                    left: card.left,
-                    width: card.width,
-                    height: stemHeight,
-                    opacity: hidden ? 0 : peek ? 0.15 : 1,
-                  }}
-                >
-                  <path
-                    d={stemPath(
-                      card.width,
-                      stemHeight,
-                      dot - card.left - card.width / 2,
-                      side
-                    )}
-                    className={cn(
-                      "fill-none stroke-[rgba(var(--wby-ink),.28)] stroke-1 [transition:stroke_.2s,stroke-width_.2s,opacity_.2s] [vector-effect:non-scaling-stroke]",
-                      hovered &&
-                        "stroke-[rgba(var(--wby-ink),.8)] stroke-[1.5]",
-                      hoveredGroup != null && !hovered && "opacity-40"
-                    )}
-                  />
-                </svg>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
+      case "Enter":
+        if (picked) {
+          event.preventDefault();
+          onJump(picked);
+        }
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const question = sorted[to];
+    if (question) show(question, false);
   };
 
-  const peekQuestion = peek ? byId.get(peek.id) : undefined;
-  const fill = percent(yearFillPosition(year));
-  const playTransition =
-    playing && "[transition:left_1s_linear,width_1s_linear]";
+  const fade = (index: number) =>
+    (floating || litGroup != null) && litGroup !== index;
+  const kindLabel = (question: WorldQuestion) =>
+    t(
+      question.kind === "cap" ? "worldByYearCapability" : "worldByYearAdoption"
+    );
+
+  const valueQuestion = picked ?? sorted[0];
+  const hoverTop = lineY - HOVER_REACH.cap;
+  const floatTop = {
+    cap: hoverTop - FLOAT_GAP - cardHeight,
+    use: lineY + HOVER_REACH.use + FLOAT_GAP,
+  };
+  const pickedX = picked ? markX.get(picked.id) ?? 0 : 0;
+  const floatLeft = Math.max(
+    0,
+    Math.min(column - layout.width, pickedX - layout.width / 2)
+  );
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[1280px] flex-1 flex-col justify-center px-[var(--wby-pad)] pb-9 pt-6">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-[160px] bottom-0 left-1/2 z-0 w-screen -translate-x-1/2"
-        style={{ backgroundImage: STAGE_FADE_IMAGE }}
-      />
-      <div
-        className={cn("relative @container", !measured && "@[860px]:invisible")}
-      >
-        {renderZone("above")}
-        <div className="relative z-[3] mt-[18px]">
-          <div
-            ref={trackRef}
-            data-wby-track
-            role="slider"
-            tabIndex={0}
-            aria-label={t("worldByYearHeroTrackLabel")}
-            aria-valuemin={YEAR_MIN}
-            aria-valuemax={YEAR_MAX}
-            aria-valuenow={year}
-            aria-valuetext={t("worldByYearSelectedYearValue", {
-              year: String(year),
-            })}
-            onPointerDown={onTrackPointerDown}
-            onPointerMove={onTrackPointerMove}
-            onPointerUp={onTrackPointerEnd}
-            onPointerCancel={onTrackPointerEnd}
-            onLostPointerCapture={onTrackPointerEnd}
-            onKeyDown={onTrackKeyDown}
-            className="relative z-[3] h-[52px] cursor-ew-resize touch-pan-y [@media(pointer:coarse)]:touch-none"
-          >
-            <div className="absolute inset-x-0 top-[24.5px] h-[3px] rounded-sm bg-[rgba(var(--wby-ink),.14)]" />
-            <div
-              className={cn(
-                "absolute left-0 top-[24.5px] h-[3px] rounded-sm bg-[rgba(var(--wby-ink),.7)] will-change-[width]",
-                playTransition
-              )}
-              style={{ width: fill }}
-            />
-            <div
-              onPointerOver={(event) => {
-                const tick = (event.target as Element).closest<HTMLElement>(
-                  "[data-question-tick]"
-                );
-                if (!tick?.dataset.questionTick) return;
-                keepPeek();
-                showPeek(tick.dataset.questionTick);
-              }}
-              onPointerOut={(event) => {
-                if (
-                  event.pointerType === "mouse" &&
-                  (event.target as Element).closest("[data-question-tick]")
-                ) {
-                  hidePeekLater();
+    <div
+      ref={rootRef}
+      style={column ? { height: layout.height } : undefined}
+      className={cn("relative", !metrics && "invisible", className)}
+    >
+      {column > 0 && (
+        <>
+          {groups.map((group, i) => {
+            const question = group.milestones[0];
+            const card = layout.cards[i];
+            if (!question || !card) return null;
+            return (
+              <MilestoneCard
+                key={question.id}
+                question={question}
+                formatDate={formatDate}
+                lit={litGroup === i}
+                onJump={onJump}
+                onLitChange={(lit) =>
+                  setLitGroup((prev) => (lit ? i : prev === i ? null : prev))
                 }
-              }}
-            >
-              {questions.map((question) => {
-                const lit = isLikelyByEndOf(year, question);
-                const hot = peek?.id === question.id;
-                return (
-                  <div
-                    key={question.id}
-                    data-question-tick={question.id}
-                    className={cn(
-                      "absolute -ml-[5px] h-5 w-2.5",
-                      question.kind === "cap" ? "top-0.5" : "top-[30px]"
-                    )}
-                    style={{ left: percent(timelinePosition(question.median)) }}
-                  >
-                    <i
-                      className={cn(
-                        "absolute left-1 h-[14px] w-0.5 rounded-[1px] bg-[rgba(var(--wby-ink),.3)] opacity-[.55] [transition:background_.35s_ease,height_.35s_ease,opacity_.35s_ease]",
-                        question.kind === "cap" ? "bottom-0" : "top-0",
-                        lit && "h-4 opacity-100",
-                        hot && "left-[3px] h-[18px] w-1"
-                      )}
-                      style={
-                        lit
-                          ? { background: KIND_COLOR[question.kind] }
-                          : undefined
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            {!stacked &&
-              milestoneGroups.map((group, index) => {
-                const milestone = currentMilestone(index);
-                const hovered = hoveredGroup === index;
-                return (
-                  <i
-                    key={index}
-                    className={cn(
-                      "absolute top-[24.5px] z-[5] -ml-[3.5px] -mt-0.5 size-[7px] rounded-full shadow-[0_0_0_2px_var(--wby-bg)] [transition:left_.3s_ease,opacity_.5s_ease,transform_.25s_ease,background_.3s_ease]",
-                      hovered && "scale-150"
-                    )}
-                    style={{
-                      left: percent(timelinePosition(milestone.median)),
-                      background: KIND_COLOR[group.kind],
-                      opacity: isHidden(index)
-                        ? 0
-                        : peek
-                          ? 0.15
-                          : hoveredGroup != null && !hovered
-                            ? 0.3
-                            : 1,
-                    }}
-                  />
-                );
-              })}
-            <div
-              className={cn(
-                "absolute top-[17px] z-[6] -ml-[14px] h-[18px] w-7 rounded-full bg-[var(--wby-year)] will-change-[left]",
-                "after:absolute after:inset-0 after:m-auto after:size-2.5 after:bg-[radial-gradient(circle,var(--wby-handle-dot)_0.7px,transparent_1px)] after:bg-[length:5px_3.5px] after:content-['']",
-                playTransition
-              )}
-              style={{ left: fill }}
-            />
-          </div>
-          {peek && peekQuestion && (
-            <div
-              data-question-peek
-              onPointerEnter={keepPeek}
-              onPointerLeave={(event) => {
-                if (event.pointerType === "mouse") hidePeekLater();
-              }}
-              style={
-                {
-                  left: peek.left,
-                  "--wby-arrow": `${peek.arrow}px`,
-                } as CSSProperties
-              }
-              className={cn(
-                GLASS_CARD_CLASSNAME,
-                "absolute bottom-full z-[6] mb-2 w-[clamp(190px,20vw,262px)] cursor-default",
-                "after:absolute after:left-[var(--wby-arrow)] after:top-full after:h-2.5 after:w-px after:bg-[var(--wby-tick)] after:content-['']"
-              )}
-            >
-              <div className="relative z-[1] flex min-h-[22px] items-center gap-[7px] font-sans text-[11px] font-medium leading-[1.3] tracking-[.01em] text-[var(--wby-t3)]">
-                <AreaIcon
-                  area={peekQuestion.area}
-                  className="size-[15px] text-[var(--wby-t1)]"
+                style={{
+                  left: card.left,
+                  top: card.top,
+                  width: layout.width,
+                  height: cardHeight || undefined,
+                  zIndex: 20 - card.order,
+                  opacity: fade(i) ? CARD_FADE : 1,
+                }}
+              />
+            );
+          })}
+          <svg
+            aria-hidden
+            width={column}
+            height={layout.height}
+            viewBox={`0 0 ${column} ${layout.height}`}
+            className="pointer-events-none absolute left-0 top-0 overflow-visible"
+          >
+            {groups.map((group, i) => {
+              const question = group.milestones[0];
+              const card = layout.cards[i];
+              if (!question || !card) return null;
+              return (
+                <path
+                  key={question.id}
+                  d={stemPath(
+                    card.left + layout.width / 2,
+                    group.kind === "cap" ? card.top + cardHeight : card.top,
+                    markX.get(question.id) ?? 0,
+                    lineY
+                  )}
+                  style={{ opacity: fade(i) ? CARD_FADE : 1 }}
+                  className={cn(
+                    "fill-none [transition:stroke_.2s,opacity_.2s_ease-out] motion-reduce:transition-none",
+                    litGroup === i
+                      ? "[stroke-width:1.5px] [stroke:rgba(var(--wby-ink),.85)]"
+                      : "[stroke-width:1px] [stroke:var(--wby-rule)]"
+                  )}
                 />
-                <span>{t(AREA_TITLE_KEYS[peekQuestion.area])}</span>
-              </div>
-              <div className="relative z-[1] mt-4 font-sans text-[15px] font-medium leading-[1.4] text-[var(--wby-fg)] [text-wrap:pretty]">
-                {t(peekQuestion.headlineKey)}
-              </div>
-              <div className="relative z-[1] pt-2.5 font-sans text-[11px] text-[var(--wby-muted)]">
-                <span style={{ color: KIND_COLOR[peekQuestion.kind] }}>
-                  {formatDate(peekQuestion.median)}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => jump(peekQuestion)}
-                className="relative z-[1] mt-2 flex w-full cursor-pointer items-center gap-1 border-0 border-t border-solid border-[var(--wby-line)] bg-transparent px-0 pb-0 pt-2 text-left font-sans text-[11px] font-medium text-[var(--wby-t1)] hover:text-[var(--wby-fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)]"
-              >
-                {t("worldByYearGoToAreaInYear", {
-                  area: t(AREA_TITLE_KEYS[peekQuestion.area]),
-                  year: String(
-                    peekQuestion.firstLikelyYear ??
-                      clampYear(Math.floor(peekQuestion.median))
-                  ),
-                })}
-                <LongArrowIcon direction="right" className="size-3" />
-              </button>
-            </div>
-          )}
-        </div>
-        <div className="relative mb-[18px] mt-0.5 h-[14px] font-sans text-[11px] text-[var(--wby-muted)]">
-          {YEAR_LABELS.map((label, i) => (
+              );
+            })}
+          </svg>
+          {groups.map((group, i) => {
+            const question = group.milestones[0];
+            return question ? (
+              <i
+                key={question.id}
+                style={{
+                  left: markX.get(question.id),
+                  top: lineY,
+                  background: KIND_COLOR[group.kind],
+                  opacity: fade(i) ? DOT_FADE : 1,
+                }}
+                className={cn(
+                  "pointer-events-none absolute z-[3] -ml-[4.5px] -mt-[4.5px] size-[9px] rounded-full shadow-[0_0_0_2px_var(--wby-bg)] [transition:opacity_.2s_ease-out,transform_.2s_ease] motion-reduce:transition-none",
+                  litGroup === i && "scale-[1.4]"
+                )}
+              />
+            ) : null;
+          })}
+          <div
+            style={{ left: todayX, top: lineY - 3 }}
+            className="absolute right-0 h-1.5 rounded-r-[3px] bg-[rgba(var(--wby-ink),.24)]"
+          />
+          {sorted.map((question) => {
+            const cap = question.kind === "cap";
+            const hot = floating && picked === question;
+            return (
+              <i
+                key={question.id}
+                style={{
+                  left: (markX.get(question.id) ?? 0) - 1.5,
+                  top: cap ? lineY - 21 : lineY + 5,
+                  background: KIND_COLOR[question.kind],
+                }}
+                className={cn(
+                  "pointer-events-none absolute h-4 w-[3px] rounded-[1.5px] [transition:transform_.12s_ease,opacity_.2s_ease-out] motion-reduce:transition-none",
+                  cap ? "origin-bottom" : "origin-top",
+                  hot || resting.has(question.id)
+                    ? "opacity-100"
+                    : "opacity-[var(--wby-mark-rest)]",
+                  hot && "[transform:scale(1.7,1.5)]"
+                )}
+              />
+            );
+          })}
+          <b
+            ref={pillRef}
+            style={{ top: lineY - 39 }}
+            className={cn("absolute left-0 z-[4]", TODAY_PILL_CLASSNAME)}
+          >
+            {t("worldByYearToday")}
+          </b>
+          <i
+            style={{ left: todayX - 0.6, top: lineY - 21 }}
+            className="absolute z-[1] h-[47px] w-0 border-l-[1.25px] border-dashed border-[var(--wby-rule)]"
+          />
+          {yearLabels(column, todayX, today).map(({ year, x, last }) => (
             <span
-              key={label}
-              className="absolute"
-              style={{
-                left: percent(timelinePosition(label)),
-                transform: `translateX(${i === 0 ? "0" : i === YEAR_LABELS.length - 1 ? "-100%" : "-50%"})`,
-              }}
+              key={year}
+              style={{ left: x, top: lineY + 28 }}
+              className={cn(
+                "pointer-events-none absolute z-[2] bg-[var(--wby-bg)] text-[11px] tabular-nums leading-[14px] text-[var(--wby-muted)]",
+                last ? "-translate-x-full pl-1" : "-translate-x-1/2 px-1"
+              )}
             >
-              {label}
+              {year}
             </span>
           ))}
-        </div>
-        {renderZone("below")}
-      </div>
+          {/* Every card and the slider's value name their kind. */}
+          {(["cap", "use"] as const).map((kind) => (
+            <span
+              key={kind}
+              aria-hidden
+              style={{
+                color: KIND_COLOR[kind],
+                ...(kind === "cap"
+                  ? { bottom: layout.height - layout.capBottom }
+                  : { top: layout.useTop }),
+              }}
+              className="absolute left-[calc(-1*min(30px,var(--wby-pad)_-_7px))] rotate-180 text-[11px] font-medium leading-none tracking-[.01em] [writing-mode:vertical-rl]"
+            >
+              {t(
+                kind === "cap" ? "worldByYearCapability" : "worldByYearAdoption"
+              )}
+            </span>
+          ))}
+          {floating && picked && (
+            <>
+              <i
+                style={
+                  picked.kind === "cap"
+                    ? {
+                        left: pickedX,
+                        top: floatTop.cap + cardHeight,
+                        height:
+                          lineY - FLOAT_STEM_END - floatTop.cap - cardHeight,
+                      }
+                    : {
+                        left: pickedX,
+                        top: lineY + FLOAT_STEM_END,
+                        height: floatTop.use - lineY - FLOAT_STEM_END,
+                      }
+                }
+                className="pointer-events-none absolute z-[1] -ml-[.75px] w-0 border-l-[1.5px] border-[rgba(var(--wby-ink),.7)]"
+              />
+              <i
+                style={{
+                  left: pickedX,
+                  top: lineY,
+                  background: KIND_COLOR[picked.kind],
+                }}
+                className="pointer-events-none absolute z-[4] -ml-[5.5px] -mt-[5.5px] size-[11px] rounded-full shadow-[0_0_0_2px_var(--wby-bg)]"
+              />
+            </>
+          )}
+          <div
+            ref={zoneRef}
+            role="slider"
+            tabIndex={0}
+            aria-orientation="horizontal"
+            aria-valuemin={1}
+            aria-valuemax={sorted.length}
+            aria-valuenow={
+              valueQuestion ? sorted.indexOf(valueQuestion) + 1 : 1
+            }
+            aria-valuetext={
+              valueQuestion &&
+              t("worldByYearMilestoneValue", {
+                date: formatDate(valueQuestion.median),
+                kind: kindLabel(valueQuestion),
+                area: t(AREA_TITLE_KEYS[valueQuestion.area]),
+                statement: t(valueQuestion.headlineKey),
+              })
+            }
+            aria-label={t("worldByYearTimelineLabel", {
+              year: String(YEAR_MAX),
+            })}
+            aria-describedby={hintId}
+            onPointerDown={onZonePointerDown}
+            onPointerMove={onZonePointerMove}
+            onPointerLeave={onZonePointerLeave}
+            onClick={onZoneClick}
+            onFocus={onZoneFocus}
+            onBlur={onZoneBlur}
+            onKeyDown={onZoneKeyDown}
+            style={{
+              top: hoverTop,
+              height: HOVER_REACH.cap + HOVER_REACH.use,
+            }}
+            className="absolute inset-x-0 z-[5] cursor-pointer touch-pan-y rounded-md outline-none [-webkit-tap-highlight-color:transparent] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--wby-year)]"
+          />
+          <span id={hintId} className="sr-only">
+            {t("worldByYearTimelineHint")}
+          </span>
+          <div
+            ref={floatRef}
+            aria-hidden
+            onClick={() => {
+              if (!tapped || !picked) return;
+              hide();
+              onJump(picked);
+            }}
+            style={{
+              width: layout.width,
+              height: cardHeight || undefined,
+              transform: `translate(${floatLeft}px,${
+                floatTop[picked?.kind ?? "cap"]
+              }px)`,
+            }}
+            className={cn(
+              "absolute left-0 top-0 z-40 flex flex-col rounded-md border border-[rgba(var(--wby-ink),.3)] bg-[var(--wby-card)] px-[13px] py-[11px] shadow-[0_14px_36px_var(--wby-pop-shadow)] motion-reduce:transition-none",
+              floating
+                ? pick?.glide
+                  ? "[transition:transform_.18s_cubic-bezier(.23,1,.32,1),opacity_.12s_ease-out]"
+                  : "[transition:opacity_.12s_ease-out]"
+                : "invisible opacity-0 [transition:opacity_.12s_ease-out,visibility_0s_.12s]",
+              tapped ? "cursor-pointer" : "pointer-events-none"
+            )}
+          >
+            <span className="grid w-full flex-1">
+              {sorted.map((question) => (
+                <MilestoneFace
+                  key={question.id}
+                  question={question}
+                  formatDate={formatDate}
+                  className={cn(
+                    "[grid-area:1/1]",
+                    question !== picked && "invisible"
+                  )}
+                />
+              ))}
+            </span>
+          </div>
+        </>
+      )}
     </div>
   );
 };

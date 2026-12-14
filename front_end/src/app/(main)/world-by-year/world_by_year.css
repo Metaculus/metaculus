@@ -1,31 +1,38 @@
-@keyframes wby-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes wby-drop-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
-@keyframes wby-settle-in {
-  from {
-    opacity: 0.35;
-  }
-}
-
 .wby-pointer-mode .wby-root:focus-visible,
 .wby-pointer-mode .wby-root :focus-visible,
 .wby-pointer-mode .wby-root :focus-visible::after {
   outline: none !important;
+}
+
+/* Section nav: the strips fill in once, left to right, when the row first
+   comes into view. The classes are added after hydration, so the server HTML
+   shows the strips whole. */
+@keyframes wby-knock {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.wby-strips-armed .wby-strip rect {
+  opacity: 0;
+}
+
+.wby-strips-play .wby-strip rect {
+  animation: wby-knock 0.5s steps(1) both;
+  animation-delay: calc(var(--x) * 35ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wby-strips-armed .wby-strip rect {
+    opacity: 1;
+  }
+
+  .wby-strips-play .wby-strip rect {
+    animation: none;
+  }
 }
 
 /* Top bar: the title and its tile roll like a drum when the section in view
@@ -79,8 +86,8 @@
 }
 
 /* Dive deeper: the forecast in the middle, the list in a full-height column
-   on the right. Narrower, the list docks under the forecast; on phones the
-   arrows move into a row of their own. */
+   on the right. Narrower, the list docks under the forecast; on phones it is
+   a drawer with a foot in place of the arrows and the list. */
 .wby-deep {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 64px 360px;
@@ -110,6 +117,10 @@
   grid-area: list;
 }
 
+.wby-deep-foot {
+  grid-area: foot;
+}
+
 @media (max-width: 960px) {
   .wby-deep {
     grid-template-columns: 44px minmax(0, 1fr) 44px;
@@ -123,13 +134,12 @@
 
 @media (max-width: 720px) {
   .wby-deep {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "head head head"
-      "stage stage stage"
-      "prev . next"
-      "list list list";
+      "head"
+      "stage"
+      "foot";
   }
 }
 

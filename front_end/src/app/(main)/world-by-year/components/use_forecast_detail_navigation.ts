@@ -19,13 +19,11 @@ type Direction = -1 | 0 | 1;
 type Options = {
   count: number;
   initialIndex: number;
-  ignoreSwipeSelector?: string;
 };
 
 export const useForecastDetailNavigation = ({
   count,
   initialIndex,
-  ignoreSwipeSelector,
 }: Options) => {
   const [index, setIndex] = useState(initialIndex);
   const boundedIndex = Math.min(Math.max(0, index), Math.max(0, count - 1));
@@ -74,11 +72,8 @@ export const useForecastDetailNavigation = ({
     const onStart = (event: TouchEvent) => {
       if (swipe?.horizontal) springBack();
       const touch = event.touches[0];
-      const target = event.target as Element;
       swipe =
-        event.touches.length === 1 &&
-        touch &&
-        (!ignoreSwipeSelector || !target.closest(ignoreSwipeSelector))
+        event.touches.length === 1 && touch
           ? {
               x: touch.clientX,
               y: touch.clientY,
@@ -150,7 +145,7 @@ export const useForecastDetailNavigation = ({
       stage.removeEventListener("touchend", onEnd);
       stage.removeEventListener("touchcancel", onCancel);
     };
-  }, [ignoreSwipeSelector]);
+  }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;

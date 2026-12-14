@@ -13,11 +13,10 @@ import { WorldQuestion } from "../data/questions";
 type Props = {
   question: WorldQuestion;
   copy: QuestionCopy;
-  year: number;
   onOpen: () => void;
 };
 
-const ForecastCard: FC<Props> = ({ question, copy, year, onOpen }) => {
+const ForecastCard: FC<Props> = ({ question, copy, onOpen }) => {
   const t = useTranslations();
   const title = t(copy.titleKey);
 
@@ -51,14 +50,12 @@ const ForecastCard: FC<Props> = ({ question, copy, year, onOpen }) => {
       </h3>
       <DensityChart
         question={question}
-        year={year}
         className="mt-auto pt-2"
         svgClassName="h-14"
       />
       <ForecastMeta
         question={question}
-        year={year}
-        className="mt-3.5 grid grid-cols-3 gap-3 border-t border-[var(--wby-line)] pt-3"
+        className="mt-3.5 grid grid-cols-2 gap-3 border-t border-[var(--wby-line)] pt-3"
         labelClassName="text-[11px] leading-[1.3] tracking-[.01em] text-[var(--wby-muted)]"
         valueClassName="text-[15px] text-[var(--wby-fg4)]"
       />

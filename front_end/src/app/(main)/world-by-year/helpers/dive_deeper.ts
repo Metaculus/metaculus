@@ -1,8 +1,11 @@
-import { clampYear, YEAR_MAX } from "./forecast";
-import { WorldQuestion } from "../data/questions";
+import { YEAR_MAX } from "./forecast";
+import {
+  QuestionComment,
+  QuestionDetails,
+  WorldQuestion,
+} from "../data/questions";
 
-const CHART_START = 2026;
-const CHART_END = 2051;
+const COMMENT_LIMIT = 3;
 
 // The middle 50% of forecasts, e.g. "2029–34" or "2041–2050+".
 export const quartileRange = (question: WorldQuestion) => {
@@ -13,7 +16,21 @@ export const quartileRange = (question: WorldQuestion) => {
   return from === to ? String(from) : `${from}–${String(to).slice(2)}`;
 };
 
-// The year under the pointer. Its line is drawn at the end of the year, so the
-// handle can sit up to a year to the right of the pointer.
-export const yearAtChartFraction = (fraction: number) =>
-  clampYear(Math.ceil(CHART_START + fraction * (CHART_END - CHART_START)) - 1);
+// The featured comment first, then the most voted.
+export const topComments = (comments: QuestionComment[] = []) =>
+  [...comments]
+    .sort(
+      (a, b) => Number(!!b.featured) - Number(!!a.featured) || b.votes - a.votes
+    )
+    .slice(0, COMMENT_LIMIT);
+
+export const hasDetails = (
+  details?: QuestionDetails
+): details is QuestionDetails =>
+  !!details &&
+  !!(
+    details.keyFactors?.length ||
+    details.comments?.length ||
+    details.resolutionCriteria ||
+    details.background
+  );

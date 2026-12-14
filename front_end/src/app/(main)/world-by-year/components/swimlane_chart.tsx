@@ -2,754 +2,409 @@
 
 import { useTranslations } from "next-intl";
 import {
+  CSSProperties,
   FC,
-  PointerEvent as ReactPointerEvent,
-  UIEvent,
   useCallback,
-  useEffect,
-  useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 
-import useContainerSize from "@/hooks/use_container_size";
-import useMediaQuery from "@/hooks/use_media_query";
 import cn from "@/utils/core/cn";
 
-import { KIND_COLOR } from "./theme";
-import { useWorldFormatters } from "./use_world_formatters";
-import { WorldQuestion } from "../data/questions";
+import { KIND_COLOR, TODAY_PILL_CLASSNAME } from "./theme";
 import {
-  LANE_END,
-  LANE_START,
-  laneCenter,
-  laneGeometry,
-  laneWidth,
-  laneX,
-  percentileRange,
-  quantileBounds,
+  axisTicks,
+  isOpenEnded,
+  Lane,
+  LANE_YEARS,
+  laneScale,
+  pairLinkPath,
   todayAsYear,
 } from "../helpers/area_section";
-import {
-  interpolate,
-  isLikelyByEndOf,
-  probabilityByEndOf,
-} from "../helpers/forecast";
+import { percent } from "../helpers/timeline_layout";
 
-export type LaneFocus = {
-  index: number;
-  smooth: boolean;
-  fade: boolean;
-  id: number;
+// A linked adoption's name starts at least this far right of its capability's
+// dot, which leaves room for the link to come down.
+const LINK_GAP = 12;
+const BAR_MIN_WIDTH = 8;
+const DOT_RADIUS = 6;
+// From a lane's bottom edge up to the middle of its bar.
+const BAR_FROM_BOTTOM = 14;
+
+const DOT_GAP_MASK =
+  "[mask-image:radial-gradient(circle_at_var(--wby-mx,50%)_50%,transparent_7.6px,#000_8.2px)]";
+const OPEN_BAR_MASK =
+  "rounded-r-none [mask-image:radial-gradient(circle_at_var(--wby-mx,50%)_50%,transparent_7.6px,#000_8.2px),linear-gradient(90deg,#000_calc(100%_-_30px),transparent)] [mask-composite:intersect] [-webkit-mask-composite:source-in]";
+const ELBOW_MARK =
+  "before:absolute before:-left-4 before:top-[.05em] before:h-[.6em] before:w-[9px] before:rounded-bl-[5px] before:border-b-[1.5px] before:border-l-[1.5px] before:border-[rgba(var(--wby-ink),.45)] before:content-['']";
+
+type Sizes = {
+  width: number;
+  height: number;
+  pill: number;
+  axisLabel: number;
+  // Each lane name's width on one line.
+  labels: number[];
 };
+
+const sameSizes = (a: Sizes, b: Sizes) =>
+  a.width === b.width &&
+  a.height === b.height &&
+  a.pill === b.pill &&
+  a.axisLabel === b.axisLabel &&
+  a.labels.length === b.labels.length &&
+  a.labels.every((label, i) => label === b.labels[i]);
 
 type Props = {
-  areaTitle: string;
-  statements: WorldQuestion[];
-  laneLabels: string[];
-  focus: LaneFocus;
-  year: number;
-  settledYear: number;
-  scrubbing: boolean;
-  dimClassName: string;
-  settleGroup?: string;
+  lanes: Lane[];
+  activeIndex: number;
   onSelect: (index: number) => void;
+  onOpen: (questionId: string) => void;
 };
 
-const AXIS_Y = 14;
-const DOT_GAP_RANGE_PX = 20;
-const DOT_GAP_RADIUS = 7.5;
-const HOVERED_DOT_GAP_RADIUS = 9.75;
-const DOT_MASK_HALF = 24;
-const DRAG_START_PX = 4;
-const EDGE_GAP = 16;
-
-const SwimlaneChart: FC<Props> = ({
-  areaTitle,
-  statements,
-  laneLabels,
-  focus,
-  year,
-  settledYear,
-  scrubbing,
-  dimClassName,
-  settleGroup,
-  onSelect,
-}) => {
+// Every forecast in the area as a lane on an even timeline that fits the
+// card. A lane shows its forecast in the statement deck and opens it.
+const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
   const t = useTranslations();
-  const { formatDate, formatProbability } = useWorldFormatters();
-  const compact = useMediaQuery("(max-width: 720px)");
-  const g = useMemo(() => laneGeometry(compact), [compact]);
-  const width = laneWidth(g);
-  const lanesHeight = 16 + statements.length * g.rowHeight;
-  const { ref: scrollerRef, height: scrollerHeight } =
-    useContainerSize<HTMLDivElement>();
-  const lanesRef = useRef<HTMLDivElement>(null);
   const plotRef = useRef<HTMLDivElement>(null);
-  const readoutRef = useRef<HTMLDivElement>(null);
-  const expectedLeftRef = useRef<number | null>(null);
-  const expectedTopRef = useRef<number | null>(null);
-  const scrollFrameRef = useRef<number | null>(null);
-  const couplingPausedRef = useRef(false);
-  const resumeCouplingFrameRef = useRef<number | null>(null);
-  const firstFocusRef = useRef(true);
-  const dragRef = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    left: number;
-    top: number;
-    moved: boolean;
-  } | null>(null);
-  const [hovered, setHovered] = useState<number | null>(null);
-  const maskPrefix = useId();
-  const [lanesTop, setLanesTop] = useState(0);
-  const [grabbing, setGrabbing] = useState(false);
+  const pillRef = useRef<HTMLElement>(null);
+  const axisLabelRef = useRef<HTMLSpanElement>(null);
+  const laneRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const textRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const touchRef = useRef(false);
   const [today] = useState(todayAsYear);
+  const [sizes, setSizes] = useState<Sizes | null>(null);
+  const [barYs, setBarYs] = useState<number[]>([]);
+  const laneCount = lanes.length;
 
-  const windowHeight = Math.max(
-    96,
-    Math.floor(scrollerHeight - g.header - g.axis)
-  );
-  const svgHeight = Math.max(lanesHeight, windowHeight);
-  const medianXs = statements.map((q) => laneX(g, q.median));
-  const centers = statements.map((_, j) => laneCenter(g, j));
-  const todayX = laneX(g, today);
-  const yearX = laneX(g, year + 1);
-  const showToday = Math.abs(todayX - yearX) >= 44;
-
-  // Lanes run earliest-first, so the two scroll directions can follow each
-  // other: scrolling the lanes pans the timeline to the middle lane's median,
-  // and panning moves that lane to the middle. Positions set here are
-  // remembered so their own scroll events are not echoed back.
-  const couple = (from: "x" | "y") => {
-    const scroller = scrollerRef.current;
-    const lanes = lanesRef.current;
-    if (!scroller || !lanes) return;
-    if (from === "y") {
-      const target = Math.round(
-        Math.max(
-          0,
-          Math.min(
-            scroller.scrollWidth - scroller.clientWidth,
-            interpolate(
-              lanes.scrollTop + lanes.clientHeight / 2,
-              centers,
-              medianXs
-            ) -
-              scroller.clientWidth * 0.45
-          )
-        )
-      );
-      expectedLeftRef.current = target;
-      if (Math.abs(scroller.scrollLeft - target) >= 1) {
-        scroller.scrollLeft = target;
-      }
-    } else {
-      const target = Math.round(
-        Math.max(
-          0,
-          Math.min(
-            lanes.scrollHeight - lanes.clientHeight,
-            interpolate(
-              scroller.scrollLeft + scroller.clientWidth * 0.45,
-              medianXs,
-              centers
-            ) -
-              lanes.clientHeight / 2
-          )
-        )
-      );
-      expectedTopRef.current = target;
-      if (Math.abs(lanes.scrollTop - target) >= 1) lanes.scrollTop = target;
-    }
-  };
-
-  const coupleRef = useRef(couple);
-  useLayoutEffect(() => {
-    coupleRef.current = couple;
-  });
-
-  const pauseCoupling = useCallback(() => {
-    if (resumeCouplingFrameRef.current != null) {
-      cancelAnimationFrame(resumeCouplingFrameRef.current);
-      resumeCouplingFrameRef.current = null;
-    }
-    couplingPausedRef.current = true;
-    expectedLeftRef.current = null;
-    expectedTopRef.current = null;
-  }, []);
-
-  const resumeCoupling = useCallback(() => {
-    resumeCouplingFrameRef.current = requestAnimationFrame(() => {
-      resumeCouplingFrameRef.current = requestAnimationFrame(() => {
-        couplingPausedRef.current = false;
-        resumeCouplingFrameRef.current = null;
-      });
+  const measure = useCallback(() => {
+    const plot = plotRef.current;
+    const pill = pillRef.current;
+    if (!plot || !pill || !plot.clientWidth) return;
+    const labels = labelRefs.current.slice(0, laneCount);
+    const texts = textRefs.current.slice(0, laneCount);
+    // Names are measured on one line at their resting weight, whatever they
+    // look like right now.
+    labels.forEach((label, i) => {
+      const text = texts[i];
+      if (!label || !text) return;
+      label.style.whiteSpace = "nowrap";
+      label.style.maxWidth = "none";
+      text.style.fontWeight = "400";
     });
-  }, []);
-
-  useLayoutEffect(() => {
-    const lanes = lanesRef.current;
-    if (!lanes || !scrollerHeight) return;
-    const smooth = focus.smooth && !firstFocusRef.current;
-    firstFocusRef.current = false;
-    if (focus.fade) {
-      [plotRef.current, readoutRef.current].forEach((el) =>
-        el?.animate([{ opacity: 0.35 }, { opacity: 1 }], {
-          duration: 200,
-          easing: "ease-out",
-        })
-      );
-    }
-    const target = Math.max(
-      0,
-      Math.min(
-        lanes.scrollHeight - lanes.clientHeight,
-        Math.round(laneCenter(g, focus.index) - lanes.clientHeight / 2)
-      )
+    const next: Sizes = {
+      width: plot.clientWidth,
+      height: plot.clientHeight,
+      pill: pill.getBoundingClientRect().width,
+      axisLabel: axisLabelRef.current?.offsetWidth ?? 0,
+      labels: texts.map((text) => text?.offsetWidth ?? 0),
+    };
+    labels.forEach((label, i) => {
+      const text = texts[i];
+      if (!label || !text) return;
+      label.style.whiteSpace = "";
+      label.style.maxWidth = "";
+      text.style.fontWeight = "";
+    });
+    setSizes((previous) =>
+      previous && sameSizes(previous, next) ? previous : next
     );
-    if (Math.abs(lanes.scrollTop - target) < 1) {
-      coupleRef.current("y");
-    } else if (
-      smooth &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      lanes.scrollTo({ top: target, behavior: "smooth" });
-    } else {
-      lanes.scrollTop = target;
-      coupleRef.current("y");
-    }
-  }, [focus, g, scrollerHeight]);
+  }, [laneCount]);
 
-  const onLanesScroll = (event: UIEvent<HTMLDivElement>) => {
-    const lanes = event.currentTarget;
-    setHovered(null);
-    if (!couplingPausedRef.current) {
-      const expected = expectedTopRef.current;
-      if (!(expected != null && Math.abs(lanes.scrollTop - expected) < 1.5)) {
-        expectedTopRef.current = null;
-        couple("y");
-      }
-    }
-    if (scrollFrameRef.current != null) return;
-    scrollFrameRef.current = requestAnimationFrame(() => {
-      scrollFrameRef.current = null;
-      setLanesTop(lanes.scrollTop);
-    });
-  };
+  // The scale hangs off the chart's width and the Today pill's, and each
+  // name's place off its own width, so all of them are watched: they change
+  // with the window, the language and the font arriving.
+  useLayoutEffect(() => {
+    measure();
+    const observer = new ResizeObserver(measure);
+    [plotRef.current, pillRef.current, ...labelRefs.current].forEach(
+      (el) => el && observer.observe(el)
+    );
+    return () => observer.disconnect();
+  }, [measure]);
 
-  const onScrollerScroll = (event: UIEvent<HTMLDivElement>) => {
-    const scroller = event.currentTarget;
-    setHovered(null);
-    if (couplingPausedRef.current) return;
-    const expected = expectedLeftRef.current;
-    if (!(expected != null && Math.abs(scroller.scrollLeft - expected) < 1.5)) {
-      expectedLeftRef.current = null;
-      couple("x");
-    }
-  };
+  const todayX = sizes ? Math.round(sizes.pill / 2) : 0;
+  const width = sizes?.width ?? 0;
+  const position = sizes ? laneScale(width, todayX, today) : null;
 
-  useEffect(
-    () => () => {
-      if (scrollFrameRef.current != null) {
-        cancelAnimationFrame(scrollFrameRef.current);
-      }
-    },
-    []
-  );
-
-  // Empty chart space drags to scroll with a mouse; touch scrolls natively.
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      const drag = dragRef.current;
-      const scroller = scrollerRef.current;
-      const lanes = lanesRef.current;
-      if (!drag || event.pointerId !== drag.pointerId || !scroller || !lanes) {
-        return;
-      }
-      const dx = event.clientX - drag.x;
-      const dy = event.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) > DRAG_START_PX) {
-        drag.moved = true;
-        pauseCoupling();
-        plotRef.current?.setPointerCapture(event.pointerId);
-        setGrabbing(true);
-      }
-      if (!drag.moved) return;
-      event.preventDefault();
-      scroller.scrollLeft = drag.left - dx;
-      lanes.scrollTop = drag.top - dy;
-    };
-    const onUp = (event: PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag || event.pointerId !== drag.pointerId) return;
-      dragRef.current = null;
-      if (!drag.moved) return;
-      if (plotRef.current?.hasPointerCapture(event.pointerId)) {
-        plotRef.current.releasePointerCapture(event.pointerId);
-      }
-      setGrabbing(false);
-      resumeCoupling();
-      if (event.type !== "pointerup") return;
-      const swallowClick = (event: MouseEvent) => {
-        event.stopPropagation();
-        event.preventDefault();
+  const geometry = lanes.map(
+    ({ question, partnerIndex, linkedAdoption }, i) => {
+      if (!sizes || !position) return null;
+      const from = position(question.p10);
+      const open = isOpenEnded(question.p90);
+      const to = open ? 1 : position(question.p90);
+      const median = position(question.median);
+      const capability =
+        linkedAdoption && partnerIndex != null ? lanes[partnerIndex] : null;
+      const minLeft = capability
+        ? position(capability.question.median) * width + LINK_GAP
+        : 0;
+      const labelWidth = sizes.labels[i] ?? 0;
+      const fits = labelWidth <= width - minLeft;
+      return {
+        from,
+        to,
+        median,
+        open,
+        fits,
+        labelLeft: fits
+          ? Math.max(
+              minLeft,
+              Math.min(width - labelWidth, median * width - labelWidth / 2)
+            )
+          : 0,
+        // The elbow mark stands in where no link can be drawn to the lane.
+        elbow: linkedAdoption && !fits,
       };
-      plotRef.current?.addEventListener("click", swallowClick, {
-        capture: true,
-        once: true,
-      });
-      setTimeout(
-        () =>
-          plotRef.current?.removeEventListener("click", swallowClick, {
-            capture: true,
-          }),
-        0
+    }
+  );
+
+  const fitsKey = geometry.map((lane) => (lane?.fits ? 1 : 0)).join("");
+  useLayoutEffect(() => {
+    if (!sizes) return;
+    const next = laneRefs.current
+      .slice(0, laneCount)
+      .map((lane) =>
+        lane ? lane.offsetTop + lane.offsetHeight - BAR_FROM_BOTTOM : 0
       );
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      if (resumeCouplingFrameRef.current != null) {
-        cancelAnimationFrame(resumeCouplingFrameRef.current);
-      }
-    };
-  }, [scrollerRef, pauseCoupling, resumeCoupling]);
+    setBarYs((previous) =>
+      previous.length === next.length && previous.every((y, i) => y === next[i])
+        ? previous
+        : next
+    );
+  }, [sizes, fitsKey, laneCount]);
 
-  const onPlotPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const scroller = scrollerRef.current;
-    const lanes = lanesRef.current;
-    if (event.pointerType !== "mouse" || event.button || !scroller || !lanes) {
-      return;
-    }
-    dragRef.current = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      left: scroller.scrollLeft,
-      top: lanes.scrollTop,
-      moved: false,
-    };
-    event.preventDefault();
-  };
-
-  const laneFromEvent = (target: EventTarget | null) => {
-    const lane =
-      target instanceof Element
-        ? target.closest<SVGGElement>("[data-lane]")
-        : null;
-    return lane ? Number(lane.dataset.lane) : null;
-  };
-
-  // Keeps labels 16px clear of the edges, past the scroller's fade.
-  const clampLabel = (el: SVGTextElement | null, x: number) => {
-    if (!el) return;
-    const half = el.getComputedTextLength() / 2;
-    if (x - half < EDGE_GAP) {
-      el.setAttribute("x", String(EDGE_GAP));
-      el.setAttribute("text-anchor", "start");
-    } else if (x + half > width - 34) {
-      el.setAttribute("x", String(width - 34));
-      el.setAttribute("text-anchor", "end");
-    } else {
-      el.setAttribute("x", x.toFixed(1));
-      el.setAttribute("text-anchor", "middle");
-    }
-  };
-
-  const shownIndex = hovered ?? focus.index;
-  const shown = statements[shownIndex];
-  const kindLabel = (q: WorldQuestion) =>
-    t(q.kind === "cap" ? "worldByYearCapability" : "worldByYearAdoption");
-
-  // A dot closer than 6px to the previous one is nudged so a sliver shows.
-  const axisDotXs = medianXs.reduce<number[]>((xs, x) => {
-    const previous = xs[xs.length - 1];
-    return [...xs, previous != null && x - previous < 6 ? previous + 6 : x];
-  }, []);
-  // Dots stand in for lanes scrolled out of the window.
-  const dotVisible = centers.map(
-    (center) => center < lanesTop + 6 || center > lanesTop + windowHeight - 6
-  );
-  // The dot in front (the earlier lane, or the hovered one) cuts a gap ring
-  // out of the overlapping dots behind it, so they read as separate.
-  const dotRank = (j: number) => (j === hovered ? Infinity : -j);
-  const dotCutters = axisDotXs.map((x, j) =>
-    dotVisible[j]
-      ? axisDotXs.flatMap((otherX, k) =>
-          k !== j &&
-          dotVisible[k] &&
-          dotRank(k) > dotRank(j) &&
-          Math.abs(otherX - x) < DOT_GAP_RANGE_PX
-            ? [k]
-            : []
+  const years = LANE_YEARS.filter((year) => year > today);
+  const ticks =
+    sizes && position
+      ? axisTicks(
+          years.map((year) => position(year) * width),
+          width,
+          sizes.axisLabel
         )
-      : []
+      : [];
+
+  const links = lanes.flatMap(
+    ({ question, partnerIndex, linkedAdoption }, i) => {
+      if (linkedAdoption || partnerIndex == null) return [];
+      const capability = geometry[i];
+      const adoption = geometry[partnerIndex];
+      const fromY = barYs[i];
+      const toY = barYs[partnerIndex];
+      if (!capability || !adoption?.fits || fromY == null || toY == null) {
+        return [];
+      }
+      const barStart = adoption.from * width;
+      return [
+        {
+          id: question.id,
+          active: activeIndex === i || activeIndex === partnerIndex,
+          d: pairLinkPath(
+            capability.median * width,
+            fromY + DOT_RADIUS + 3,
+            toY,
+            barStart,
+            Math.max(barStart + BAR_MIN_WIDTH, adoption.to * width)
+          ),
+        },
+      ];
+    }
   );
 
-  const lanesLabel = t("worldByYearLanesLabel", {
-    area: areaTitle,
-    from: String(LANE_START),
-    to: String(LANE_END),
-    lanes: statements
-      .map((q, j) =>
-        t("worldByYearLaneSummary", {
-          label: laneLabels[j] ?? "",
-          date: formatDate(q.median),
-          range: percentileRange(q),
-        })
+  const pillLeft = sizes
+    ? Math.max(
+        0,
+        Math.min(width - sizes.pill, Math.round(todayX + 0.6 - sizes.pill / 2))
       )
-      .join("; "),
-  });
+    : 0;
 
   return (
-    <div
-      data-settle={settleGroup}
-      className="relative z-[2] flex min-w-0 flex-col border-l border-[var(--wby-divider)] pb-2 pt-3.5 max-[720px]:h-[320px] max-[720px]:border-l-0 max-[720px]:border-t max-[720px]:pb-3 max-[720px]:pt-2.5"
-    >
+    <div className="relative z-[2] flex min-w-0 flex-col border-l border-[var(--wby-divider)] px-[26px] pb-2.5 pt-4">
       <div
-        ref={readoutRef}
-        aria-live="polite"
-        className={cn(
-          "grid min-h-[38px] gap-[3px] border-b border-[rgba(var(--wby-ink),.12)] px-6 pb-3 pt-1.5 max-[720px]:px-[18px] max-[720px]:pb-2.5 max-[720px]:pt-1",
-          dimClassName
-        )}
+        ref={plotRef}
+        className="relative flex flex-1 flex-col justify-between pt-[35px]"
       >
-        {shown && (
-          <>
-            <b className="flex min-w-0 items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-medium leading-[1.3] text-[rgba(var(--wby-ink),.94)]">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          {position &&
+            years.map((year) => (
               <i
-                className="size-[7px] shrink-0 rounded-full"
-                style={{ background: KIND_COLOR[shown.kind] }}
+                key={year}
+                className="absolute inset-y-0 border-l border-[rgba(var(--wby-ink),.07)]"
+                style={{ left: percent(position(year)) }}
               />
-              <span className="truncate">{t(shown.headlineKey)}</span>
-            </b>
-            <span className="truncate pl-[15px] text-[11px] leading-[1.3] text-[rgba(var(--wby-ink),.55)]">
-              {t("worldByYearLaneReadout", {
-                kind: kindLabel(shown),
-                date: formatDate(shown.median),
-                range: percentileRange(shown),
-                percent: formatProbability(
-                  probabilityByEndOf(settledYear, shown)
-                ),
-                year: String(settledYear),
-              })}
-            </span>
-          </>
+            ))}
+          {sizes && (
+            <i
+              className="absolute bottom-0 top-5 border-l-[1.25px] border-dashed border-[rgba(var(--wby-ink),.3)]"
+              style={{ left: todayX }}
+            />
+          )}
+          <b
+            ref={pillRef}
+            className={cn("absolute top-[11px] z-[2]", TODAY_PILL_CLASSNAME)}
+            style={{ left: pillLeft }}
+          >
+            {t("worldByYearToday")}
+          </b>
+        </div>
+        {lanes.map(({ question, partnerIndex, linkedAdoption }, i) => {
+          const lane = geometry[i];
+          const active = i === activeIndex;
+          const color = KIND_COLOR[question.kind];
+          const label = t(question.headlineKey);
+          return (
+            <button
+              key={question.id}
+              ref={(el) => {
+                laneRefs.current[i] = el;
+              }}
+              type="button"
+              aria-label={t("worldByYearOpenForecastNamed", { title: label })}
+              onPointerDown={(event) => {
+                touchRef.current = event.pointerType !== "mouse";
+              }}
+              // Not pointerenter, which also fires when the page scrolls a
+              // lane under a pointer that is at rest.
+              onPointerMove={(event) => {
+                if (event.pointerType === "mouse" && !active) onSelect(i);
+              }}
+              onFocus={() => {
+                if (!touchRef.current) onSelect(i);
+              }}
+              onKeyDown={() => {
+                touchRef.current = false;
+              }}
+              onClick={(event) => {
+                onSelect(i);
+                // A finger shows the lane on the first tap and opens it on
+                // the second.
+                if (touchRef.current && event.detail > 0 && !active) return;
+                onOpen(question.id);
+              }}
+              className={cn(
+                "relative block w-full cursor-pointer appearance-none rounded-sm border-0 bg-transparent px-0 pb-1.5 text-left text-[14px] leading-[1.4] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)] motion-reduce:transition-none",
+                linkedAdoption ? "pt-0" : "pt-[5px]"
+              )}
+            >
+              <span
+                ref={(el) => {
+                  labelRefs.current[i] = el;
+                }}
+                className={cn(
+                  "inline-block max-w-full text-[13px] leading-[1.3] transition-colors duration-200 [baseline-source:last] motion-reduce:transition-none",
+                  active
+                    ? "text-[var(--wby-fg)]"
+                    : partnerIndex === activeIndex
+                      ? "text-[var(--wby-t1)]"
+                      : "text-[var(--wby-t2)]",
+                  lane?.fits && "whitespace-nowrap",
+                  lane?.elbow && "pl-5"
+                )}
+                style={lane?.fits ? { marginLeft: lane.labelLeft } : undefined}
+              >
+                {/* An unseen medium-weight copy shares the name's cell, so a
+                    wrapped name is as tall at rest as when its lane is shown.
+                    The name sits at the bottom of the cell, next to its bar. */}
+                <span
+                  data-label={label}
+                  className="grid after:invisible after:font-medium after:content-[attr(data-label)] after:[grid-area:1/1]"
+                >
+                  <span
+                    ref={(el) => {
+                      textRefs.current[i] = el;
+                    }}
+                    className={cn(
+                      "relative self-end justify-self-start [grid-area:1/1]",
+                      active && "font-medium",
+                      lane?.elbow && ELBOW_MARK
+                    )}
+                  >
+                    {label}
+                  </span>
+                </span>
+              </span>
+              <span className="relative block h-4">
+                {lane && (
+                  <>
+                    <i
+                      className={cn(
+                        "absolute top-1/2 -mt-[3px] h-1.5 min-w-2 rounded-[3px] transition-opacity duration-200 motion-reduce:transition-none",
+                        active ? "opacity-100" : "opacity-75",
+                        lane.open ? OPEN_BAR_MASK : DOT_GAP_MASK
+                      )}
+                      style={
+                        {
+                          left: percent(lane.from),
+                          width: percent(lane.to - lane.from),
+                          background: color,
+                          "--wby-mx": percent(
+                            (lane.median - lane.from) /
+                              Math.max(1e-6, lane.to - lane.from)
+                          ),
+                        } as CSSProperties
+                      }
+                    />
+                    <i
+                      className="absolute top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full"
+                      style={{ left: percent(lane.median), background: color }}
+                    />
+                  </>
+                )}
+              </span>
+            </button>
+          );
+        })}
+        {links.length > 0 && (
+          <svg
+            aria-hidden
+            className="pointer-events-none absolute inset-0 size-full overflow-visible"
+          >
+            {links.map((link) => (
+              <path
+                key={link.id}
+                d={link.d}
+                fill="none"
+                strokeWidth={1.5}
+                className={cn(
+                  "transition-[stroke] duration-200 motion-reduce:transition-none",
+                  link.active
+                    ? "[stroke:rgba(var(--wby-ink),.8)]"
+                    : "[stroke:rgba(var(--wby-ink),.4)]"
+                )}
+              />
+            ))}
+          </svg>
         )}
       </div>
       <div
-        ref={scrollerRef}
-        onScroll={onScrollerScroll}
-        className={cn(
-          "relative min-h-0 flex-[1_1_0] cursor-grab overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar [mask-image:linear-gradient(90deg,transparent,#000_14px,#000_calc(100%-30px),transparent)]",
-          grabbing && "cursor-grabbing select-none"
-        )}
+        aria-hidden
+        className="relative h-[30px] border-t-[1.5px] border-[rgba(var(--wby-ink),.28)] text-[11px] tabular-nums leading-[1.2] text-[var(--wby-t2)]"
       >
-        {scrollerHeight > 0 && (
-          <div
-            ref={plotRef}
-            onPointerDown={onPlotPointerDown}
-            onWheel={(event) => {
-              if (!event.deltaX || !event.deltaY) return;
-              pauseCoupling();
-              resumeCoupling();
-            }}
-            onPointerOver={(event) => {
-              if (scrubbing) return;
-              const lane = laneFromEvent(event.target);
-              if (lane != null) setHovered(lane);
-            }}
-            onPointerOut={(event) => {
-              const lane = laneFromEvent(event.target);
-              if (lane != null && laneFromEvent(event.relatedTarget) !== lane) {
-                setHovered(null);
-              }
-            }}
-            onClick={(event) => {
-              const lane = laneFromEvent(event.target);
-              if (lane != null) onSelect(lane);
-            }}
-            className="relative"
-            style={{ width }}
-          >
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-0 z-0"
-              style={{ bottom: g.axis - 14 }}
-            >
-              <i
-                className="absolute inset-y-0 left-0 w-0 border-l-[1.25px] border-dashed border-[rgba(var(--wby-ink),.22)]"
-                style={{ left: todayX }}
-              />
-              <i
+        <span ref={axisLabelRef} className="invisible absolute left-0 top-0">
+          {LANE_YEARS[0]}
+        </span>
+        {position &&
+          years.map((year, i) => {
+            const tick = ticks[i];
+            return (
+              <span
+                key={year}
                 className={cn(
-                  "absolute inset-y-0 left-0 w-0 border-l-[1.25px] border-[rgba(var(--wby-ink),.32)]",
-                  !scrubbing && "transition-transform duration-[180ms] ease-out"
+                  "absolute top-0 whitespace-nowrap pt-[9px] before:absolute before:top-0 before:h-[5px] before:border-l before:border-[rgba(var(--wby-ink),.4)] before:content-['']",
+                  tick?.align === "start" && "before:left-0",
+                  tick?.align === "center" &&
+                    "-translate-x-1/2 before:left-1/2",
+                  tick?.align === "end" && "-translate-x-full before:left-full",
+                  tick?.hidden && "text-transparent"
                 )}
-                style={{ transform: `translateX(${yearX.toFixed(1)}px)` }}
-              />
-            </div>
-            <div className="relative z-[1]" style={{ height: g.header }} />
-            <div
-              ref={lanesRef}
-              onScroll={onLanesScroll}
-              className="relative z-[1] overflow-y-auto overflow-x-hidden no-scrollbar [mask-image:linear-gradient(180deg,transparent_0,#000_18px,#000_calc(100%-14px),transparent)]"
-              style={{ height: windowHeight }}
-            >
-              <svg
-                role="img"
-                aria-label={lanesLabel}
-                width={width}
-                height={svgHeight}
-                viewBox={`0 0 ${width} ${svgHeight}`}
-                className="block overflow-visible"
+                style={{ left: percent(position(year)) }}
               >
-                <g className={dimClassName}>
-                  {statements.map((question, j) => {
-                    const [low, high] = quantileBounds(question);
-                    const x0 = laneX(g, low);
-                    const x1 = laneX(g, high);
-                    const xm = laneX(g, question.median);
-                    const active = j === focus.index;
-                    const likely = isLikelyByEndOf(settledYear, question);
-                    const color = KIND_COLOR[question.kind];
-                    return (
-                      <g
-                        key={question.id}
-                        data-lane={j}
-                        transform={`translate(0 ${8 + j * g.rowHeight})`}
-                        className={cn(
-                          "group/lane cursor-pointer transition-opacity duration-200 ease-[ease]",
-                          active
-                            ? "opacity-100"
-                            : "opacity-50 hover:opacity-[.82]"
-                        )}
-                      >
-                        <rect
-                          x={0}
-                          y={-3}
-                          width={width}
-                          height={g.rowHeight}
-                          fill="transparent"
-                        />
-                        <rect
-                          x={x0 - 6}
-                          y={0}
-                          width={x1 - x0 + 12}
-                          height={g.rowHeight - 4}
-                          fill="transparent"
-                        />
-                        <text
-                          ref={(el) => clampLabel(el, xm)}
-                          x={xm}
-                          y={13}
-                          textAnchor="middle"
-                          className={cn(
-                            "fill-[rgb(var(--wby-ink))] text-[13px]",
-                            active
-                              ? "font-medium [fill-opacity:.96]"
-                              : "[fill-opacity:.92] group-hover/lane:[fill-opacity:.9]"
-                          )}
-                        >
-                          {laneLabels[j]}
-                        </text>
-                        <rect
-                          x={x0}
-                          y={23}
-                          width={Math.max(8, x1 - x0)}
-                          height={6}
-                          rx={3}
-                          fill={color}
-                          className={cn(
-                            "transition-opacity duration-[250ms]",
-                            active ? "opacity-[.55]" : "opacity-40"
-                          )}
-                        />
-                        <circle cx={xm} cy={26} r={11} fill="transparent" />
-                        <circle
-                          cx={xm}
-                          cy={26}
-                          r={6}
-                          fill={likely ? color : "var(--wby-bg)"}
-                          stroke={color}
-                          strokeWidth={2.5}
-                          className="origin-center transition-transform duration-[180ms] ease-[ease] [filter:drop-shadow(0_0_0_var(--wby-bg))_drop-shadow(0_0_1.5px_var(--wby-bg))] [paint-order:stroke] [transform-box:fill-box] group-hover/lane:scale-[1.18]"
-                        />
-                      </g>
-                    );
-                  })}
-                </g>
-              </svg>
-            </div>
-            <svg
-              aria-hidden
-              width={width}
-              height={g.axis}
-              viewBox={`0 0 ${width} ${g.axis}`}
-              className="relative z-[1] block overflow-visible"
-            >
-              <g className={dimClassName}>
-                {Array.from(
-                  { length: LANE_END - LANE_START + 1 },
-                  (_, i) => LANE_START + i
-                ).map((tickYear) => {
-                  const x = laneX(g, tickYear);
-                  const major = tickYear % 5 === 0 || tickYear === LANE_START;
-                  const hidden =
-                    Math.abs(x - yearX) < 54 ||
-                    (showToday && Math.abs(x - todayX) < 48);
-                  return (
-                    <g key={tickYear}>
-                      <line
-                        x1={x}
-                        x2={x}
-                        y1={AXIS_Y}
-                        y2={AXIS_Y + (major ? 6 : 3)}
-                        stroke={`rgba(var(--wby-ink),${major ? 0.4 : 0.22})`}
-                      />
-                      {major && (
-                        <text
-                          x={x}
-                          y={AXIS_Y + 24}
-                          textAnchor={
-                            tickYear === LANE_START ? "start" : "middle"
-                          }
-                          className={cn(
-                            "fill-[rgb(var(--wby-ink))] text-[11px] tabular-nums transition-opacity duration-150 [fill-opacity:.45]",
-                            hidden && "opacity-0"
-                          )}
-                        >
-                          {tickYear}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-                <path
-                  d={`M${g.padLeft - 8} ${AXIS_Y} H${width - g.padRight + 22} M${width - g.padRight + 13} ${AXIS_Y - 7} L${width - g.padRight + 22} ${AXIS_Y} L${width - g.padRight + 13} ${AXIS_Y + 7}`}
-                  fill="none"
-                  stroke="rgba(var(--wby-ink),.28)"
-                  strokeWidth={1.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <text
-                  x={todayX}
-                  y={AXIS_Y + 24}
-                  textAnchor="middle"
-                  className={cn(
-                    "fill-[rgb(var(--wby-ink))] text-[11px] font-medium transition-opacity duration-150 [fill-opacity:.7]",
-                    !showToday && "opacity-0"
-                  )}
-                >
-                  {t("worldByYearToday")}
-                </text>
-              </g>
-              <g
-                className={cn(
-                  !scrubbing && "transition-transform duration-[180ms] ease-out"
-                )}
-                style={{ transform: `translateX(${yearX.toFixed(1)}px)` }}
-              >
-                <text
-                  x={0}
-                  y={AXIS_Y + 24}
-                  textAnchor="middle"
-                  className="fill-[var(--wby-year)] stroke-[color-mix(in_srgb,var(--wby-bg)_78%,transparent)] text-[11px] font-semibold tabular-nums [paint-order:stroke] [stroke-linejoin:round] [stroke-width:5px]"
-                >
-                  {year}
-                </text>
-              </g>
-              <defs>
-                {dotCutters.map((cutters, j) => {
-                  if (!cutters.length) return null;
-                  const x = axisDotXs[j] as number;
-                  return (
-                    <mask
-                      key={j}
-                      id={`${maskPrefix}-${j}`}
-                      maskUnits="userSpaceOnUse"
-                      x={x - DOT_MASK_HALF}
-                      y={AXIS_Y - DOT_MASK_HALF}
-                      width={DOT_MASK_HALF * 2}
-                      height={DOT_MASK_HALF * 2}
-                    >
-                      <rect
-                        x={x - DOT_MASK_HALF}
-                        y={AXIS_Y - DOT_MASK_HALF}
-                        width={DOT_MASK_HALF * 2}
-                        height={DOT_MASK_HALF * 2}
-                        fill="#fff"
-                      />
-                      {cutters.map((k) => (
-                        <circle
-                          key={k}
-                          cx={axisDotXs[k]}
-                          cy={AXIS_Y}
-                          r={
-                            k === hovered
-                              ? HOVERED_DOT_GAP_RADIUS
-                              : DOT_GAP_RADIUS
-                          }
-                          fill="#000"
-                        />
-                      ))}
-                    </mask>
-                  );
-                })}
-              </defs>
-              <g className={dimClassName}>
-                {statements
-                  .map((question, j) => {
-                    const visible = dotVisible[j];
-                    const x = axisDotXs[j] as number;
-                    const color = KIND_COLOR[question.kind];
-                    return (
-                      <g
-                        key={question.id}
-                        data-lane={j}
-                        className={cn(
-                          "group/dot cursor-pointer transition-opacity duration-200",
-                          visible
-                            ? "opacity-100"
-                            : "pointer-events-none opacity-0"
-                        )}
-                      >
-                        <circle cx={x} cy={AXIS_Y} r={7} fill="transparent" />
-                        <circle
-                          cx={x}
-                          cy={AXIS_Y}
-                          r={5}
-                          fill={
-                            isLikelyByEndOf(settledYear, question)
-                              ? color
-                              : "var(--wby-bg)"
-                          }
-                          stroke={color}
-                          strokeWidth={1.75}
-                          mask={
-                            dotCutters[j]?.length
-                              ? `url(#${maskPrefix}-${j})`
-                              : undefined
-                          }
-                          className="origin-center transition-transform duration-[180ms] [transform-box:fill-box] group-hover/dot:scale-[1.45]"
-                        />
-                      </g>
-                    );
-                  })
-                  .reverse()}
-              </g>
-            </svg>
-          </div>
-        )}
+                {year}
+              </span>
+            );
+          })}
       </div>
     </div>
   );

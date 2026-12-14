@@ -47,74 +47,6 @@ export type AuroraConfig = {
   headClearing: { width: number; radius: number };
 };
 
-export const HERO_AURORA: AuroraConfig = {
-  ribbons: [
-    {
-      color: [82, 207, 160],
-      y: 0.18,
-      amplitude: 0.07,
-      width: 0.26,
-      phase: 0,
-      speed: 0.143,
-      alpha: 0.55,
-    },
-    {
-      color: [90, 169, 242],
-      y: 0.26,
-      amplitude: 0.06,
-      width: 0.22,
-      phase: 2.1,
-      speed: 0.104,
-      alpha: 0.42,
-    },
-    {
-      color: [240, 140, 196],
-      y: 0.14,
-      amplitude: 0.05,
-      width: 0.18,
-      phase: 4.2,
-      speed: 0.169,
-      alpha: 0.32,
-    },
-    {
-      color: [140, 230, 200],
-      y: 0.34,
-      amplitude: 0.08,
-      width: 0.3,
-      phase: 1.3,
-      speed: 0.078,
-      alpha: 0.3,
-    },
-  ],
-  shape: {
-    offset: 0.01,
-    thickness: 1.05,
-    swing: 0.9,
-    edge: 0.48,
-    softness: 0.04,
-    wave: 0.3,
-    waveLength: 2.45,
-    drift: -1.05,
-    tilt: 0.24,
-    arc: -0.05,
-  },
-  pixel: {
-    size: 10,
-    levels: 2,
-    threshold: 0.18,
-    edgeWidth: 0.65,
-    noise: 0.25,
-    brightness: 0.7,
-    speed: 10,
-    flicker: 0,
-    ordered: true,
-  },
-  gain: 1.3 * 2.2,
-  phase: 0,
-  frameIntervalMs: 50,
-  headClearing: { width: 0.62, radius: 0.78 },
-};
-
 export const sectionAurora = (
   palette: [Rgb, Rgb, Rgb],
   index: number
@@ -184,7 +116,6 @@ export const BAYER_2 = [
 
 export const RESOLUTION = 0.2;
 export const CLOCK_RATE = 0.35;
-export const FROST_INTERVAL_MS = 400;
 export const SCROLL_HOLD_MS = 140;
 
 export const hash = (i: number, phase = 0) => {
