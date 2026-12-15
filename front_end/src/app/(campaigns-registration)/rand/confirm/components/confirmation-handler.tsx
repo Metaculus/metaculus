@@ -8,53 +8,104 @@ import { useEffect, useRef, useState } from "react";
 
 import { getAnalyticsCookieConsentGiven } from "@/app/(main)/components/cookies_banner";
 import { MetaculusMark } from "@/components/logos";
+import { usePublicSettings } from "@/contexts/public_settings_context";
 import { trackTournamentRegistration } from "@/utils/analytics";
-import { safeSessionStorage } from "@/utils/core/storage";
 
-import { confirmEmailRegistration } from "../../actions";
+import {
+  confirmEmailRegistration,
+  type ConfirmationResult,
+} from "../../actions";
 
 type ConfirmationState = "loading" | "success" | "error" | "invalid";
+type ConfirmationReceipt = {
+  id: string;
+  status: "pending" | "confirmed";
+};
 
-const CONFIRMATION_STORAGE_KEY = "rand-registration-confirmation";
+const CONFIRMATION_HISTORY_KEY = "rand-registration-confirmation";
+const handledConfirmations = new Set<string>();
 
-function trackConfirmationAfterGtmStarts() {
+function readConfirmation(): ConfirmationReceipt | undefined {
+  const receipt = window.history.state?.[CONFIRMATION_HISTORY_KEY];
+
+  if (
+    typeof receipt?.id === "string" &&
+    (receipt.status === "pending" || receipt.status === "confirmed")
+  ) {
+    return receipt;
+  }
+}
+
+function storeConfirmation(confirmation: ConfirmationReceipt): boolean {
+  try {
+    window.history.replaceState(
+      { ...window.history.state, [CONFIRMATION_HISTORY_KEY]: confirmation },
+      "",
+      window.location.pathname
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function trackConfirmationWhenPixelIsReady(confirmation: ConfirmationReceipt) {
   const observer = new MutationObserver(trackWhenReady);
-  observer.observe(document.body, { childList: true });
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
   trackWhenReady();
   return () => observer.disconnect();
 
   function trackWhenReady() {
-    // Queue the conversion after GTM's initial page view so the base tag runs first.
-    const gtmStarted = window.dataLayer?.some(
-      (entry) =>
-        typeof entry === "object" && entry !== null && "gtm.start" in entry
-    );
-    if (!gtmStarted) return;
+    // The base tag defines twq after the container starts processing events.
+    if (typeof Reflect.get(window, "twq") !== "function") return;
 
     observer.disconnect();
-    safeSessionStorage.setItem(CONFIRMATION_STORAGE_KEY, "confirmed");
+    const current = readConfirmation();
+    if (
+      window.location.search ||
+      current?.id !== confirmation.id ||
+      current.status !== "pending" ||
+      handledConfirmations.has(confirmation.id)
+    ) {
+      return;
+    }
+
+    handledConfirmations.add(confirmation.id);
+    storeConfirmation({ ...confirmation, status: "confirmed" });
     trackTournamentRegistration("rand");
   }
 }
 
 export function ConfirmationHandler() {
+  const { PUBLIC_GTM_ID } = usePublicSettings();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const email = searchParams.get("email");
   const [state, setState] = useState<ConfirmationState>("loading");
   const [errorMessage, setErrorMessage] = useState<string>("");
-  const submittedToken = useRef<string | null>(null);
+  const submittedConfirmation = useRef<{
+    token: string;
+    email: string;
+    result: Promise<ConfirmationResult>;
+  } | null>(null);
+  const confirmedInDocument = useRef(false);
 
   useEffect(() => {
     if (!window.location.search) {
-      const confirmation = safeSessionStorage.getItem(CONFIRMATION_STORAGE_KEY);
-      if (confirmation === "confirmed" || confirmation === "pending") {
+      if (confirmedInDocument.current) return;
+
+      const confirmation = readConfirmation();
+      if (confirmation) {
         setState("success");
-        if (confirmation === "pending") {
-          if (getAnalyticsCookieConsentGiven() === "yes") {
-            return trackConfirmationAfterGtmStarts();
+        if (confirmation.status === "pending") {
+          if (PUBLIC_GTM_ID && getAnalyticsCookieConsentGiven() === "yes") {
+            return trackConfirmationWhenPixelIsReady(confirmation);
           }
-          safeSessionStorage.setItem(CONFIRMATION_STORAGE_KEY, "confirmed");
+          handledConfirmations.add(confirmation.id);
+          storeConfirmation({ ...confirmation, status: "confirmed" });
         }
         return;
       }
@@ -68,24 +119,40 @@ export function ConfirmationHandler() {
       return;
     }
 
-    if (submittedToken.current === token) return;
-    submittedToken.current = token;
+    let submission = submittedConfirmation.current;
+    if (submission?.token !== token || submission.email !== email) {
+      submission = {
+        token,
+        email,
+        result: confirmEmailRegistration(token, email),
+      };
+      submittedConfirmation.current = submission;
+    }
 
+    const confirmationResult = submission.result;
+    let active = true;
     const handleConfirmation = async () => {
       try {
-        const result = await confirmEmailRegistration(token, email);
+        const result = await confirmationResult;
+        if (!active) return;
+
         if (result.success) {
-          const confirmation =
-            getAnalyticsCookieConsentGiven() === "yes"
-              ? "pending"
-              : "confirmed";
-          safeSessionStorage.setItem(CONFIRMATION_STORAGE_KEY, confirmation);
-          if (
-            safeSessionStorage.getItem(CONFIRMATION_STORAGE_KEY) ===
-            confirmation
-          ) {
-            window.location.replace(window.location.pathname);
+          confirmedInDocument.current = true;
+          const confirmation: ConfirmationReceipt = {
+            id: crypto.randomUUID(),
+            status:
+              getAnalyticsCookieConsentGiven() === "yes"
+                ? "pending"
+                : "confirmed",
+          };
+          if (storeConfirmation(confirmation)) {
+            window.location.reload();
             return;
+          }
+          try {
+            window.history.replaceState(null, "", window.location.pathname);
+          } catch {
+            // A blocked history update must not turn confirmation into an error.
           }
           setState("success");
         } else {
@@ -95,13 +162,18 @@ export function ConfirmationHandler() {
           );
         }
       } catch {
+        if (!active) return;
+
         setState("error");
         setErrorMessage("An unexpected error occurred. Please try again.");
       }
     };
 
     handleConfirmation();
-  }, [token, email]);
+    return () => {
+      active = false;
+    };
+  }, [token, email, PUBLIC_GTM_ID]);
 
   return (
     <div className="flex w-full max-w-2xl flex-col items-center justify-center rounded-lg bg-white p-8 dark:bg-blue-100-dark md:p-12">
