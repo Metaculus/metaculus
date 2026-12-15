@@ -159,7 +159,6 @@ const AreaStrip: FC<Props> = ({ lanes, activeIndex }) => {
           if (!row) return null;
           const color = KIND_COLOR[question.kind];
           return (
-            // The faintest lane still has to stand 3:1 against the band.
             <g
               key={question.id}
               className={cn(
@@ -167,8 +166,8 @@ const AreaStrip: FC<Props> = ({ lanes, activeIndex }) => {
                 i === activeIndex
                   ? "opacity-100"
                   : i === partnerIndex
-                    ? "opacity-[.85] dark:opacity-80"
-                    : "opacity-70 dark:opacity-60"
+                    ? "opacity-60"
+                    : "opacity-30"
               )}
             >
               <rect

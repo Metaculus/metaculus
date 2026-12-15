@@ -6,12 +6,15 @@
 
 /* Section nav: the strips fill in once, left to right, when the row first
    comes into view. The classes are added after hydration, so the server HTML
-   shows the strips whole. */
+   shows the strips whole. Each cell appears at the end of its animation. The
+   jump is a keyframe, not steps(): Safari rounds some cells' final progress
+   to just under 1, and a step timing then leaves them hidden for good. */
 @keyframes wby-knock {
-  from {
+  0%,
+  99% {
     opacity: 0;
   }
-  to {
+  100% {
     opacity: 1;
   }
 }
@@ -21,7 +24,7 @@
 }
 
 .wby-strips-play .wby-strip rect {
-  animation: wby-knock 0.5s steps(1) both;
+  animation: wby-knock 0.5s linear both;
   animation-delay: calc(var(--x) * 35ms);
 }
 

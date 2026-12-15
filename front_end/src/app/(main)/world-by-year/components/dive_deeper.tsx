@@ -240,7 +240,7 @@ const DiveDeeperView: FC<ViewProps> = ({
         <span className="relative size-7 flex-none overflow-hidden rounded-[4px] max-[720px]:size-6">
           <SectionTile section={area} />
         </span>
-        <h3 className="m-0 min-w-0 flex-1 whitespace-nowrap text-[24px] font-normal leading-[1.1] tracking-[-0.005em] text-[var(--wby-fg)] max-[720px]:flex-initial max-[720px]:overflow-x-clip max-[720px]:text-ellipsis max-[720px]:text-[19px]">
+        <h3 className="m-0 min-w-0 flex-1 whitespace-nowrap text-[24px] font-normal leading-[1.1] tracking-[-0.005em] text-[var(--wby-fg)] max-[720px]:text-[19px]">
           {areaTitle}
         </h3>
         <span className="text-[11px] leading-[1.3] tracking-[.01em] text-[var(--wby-muted)] transition-opacity duration-200 group-data-[mini]/head:opacity-0 motion-reduce:transition-none max-[720px]:hidden">
@@ -254,11 +254,9 @@ const DiveDeeperView: FC<ViewProps> = ({
               : t("worldByYearDeepSourceSample"),
           })}
         </span>
-        {/* Reversed so that on a narrow phone the density, not the date, is
-            what wraps out of view; narrower still, the title gives way. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute right-5 top-1/2 flex -translate-y-1/2 flex-row-reverse items-center gap-x-2.5 whitespace-nowrap text-[12.5px] leading-[1.45] text-[var(--wby-t2)] opacity-0 transition-opacity duration-200 group-data-[mini]/head:opacity-100 motion-reduce:transition-none max-[960px]:right-[52px] max-[720px]:static max-[720px]:-mt-0.5 max-[720px]:h-[18px] max-[720px]:min-w-0 max-[720px]:flex-1 max-[720px]:translate-y-0 max-[720px]:flex-wrap max-[720px]:self-start max-[720px]:overflow-hidden max-[720px]:group-data-[mini]/head:min-w-min"
+          className="pointer-events-none absolute right-5 top-1/2 flex -translate-y-1/2 flex-row-reverse items-center gap-x-2.5 whitespace-nowrap text-[12.5px] leading-[1.45] text-[var(--wby-t2)] opacity-0 transition-opacity duration-200 group-data-[mini]/head:opacity-100 motion-reduce:transition-none max-[960px]:right-[52px] max-[720px]:hidden"
         >
           <span>
             {t.rich("worldByYearDeepMiniMedian", {
