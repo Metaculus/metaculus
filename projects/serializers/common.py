@@ -3,9 +3,11 @@ from collections import defaultdict
 from typing import Any, Callable, Iterable
 
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from posts.models import Post
 from projects.models import Project, ProjectUserPermission, ProjectIndex
 from projects.serializers.communities import CommunitySerializer
 from projects.services.cache import get_projects_questions_count_cached
@@ -49,6 +51,45 @@ class ProjectSerializer(serializers.ModelSerializer):
             "edited_at",
             "id",
         )
+
+
+class ProjectUpdateSerializer(ProjectSerializer):
+    # Fields that change how the project is treated across the site,
+    # which a project's own admin must not decide
+    STAFF_ONLY_FIELDS = (
+        "type",
+        "order",
+        "prize_pool",
+        "bot_leaderboard_status",
+        "show_on_homepage",
+        "show_on_services_page",
+    )
+
+    def validate(self, attrs: dict):
+        if self.context["user"].is_staff:
+            return attrs
+
+        errors = {
+            field: _("Only staff can change this field")
+            for field in self.STAFF_ONLY_FIELDS
+            if field in attrs and attrs[field] != getattr(self.instance, field)
+        }
+
+        # Same rule as communities: normal visibility puts the project's
+        # posts into the main feed
+        visibility = attrs.get("visibility", self.instance.visibility)
+        if (
+            visibility != self.instance.visibility
+            and visibility == Project.Visibility.NORMAL
+        ):
+            errors["visibility"] = _(
+                "Only staff can make a project part of the main feed"
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+        return attrs
 
 
 class LeaderboardTagSerializer(serializers.ModelSerializer):
@@ -182,8 +223,10 @@ def serialize_projects(
 
 
 def validate_categories(lookup_field: str, lookup_values: list):
-    categories = Project.objects.filter_category().filter(
-        **{f"{lookup_field}__in": lookup_values}
+    categories = (
+        Project.objects.filter_category()
+        .filter(**{f"{lookup_field}__in": lookup_values})
+        .only("id", "slug")
     )
     lookup_values_fetched = {getattr(obj, lookup_field) for obj in categories}
 
@@ -204,8 +247,10 @@ def validate_tournaments(lookup_values: list):
         else:
             slug_values.append(value)
 
-    tournaments = Project.objects.filter_tournament().filter(
-        Q(**{"slug__in": slug_values}) | Q(pk__in=id_values)
+    tournaments = (
+        Project.objects.filter_tournament()
+        .filter(Q(**{"slug__in": slug_values}) | Q(pk__in=id_values))
+        .only("id", "slug")
     )
 
     lookup_values_fetched = {obj.slug for obj in tournaments}
@@ -247,7 +292,9 @@ class ProjectUserSerializer(serializers.ModelSerializer):
 
 
 def serialize_index_data(index: ProjectIndex):
-    index_posts = index.post_weights.all()
+    index_posts = index.post_weights.filter(
+        post__in=Post.objects.filter_public().filter_published()
+    )
 
     if index.type == ProjectIndex.IndexType.MULTI_YEAR:
         data = get_multi_year_index_data(index)

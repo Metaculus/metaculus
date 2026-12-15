@@ -213,6 +213,38 @@ class TestPagination:
         }
 
 
+@pytest.mark.parametrize(
+    "sort",
+    [
+        "created_at",
+        "-created_at",
+        "-vote_score",
+        "-cmm_count",
+        "-key_factor_votes_score",
+    ],
+)
+def test_comments_list_accepts_supported_sort(sort, user1, anon_client):
+    post = factory_post(author=user1)
+    factory_comment(author=user1, on_post=post)
+
+    response = anon_client.get(f"/api/comments/?post={post.pk}&sort={sort}")
+
+    assert response.status_code == 200
+    assert len(response.data["results"]) == 1
+
+
+@pytest.mark.parametrize(
+    "sort", ["author__email", "-author__last_login", "author__password", "nope"]
+)
+def test_comments_list_rejects_other_sort_fields(sort, user1, anon_client):
+    post = factory_post(author=user1)
+    factory_comment(author=user1, on_post=post)
+
+    response = anon_client.get(f"/api/comments/?post={post.pk}&sort={sort}")
+
+    assert response.status_code == 400
+
+
 def test_get_comments_feed_permissions(user1, user2):
     private_post = factory_post(
         author=user2,
@@ -273,6 +305,40 @@ def test_upvote_own_comment(user1, user2, user2_client, user1_client):
     assert response.status_code == 200
 
 
+class TestCommentTogglePin:
+    def test_project_admin_pins_public_comment(self, user1, user2, user2_client):
+        project = factory_project(override_permissions={user2.id: "admin"})
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(author=user1, on_post=post, text_original="Public")
+
+        response = user2_client.post(
+            f"/api/comments/{comment.pk}/toggle-pin/", {"pin": True}, format="json"
+        )
+
+        assert response.status_code == 200
+        assert response.data["text"] == "Public"
+        comment.refresh_from_db()
+        assert comment.is_pinned
+
+    def test_project_admin_cannot_read_private_comment_of_another_user(
+        self, user1, user2, user2_client
+    ):
+        project = factory_project(override_permissions={user2.id: "admin"})
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(
+            author=user1, on_post=post, text_original="Private note", is_private=True
+        )
+
+        response = user2_client.post(
+            f"/api/comments/{comment.pk}/toggle-pin/", {"pin": True}, format="json"
+        )
+
+        assert response.status_code == 403
+        assert "Private note" not in str(response.data)
+        comment.refresh_from_db()
+        assert not comment.is_pinned
+
+
 class TestCommentDelete:
     def test_author_can_delete_own_comment(self, user1, user1_client):
         post = factory_post(author=user1)
@@ -323,6 +389,49 @@ class TestCommentDelete:
         assert response.status_code in (401, 403)
         comment.refresh_from_db()
         assert comment.is_soft_deleted is False
+
+
+class TestCommentReport:
+    @pytest.fixture()
+    def comment(self, user1):
+        return factory_comment(author=user1, on_post=factory_post(author=user1))
+
+    @pytest.mark.parametrize(
+        "reason,expected_label",
+        [
+            ("spam", "Spam"),
+            ("violation", "Community guidelines violation"),
+            ("ai_generated", "AI-generated content"),
+        ],
+    )
+    def test_report_reasons(
+        self, mocker, comment, user2_client, reason, expected_label
+    ):
+        send_email = mocker.patch(
+            "notifications.services.send_notification_email_with_template"
+        )
+
+        response = user2_client.post(
+            reverse("comment-report", kwargs={"pk": comment.pk}), {"reason": reason}
+        )
+
+        assert response.status_code == 204
+        send_email.assert_called_once()
+        params = send_email.call_args.kwargs["context"]["params"]
+        assert params["reason"] == expected_label
+
+    def test_invalid_reason(self, mocker, comment, user2_client):
+        send_email = mocker.patch(
+            "notifications.services.send_notification_email_with_template"
+        )
+
+        response = user2_client.post(
+            reverse("comment-report", kwargs={"pk": comment.pk}),
+            {"reason": "not_a_reason"},
+        )
+
+        assert response.status_code == 400
+        send_email.assert_not_called()
 
 
 class TestCommentCreation:
@@ -1083,7 +1192,9 @@ class TestPublishProjectBotComments:
         )
         return factory_post(question=question, default_project=project)
 
-    def test_publishes_bot_private_comments_with_revealed_cp(self, staff_client, user1):
+    def test_publishes_bot_private_comments_with_revealed_cp(
+        self, transactional_db, staff_client, user1, await_queue
+    ):
         project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
         other_project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
         bot = factory_user(username="bot", is_bot=True)
@@ -1111,8 +1222,13 @@ class TestPublishProjectBotComments:
             )
         )
 
-        assert response.status_code == 200
+        assert response.status_code == 202
         assert response.data == {"published_count": 1}
+
+        await_queue()
+
+        revealed_post.refresh_from_db()
+        assert revealed_post.comment_count == 1
         for comment in (
             bot_comment,
             human_comment,

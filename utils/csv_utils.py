@@ -1,12 +1,12 @@
 import csv
 import datetime
-import hashlib
 import io
 import zipfile
 
 import numpy as np
 from django.db.models import Q, QuerySet
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from coherence.models import AggregateCoherenceLink
 from comments.models import Comment, KeyFactor
@@ -31,6 +31,18 @@ from utils.the_math.formulas import (
     unscaled_location_to_scaled_location,
 )
 from utils.the_math.measures import percent_point_function
+
+
+def anonymize_user_id(user_id: int) -> str:
+    """
+    Stable reference to a user for anonymized exports. Keyed with the secret
+    key: user ids are small public integers, so a plain hash of one can be
+    reversed by hashing every id.
+    """
+
+    return salted_hmac(
+        "utils.csv_utils.anonymize_user_id", str(user_id), algorithm="sha256"
+    ).hexdigest()
 
 
 def export_all_data_for_questions(
@@ -242,10 +254,8 @@ def export_data_for_questions(
     if include_key_factors and question_ids:
         key_factors = (
             KeyFactor.objects.filter_active()
-            .filter(
-                comment__on_post__questions__id__in=question_ids,
-                comment__is_soft_deleted=False,
-            )
+            .filter_public_comments()
+            .filter(comment__on_post__questions__id__in=question_ids)
             .select_related(
                 "driver",
                 "base_rate",
@@ -256,9 +266,14 @@ def export_data_for_questions(
             )
             .order_by("created_at")
         )
-        aggregate_question_links = AggregateCoherenceLink.objects.filter(
-            Q(question1_id__in=question_ids) | Q(question2_id__in=question_ids)
-        ).select_related("question1__post", "question2__post")
+        # The other side of a link may be a question the user can't view
+        aggregate_question_links = (
+            AggregateCoherenceLink.objects.filter(
+                Q(question1_id__in=question_ids) | Q(question2_id__in=question_ids)
+            )
+            .filter_permission(user=user)
+            .select_related("question1__post", "question2__post")
+        )
     else:
         key_factors = None
         aggregate_question_links = None
@@ -376,12 +391,19 @@ def generate_data(
     #     key_factor_data - Only if key_factors given
     #     question_link_data - Only if aggregate_question_links given
     #     README.md - Always
-    username_dict = dict(User.objects.values_list("id", "username"))
-    is_bot_dict = dict(User.objects.values_list("id", "is_bot"))
     questions = questions.select_related("post", "post__default_project")
     question_ids = questions.values_list("id", flat=True)
     if not question_ids:
         return
+    user_ids = (
+        {forecast.author_id for forecast in user_forecasts or []}
+        | {comment.author_id for comment in comments or []}
+        | {score.user_id for score in scores or [] if score.user_id}
+        | {kf.comment.author_id for kf in key_factors or []}
+    )
+    users = User.objects.filter(id__in=user_ids).values_list("id", "username", "is_bot")
+    username_dict = {user_id: username for user_id, username, _ in users}
+    is_bot_dict = {user_id: is_bot for user_id, _, is_bot in users}
     # README md file
     readme_output = io.StringIO()
     readme_output.write(
@@ -630,10 +652,14 @@ def generate_data(
         readme_output.write(REPUTATION_COLUMNS_README)
         headers.extend(["Reputation Value", "Reputation Contribution", "Reputation"])
     forecast_writer.writerow(headers)
+    questions_by_id = {question.id: question for question in questions}
     for forecast in user_forecasts or []:
+        forecast.question = (
+            questions_by_id.get(forecast.question_id) or forecast.question
+        )
         row = [forecast.question_id]
         if anonymized:
-            row.append(hashlib.sha256(str(forecast.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(forecast.author_id))
         else:
             row.extend([forecast.author_id, username_dict[forecast.author_id]])
         row.extend(
@@ -688,6 +714,10 @@ def generate_data(
 
         forecast_writer.writerow(row)
     for aggregate_forecast in aggregate_forecasts or []:
+        aggregate_forecast.question = (
+            questions_by_id.get(aggregate_forecast.question_id)
+            or aggregate_forecast.question
+        )
         if aggregate_forecast.method == "geometric_mean":
             probability_yes = None
             probability_yes_per_category = aggregate_forecast.forecast_values
@@ -806,7 +836,7 @@ def generate_data(
     for comment in comments or []:
         row = [comment.on_post_id]
         if anonymized:
-            row.append(hashlib.sha256(str(comment.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(comment.author_id))
         else:
             row.extend([comment.author_id, username_dict[comment.author_id]])
         row.extend(
@@ -862,7 +892,7 @@ def generate_data(
         row = [score.question_id]
         if anonymized:
             row.append(
-                hashlib.sha256(str(score.user_id).encode()).hexdigest()
+                anonymize_user_id(score.user_id)
                 if score.user_id
                 else score.aggregation_method
             )
@@ -988,7 +1018,7 @@ def generate_data(
             kf.votes_score,
         ]
         if anonymized:
-            row.append(hashlib.sha256(str(kf.comment.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(kf.comment.author_id))
         else:
             row.extend([kf.comment.author_id, username_dict.get(kf.comment.author_id)])
 

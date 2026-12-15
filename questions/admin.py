@@ -22,6 +22,7 @@ from questions.models import (
     GroupOfQuestions,
     Forecast,
 )
+from questions.services.aggregate_cache import bump_version
 from questions.services.forecasts import rebuild_question_aggregations
 from questions.services.lifecycle import queue_reputation_refresh
 from questions.types import AggregationMethod
@@ -919,3 +920,11 @@ class AggregateForecastAdmin(admin.ModelAdmin):
         if "delete_selected" in actions:
             del actions["delete_selected"]
         return actions
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        bump_version(obj.question_id)
+
+    def delete_model(self, request, obj):
+        super().delete_model(request, obj)
+        bump_version(obj.question_id)

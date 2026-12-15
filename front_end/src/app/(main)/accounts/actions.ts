@@ -99,7 +99,6 @@ export async function signUpAction(
         email: validatedSignupData.email,
         username: validatedSignupData.username,
         password: validatedSignupData.password,
-        add_to_project: validatedSignupData.addToProject,
         campaign_key: validatedSignupData.campaignKey,
         campaign_data: validatedSignupData.campaignData,
         redirect_url: validatedSignupData.redirectUrl,
@@ -168,11 +167,10 @@ export async function LogOut() {
 
 export async function registerUserCampaignAction(
   key: string,
-  details: Record<string, unknown>,
-  addToProject?: number
+  details: Record<string, unknown>
 ): Promise<{ errors?: ApiErrorPayload | null }> {
   try {
-    await ServerProfileApi.registerUserCampaign(key, details, addToProject);
+    await ServerProfileApi.registerUserCampaign(key, details);
     return { errors: null };
   } catch (err: unknown) {
     return {

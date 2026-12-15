@@ -88,6 +88,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "utils.middlewares.HealthCheckMiddleware",
+    "utils.db_egress.DbEgressSamplingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -141,7 +142,11 @@ WSGI_APPLICATION = "metaculus_web.wsgi.application"
 
 DATABASES = {
     "default": {
-        **dj_database_url.config(conn_max_age=600, default="postgres:///metaculus"),
+        **dj_database_url.config(
+            conn_max_age=600,
+            default="postgres:///metaculus",
+            engine="utils.db_backend",
+        ),
     },
 }
 
@@ -417,11 +422,8 @@ STORAGES = {
 }
 MAX_UPLOAD_SIZE = 3 * 1024 * 1024  # 3 mb
 
-ITN_DB_MACHINE_SSH_ADDR = os.environ.get("ITN_DB_MACHINE_SSH_ADDR")
-ITN_DB_MACHINE_SSH_USER = os.environ.get("ITN_DB_MACHINE_SSH_USER")
-ITN_DB_MACHINE_SSH_KEY = os.environ.get("ITN_DB_MACHINE_SSH_KEY")
-ITN_DB_USER = os.environ.get("ITN_DB_USER")
-ITN_DB_PASSWORD = os.environ.get("ITN_DB_PASSWORD")
+ITN_API_URL = os.environ.get("ITN_API_URL")
+ITN_API_KEY = os.environ.get("ITN_API_KEY")
 
 AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME")
 AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID")
@@ -522,6 +524,9 @@ SHELL_PLUS_IMPORTS = [
     "import numpy as np",
     "from datetime import datetime, timedelta, timezone as dt_timezone",
 ]
+
+# Fraction of requests logging DB wire bytes per query shape, see utils/db_egress.py
+DB_EGRESS_SAMPLE_RATE = float(os.environ.get("DB_EGRESS_SAMPLE_RATE", 0))
 
 # Sentry config
 SENTRY_DNS = os.environ.get("SENTRY_DNS")
@@ -658,4 +663,9 @@ FUTUREEVAL_COMMENT_REMINDERS_SEND_EMAILS = (
 # questions.types.SHADOW_AGGREGATION_METHODS) without being shown to users
 SHADOW_AGGREGATIONS_ENABLED = (
     os.environ.get("SHADOW_AGGREGATIONS_ENABLED", "false").lower() == "true"
+)
+
+# Caches aggregate forecast rows in the default cache
+AGGREGATE_CACHE_ENABLED = (
+    os.environ.get("AGGREGATE_CACHE_ENABLED", "true").lower() == "true"
 )

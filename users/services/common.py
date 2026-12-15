@@ -12,8 +12,9 @@ from social_django.models import UserSocialAuth
 
 from authentication.jwt_session import credential_lock, revoke_all_user_tokens
 from authentication.models import ApiKey
-from comments.models import Comment
+from comments.models import Comment, KeyFactor
 from comments.services.common import soft_delete_comment
+from comments.services.key_factors.deletion import delete_key_factors
 from notifications.constants import MailingTags
 from posts.models import Post
 from posts.services.common import get_post_permission_for_user
@@ -21,7 +22,7 @@ from posts.services.subscriptions import (
     disable_global_cp_reminders,
     enable_global_cp_reminders,
 )
-from projects.models import Project, ProjectUserPermission
+from projects.models import ProjectUserPermission
 from projects.permissions import ObjectPermission
 from users.models import User, UserCampaignRegistration
 from users.serializers import UserPrivateSerializer
@@ -204,20 +205,11 @@ def user_unsubscribe_tags(user: User, tags: list[str]) -> None:
     user.unsubscribed_mailing_tags = tags
 
 
-def register_user_to_campaign(
-    user: User, campaign_key: str, campaign_data: dict, project: Project
-):
+def register_user_to_campaign(user: User, campaign_key: str, campaign_data: dict):
     try:
         UserCampaignRegistration.objects.create(
             user=user, key=campaign_key, details=campaign_data
         )
-        if project is not None:
-            if project.default_permission is None:
-                raise ValidationError("Cannot add user to a private project")
-
-            ProjectUserPermission.objects.create(
-                user=user, project=project, permission=ObjectPermission.FORECASTER
-            )
 
         if settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR is not None:
             [key, url] = settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR.split(
@@ -310,7 +302,9 @@ def clean_user_data_delete(user: User) -> None:
     user.save()
 
     # Comments
-    user.comment_set.filter(is_private=True).delete()
+    private_comments = user.comment_set.filter(is_private=True)
+    delete_key_factors(KeyFactor.objects.filter(comment__in=private_comments))
+    private_comments.delete()
     # don't touch public comments
 
     # Token
@@ -320,6 +314,9 @@ def clean_user_data_delete(user: User) -> None:
     UserSocialAuth.objects.filter(user=user).delete()
 
     def hard_delete_post(post: Post):
+        delete_key_factors(
+            KeyFactor.objects.filter(Q(comment__on_post=post) | Q(question__post=post))
+        )
         if question := post.question:
             question.delete()
         if group_of_questions := post.group_of_questions:

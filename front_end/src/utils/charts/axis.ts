@@ -368,7 +368,7 @@ export function generateTimestampXScale(
         return format(fromUnixTime(x));
       }
 
-      if (index % Math.max(1, Math.floor(ticks.length / maxTicks)) !== 0) {
+      if (index % Math.max(1, Math.ceil(ticks.length / maxTicks)) !== 0) {
         return "";
       }
 
