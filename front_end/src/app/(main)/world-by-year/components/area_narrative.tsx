@@ -6,7 +6,8 @@ import { FC } from "react";
 import cn from "@/utils/core/cn";
 
 import { useWorldFormatters } from "./use_world_formatters";
-import { Period, periodLabel } from "../helpers/area_section";
+import { Period } from "../helpers/area_section";
+import { yearRange } from "../helpers/forecast";
 
 type Props = {
   periods: Period[];
@@ -25,7 +26,7 @@ const AreaNarrative: FC<Props> = ({ periods }) => {
           className={cn("max-w-[720px] text-[var(--wby-fg2)]", i > 0 && "mt-6")}
         >
           <h3 className="m-0 text-[20px] font-normal tabular-nums leading-[1.15] tracking-[-0.005em] text-[var(--wby-year)]">
-            {periodLabel(period)}
+            {yearRange(period.from, period.to)}
           </h3>
           <p className="mb-0 mt-2 text-[17px] leading-[1.6] tracking-[-0.005em] [text-wrap:pretty]">
             {period.textKeys.map((key) => t(key)).join(sentenceGap)}

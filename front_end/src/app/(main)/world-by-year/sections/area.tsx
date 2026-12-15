@@ -28,6 +28,7 @@ import SwimlaneChart from "../components/swimlane_chart";
 import {
   AREA_GLASS_CLASSNAME,
   AREA_GLASS_VEIL_CLASSNAME,
+  FOCUS_RING_CLASSNAME,
   WORLD_BY_YEAR_THEME_CLASSNAME,
 } from "../components/theme";
 import { useWorldData } from "../components/world_data_provider";
@@ -38,12 +39,12 @@ import {
 } from "../data/area_sections";
 import { AREA_TITLE_KEYS, WorldArea } from "../data/questions";
 import {
+  areaLanes,
   earliestQuestions,
-  lanesFor,
   periodsFor,
-  statementsFor,
 } from "../helpers/area_section";
 import { sectionAurora } from "../helpers/aurora_effect";
+import { scrollToSection } from "../helpers/dom";
 import { drawGlass } from "../helpers/glass";
 
 export function AreaSection({ area }: { area: WorldArea }) {
@@ -66,10 +67,7 @@ export function AreaSection({ area }: { area: WorldArea }) {
 
   // The deck, the lanes, the phone's cards and strip and the jump from the
   // hero all step through the lanes in the order they are shown.
-  const lanes = useMemo(
-    () => lanesFor(statementsFor(questions, area)),
-    [questions, area]
-  );
+  const lanes = useMemo(() => areaLanes(questions, area), [questions, area]);
   const statements = useMemo(() => lanes.map((lane) => lane.question), [lanes]);
   const periods = useMemo(
     () => periodsFor(questions, area, copy),
@@ -102,14 +100,8 @@ export function AreaSection({ area }: { area: WorldArea }) {
   }
 
   useEffect(() => {
-    if (!jumpTarget || jumpIndex < 0) return;
-    sectionRef.current?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-      block: "start",
-    });
-    headRef.current?.focus({ preventScroll: true });
+    if (!jumpTarget || jumpIndex < 0 || !sectionRef.current) return;
+    scrollToSection(sectionRef.current);
   }, [jumpTarget, jumpIndex]);
 
   // Each band frame repaints the glass of the desktop box and of the phone's
@@ -139,6 +131,12 @@ export function AreaSection({ area }: { area: WorldArea }) {
       ref={sectionRef}
       id={`wby-${area}`}
       data-wby-section={area}
+      style={
+        {
+          "--wby-p0": palette[0].join(","),
+          "--wby-p1": palette[1].join(","),
+        } as CSSProperties
+      }
       className={cn(
         WORLD_BY_YEAR_THEME_CLASSNAME,
         "scroll-mt-[calc(var(--top-chrome-height,3rem)+3rem)] overflow-x-clip bg-[var(--wby-bg)] font-sans text-[14px] text-[var(--wby-fg3)]"
@@ -173,7 +171,10 @@ export function AreaSection({ area }: { area: WorldArea }) {
                   type="button"
                   aria-label={diveDeeperAll}
                   onClick={() => openDiveDeeper({ area })}
-                  className="inline-flex cursor-pointer items-center gap-[3px] whitespace-nowrap rounded-full border border-[rgba(var(--wby-ink),.22)] bg-[var(--wby-card)] px-[9px] py-[5px] text-[12px] font-medium text-[var(--wby-t1)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)]"
+                  className={cn(
+                    FOCUS_RING_CLASSNAME,
+                    "inline-flex cursor-pointer items-center gap-[3px] whitespace-nowrap rounded-full border border-[rgba(var(--wby-ink),.22)] bg-[var(--wby-card)] px-[9px] py-[5px] text-[12px] font-medium text-[var(--wby-t1)]"
+                  )}
                 >
                   {t("worldByYearDiveDeeper")}
                   <LongArrowIcon direction="right" className="ml-0.5 size-3" />
@@ -189,12 +190,6 @@ export function AreaSection({ area }: { area: WorldArea }) {
               onPointerLeave={() => {
                 pauseRef.current = false;
               }}
-              style={
-                {
-                  "--wby-p0": palette[0].join(","),
-                  "--wby-p1": palette[1].join(","),
-                } as CSSProperties
-              }
               className={cn(
                 AREA_GLASS_CLASSNAME,
                 "mt-8 grid grid-cols-[minmax(0,.78fr)_minmax(0,1.22fr)] rounded-[20px] max-[1100px]:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] max-[720px]:hidden"
@@ -227,7 +222,6 @@ export function AreaSection({ area }: { area: WorldArea }) {
               activeIndex={activeIndex}
               onActiveChange={setActiveIndex}
               areaTitle={title}
-              palette={palette}
               onOpen={openQuestion}
               bandRef={bandRef}
               paintGlassRef={paintCardsRef}
@@ -255,7 +249,10 @@ export function AreaSection({ area }: { area: WorldArea }) {
               <button
                 type="button"
                 onClick={() => openDiveDeeper({ area })}
-                className="mt-1 inline-flex cursor-pointer items-center gap-1 self-start whitespace-nowrap rounded-full border border-[var(--wby-line2)] bg-transparent px-3 py-[7px] text-[13px] font-medium text-[var(--wby-t1)] outline-none transition-colors duration-150 hover:bg-[var(--wby-card)] hover:text-[var(--wby-fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)]"
+                className={cn(
+                  FOCUS_RING_CLASSNAME,
+                  "mt-1 inline-flex cursor-pointer items-center gap-1 self-start whitespace-nowrap rounded-full border border-[var(--wby-line2)] bg-transparent px-3 py-[7px] text-[13px] font-medium text-[var(--wby-t1)] transition-colors duration-150 hover:bg-[var(--wby-card)] hover:text-[var(--wby-fg)]"
+                )}
               >
                 {diveDeeperAll}
                 <LongArrowIcon direction="right" className="size-[13px]" />

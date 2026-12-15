@@ -1,10 +1,13 @@
 import {
   AuroraConfig,
   BAYER_2,
-  cellHash,
   createNoiseTile,
+  GAIN,
   hash,
+  HEAD_CLEARING,
+  PIXEL,
   RESOLUTION,
+  SHAPE,
 } from "./aurora_effect";
 
 type ClearArea = {
@@ -31,7 +34,7 @@ export const createAuroraRenderer = (
   const [cells, cellsCtx] = makeCanvas(true);
   if (!ctx || !bandCtx || !maskCtx || !tinyCtx || !cellsCtx) return null;
   const noise = ctx.createPattern(createNoiseTile(), "repeat");
-  const { ribbons, shape, pixel } = config;
+  const { ribbons } = config;
   let width = 0;
   let height = 0;
   let scale = 0;
@@ -62,10 +65,10 @@ export const createAuroraRenderer = (
     const cols = Math.max(60, Math.round((w * 1.5) / 2));
     const colWidth = (w * 1.5) / cols;
     const x0 = -w * 0.25;
-    const gain = config.gain * (light ? 0.5 : 1);
+    const gain = GAIN * (light ? 0.5 : 1);
 
     ribbons.forEach((r, ri) => {
-      const amplitude = r.amplitude * shape.swing;
+      const amplitude = r.amplitude * SHAPE.swing;
       const rgb = `rgba(${r.color.join(",")},`;
       for (let i = 0; i <= cols; i++) {
         const q = hash(i * 7 + ri * 131, config.phase);
@@ -74,7 +77,7 @@ export const createAuroraRenderer = (
         const u = -0.25 + (1.5 * i) / cols;
         const center =
           r.y +
-          shape.offset +
+          SHAPE.offset +
           amplitude * Math.sin(u * 5.2 + t * r.speed * 2 + r.phase) +
           amplitude *
             0.5 *
@@ -82,7 +85,7 @@ export const createAuroraRenderer = (
         const thickness =
           r.width *
           (1 + 0.35 * Math.sin(u * 3.1 + t * r.speed * 1.4 + ri)) *
-          shape.thickness;
+          SHAPE.thickness;
         const bright =
           0.82 + 0.18 * Math.sin(u * 7.3 - t * r.speed * 2.6 + r.phase);
         const bottom = (center + thickness / 2) * h;
@@ -106,22 +109,22 @@ export const createAuroraRenderer = (
     maskCtx.clearRect(0, 0, w, h);
     const maskCols = Math.max(48, Math.round(w / 3));
     const maskColWidth = w / maskCols;
-    const drift = shape.drift * 3;
+    const drift = SHAPE.drift * 3;
     for (let i = 0; i <= maskCols; i++) {
       const u = i / maskCols;
-      const fq = shape.waveLength;
+      const fq = SHAPE.waveLength;
       const edge =
-        shape.edge +
-        shape.wave *
+        SHAPE.edge +
+        SHAPE.wave *
           (0.11 * Math.sin(u * 4.1 * fq - t * 0.21 * drift) +
             0.07 * Math.sin(u * 9.7 * fq - t * 0.16 * drift + 1.9) +
             0.05 * Math.sin(u * 17.3 * fq - t * 0.27 * drift + 0.6)) +
-        shape.tilt * (u - 0.5) +
-        shape.arc * (1 - 4 * (u - 0.5) * (u - 0.5));
+        SHAPE.tilt * (u - 0.5) +
+        SHAPE.arc * (1 - 4 * (u - 0.5) * (u - 0.5));
       const soft = Math.max(
         0.015,
-        shape.softness +
-          Math.min(0.08, shape.softness * 0.8) *
+        SHAPE.softness +
+          Math.min(0.08, SHAPE.softness * 0.8) *
             Math.sin(u * 6.3 - t * 0.13 + 2.4)
       );
       const gradient = maskCtx.createLinearGradient(
@@ -154,9 +157,9 @@ export const createAuroraRenderer = (
     ctx.drawImage(tiny, 0, 0, width, height);
   };
 
-  const drawPixels = (t: number, light: boolean) => {
-    const size = pixel.size;
-    const steps = pixel.levels - 1;
+  const drawPixels = (light: boolean) => {
+    const size = PIXEL.size;
+    const steps = PIXEL.levels - 1;
     const gridCols = Math.ceil(width / size);
     const gridRows = Math.ceil(height / size);
     cells.width = gridCols;
@@ -172,35 +175,23 @@ export const createAuroraRenderer = (
     // same while stalling the GPU on every cell.
     ctx.globalCompositeOperation = light ? "source-over" : "lighter";
     ctx.imageSmoothingEnabled = false;
-    const tick = Math.floor(t * pixel.speed);
     for (let y = 0; y < gridRows; y++) {
       const bayerRow = BAYER_2[y % 2] as number[];
       for (let x = 0; x < gridCols; x++) {
         const i = (y * gridCols + x) * 4;
         const a = (data[i + 3] as number) / 255;
         if (a <= 0.01) continue;
-        const v =
-          (pixel.edgeWidth < 1 ? Math.min(1, a / pixel.edgeWidth) : a) +
-          pixel.threshold;
-        const threshold = pixel.ordered
-          ? ((bayerRow[x % 2] as number) + 0.5) / 4
-          : cellHash(x, y, tick % 7);
-        const jitter = (cellHash(x, y, tick) - 0.5) * pixel.noise;
+        const v = Math.min(1, a / PIXEL.edgeWidth) + PIXEL.threshold;
+        const threshold = ((bayerRow[x % 2] as number) + 0.5) / 4;
         const level =
           Math.floor(
-            Math.max(
-              0,
-              Math.min(0.999, v + jitter + (threshold - 0.5) / steps)
-            ) *
+            Math.max(0, Math.min(0.999, v + (threshold - 0.5) / steps)) *
               steps +
               0.5
           ) / steps;
         if (level <= 0) continue;
-        if (pixel.flicker > 0 && cellHash(x, y, tick + 13) < pixel.flicker) {
-          continue;
-        }
         const cell = Math.max(1, Math.round(size * Math.max(0.35, level)));
-        ctx.fillStyle = `rgba(${data[i]},${data[i + 1]},${data[i + 2]},${Math.min(1, level * pixel.brightness).toFixed(2)})`;
+        ctx.fillStyle = `rgba(${data[i]},${data[i + 1]},${data[i + 2]},${Math.min(1, level * PIXEL.brightness).toFixed(2)})`;
         ctx.fillRect(
           x * size + (size - cell) / 2,
           y * size + (size - cell) / 2,
@@ -214,7 +205,7 @@ export const createAuroraRenderer = (
 
   // Lifts the band softly behind the headline so the type keeps contrast.
   const clearBehind = (area: ClearArea) => {
-    const w = Math.min(area.width * config.headClearing.width, width * 0.6);
+    const w = Math.min(area.width * HEAD_CLEARING.width, width * 0.6);
     const h = area.height;
     const cx = area.left + w * 0.45;
     const cy = area.top + h * 0.55;
@@ -224,7 +215,7 @@ export const createAuroraRenderer = (
       0,
       cx,
       cy,
-      Math.max(w, h) * config.headClearing.radius
+      Math.max(w, h) * HEAD_CLEARING.radius
     );
     gradient.addColorStop(0, "rgba(0,0,0,0.56)");
     gradient.addColorStop(0.55, "rgba(0,0,0,0.42)");
@@ -240,7 +231,7 @@ export const createAuroraRenderer = (
     drawBand(t, light);
     ctx.clearRect(0, 0, width, height);
     drawSoft();
-    drawPixels(t, light);
+    drawPixels(light);
     if (noise) {
       ctx.save();
       ctx.globalCompositeOperation = "source-atop";

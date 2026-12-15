@@ -6,9 +6,12 @@ import { FC } from "react";
 import cn from "@/utils/core/cn";
 
 import { LongArrowIcon } from "./icons";
+import { FOCUS_RING_CLASSNAME } from "./theme";
 
-const buttonClassName =
-  "inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--wby-line2)] bg-transparent px-3 text-[14px] text-[var(--wby-fg)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)] disabled:pointer-events-none disabled:opacity-30";
+const buttonClassName = cn(
+  FOCUS_RING_CLASSNAME,
+  "inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--wby-line2)] bg-transparent px-3 text-[14px] text-[var(--wby-fg)] disabled:pointer-events-none disabled:opacity-30"
+);
 
 type Props = {
   index: number;

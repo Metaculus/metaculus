@@ -12,16 +12,19 @@ import {
 
 import cn from "@/utils/core/cn";
 
-import { KIND_COLOR, TODAY_PILL_CLASSNAME } from "./theme";
+import LaneAxisRow from "./lane_axis";
 import {
-  axisTicks,
+  FOCUS_RING_CLASSNAME,
+  KIND_COLOR,
+  TODAY_PILL_CLASSNAME,
+} from "./theme";
+import {
   isOpenEnded,
   Lane,
-  LANE_YEARS,
-  laneScale,
+  laneAxis,
   pairLinkPath,
-  todayAsYear,
 } from "../helpers/area_section";
+import { todayToTheDay } from "../helpers/forecast";
 import { percent } from "../helpers/timeline_layout";
 
 // A linked adoption's name starts at least this far right of its capability's
@@ -74,7 +77,7 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
   const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const textRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const touchRef = useRef(false);
-  const [today] = useState(todayAsYear);
+  const [today] = useState(todayToTheDay);
   const [sizes, setSizes] = useState<Sizes | null>(null);
   const [barYs, setBarYs] = useState<number[]>([]);
   const laneCount = lanes.length;
@@ -125,13 +128,13 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
     return () => observer.disconnect();
   }, [measure]);
 
-  const todayX = sizes ? Math.round(sizes.pill / 2) : 0;
+  const axis = sizes && laneAxis(sizes, today);
   const width = sizes?.width ?? 0;
-  const position = sizes ? laneScale(width, todayX, today) : null;
 
   const geometry = lanes.map(
     ({ question, partnerIndex, linkedAdoption }, i) => {
-      if (!sizes || !position) return null;
+      if (!sizes || !axis) return null;
+      const { position } = axis;
       const from = position(question.p10);
       const open = isOpenEnded(question.p90);
       const to = open ? 1 : position(question.p90);
@@ -176,16 +179,6 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
     );
   }, [sizes, fitsKey, laneCount]);
 
-  const years = LANE_YEARS.filter((year) => year > today);
-  const ticks =
-    sizes && position
-      ? axisTicks(
-          years.map((year) => position(year) * width),
-          width,
-          sizes.axisLabel
-        )
-      : [];
-
   const links = lanes.flatMap(
     ({ question, partnerIndex, linkedAdoption }, i) => {
       if (linkedAdoption || partnerIndex == null) return [];
@@ -213,13 +206,6 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
     }
   );
 
-  const pillLeft = sizes
-    ? Math.max(
-        0,
-        Math.min(width - sizes.pill, Math.round(todayX + 0.6 - sizes.pill / 2))
-      )
-    : 0;
-
   return (
     <div className="relative z-[2] flex min-w-0 flex-col border-l border-[var(--wby-divider)] px-[26px] pb-2.5 pt-4">
       <div
@@ -227,24 +213,23 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
         className="relative flex flex-1 flex-col justify-between pt-[35px]"
       >
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          {position &&
-            years.map((year) => (
-              <i
-                key={year}
-                className="absolute inset-y-0 border-l border-[rgba(var(--wby-ink),.07)]"
-                style={{ left: percent(position(year)) }}
-              />
-            ))}
-          {sizes && (
+          {axis?.years.map((year) => (
+            <i
+              key={year}
+              className="absolute inset-y-0 border-l border-[rgba(var(--wby-ink),.07)]"
+              style={{ left: percent(axis.position(year)) }}
+            />
+          ))}
+          {axis && (
             <i
               className="absolute bottom-0 top-5 border-l-[1.25px] border-dashed border-[rgba(var(--wby-ink),.3)]"
-              style={{ left: todayX }}
+              style={{ left: axis.todayX }}
             />
           )}
           <b
             ref={pillRef}
             className={cn("absolute top-[11px] z-[2]", TODAY_PILL_CLASSNAME)}
-            style={{ left: pillLeft }}
+            style={{ left: axis?.pillLeft ?? 0 }}
           >
             {t("worldByYearToday")}
           </b>
@@ -284,7 +269,8 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
                 onOpen(question.id);
               }}
               className={cn(
-                "relative block w-full cursor-pointer appearance-none rounded-sm border-0 bg-transparent px-0 pb-1.5 text-left text-[14px] leading-[1.4] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)] motion-reduce:transition-none",
+                FOCUS_RING_CLASSNAME,
+                "relative block w-full cursor-pointer appearance-none rounded-sm border-0 bg-transparent px-0 pb-1.5 text-left text-[14px] leading-[1.4] motion-reduce:transition-none",
                 linkedAdoption ? "pt-0" : "pt-[5px]"
               )}
             >
@@ -378,34 +364,7 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
           </svg>
         )}
       </div>
-      <div
-        aria-hidden
-        className="relative h-[30px] border-t-[1.5px] border-[rgba(var(--wby-ink),.28)] text-[11px] tabular-nums leading-[1.2] text-[var(--wby-t2)]"
-      >
-        <span ref={axisLabelRef} className="invisible absolute left-0 top-0">
-          {LANE_YEARS[0]}
-        </span>
-        {position &&
-          years.map((year, i) => {
-            const tick = ticks[i];
-            return (
-              <span
-                key={year}
-                className={cn(
-                  "absolute top-0 whitespace-nowrap pt-[9px] before:absolute before:top-0 before:h-[5px] before:border-l before:border-[rgba(var(--wby-ink),.4)] before:content-['']",
-                  tick?.align === "start" && "before:left-0",
-                  tick?.align === "center" &&
-                    "-translate-x-1/2 before:left-1/2",
-                  tick?.align === "end" && "-translate-x-full before:left-full",
-                  tick?.hidden && "text-transparent"
-                )}
-                style={{ left: percent(position(year)) }}
-              >
-                {year}
-              </span>
-            );
-          })}
-      </div>
+      <LaneAxisRow axis={axis} labelRef={axisLabelRef} />
     </div>
   );
 };

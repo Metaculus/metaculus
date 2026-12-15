@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { FC } from "react";
 
 import { KIND_COLOR } from "./theme";
-import { QuestionKind } from "../data/questions";
+import { KIND_LABEL_KEYS, QuestionKind } from "../data/questions";
 
 const KindChip: FC<{ kind: QuestionKind }> = ({ kind }) => {
   const t = useTranslations();
@@ -16,9 +16,7 @@ const KindChip: FC<{ kind: QuestionKind }> = ({ kind }) => {
         className="size-[7px] shrink-0 rounded-[2px]"
         style={{ background: color }}
       />
-      <span style={{ color }}>
-        {t(kind === "cap" ? "worldByYearCapability" : "worldByYearAdoption")}
-      </span>
+      <span style={{ color }}>{t(KIND_LABEL_KEYS[kind])}</span>
     </span>
   );
 };

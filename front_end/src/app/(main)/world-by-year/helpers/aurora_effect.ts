@@ -10,41 +10,9 @@ type Ribbon = {
   alpha: number;
 };
 
-type AuroraShape = {
-  offset: number;
-  thickness: number;
-  swing: number;
-  edge: number;
-  softness: number;
-  wave: number;
-  waveLength: number;
-  drift: number;
-  tilt: number;
-  arc: number;
-};
-
-type PixelStyle = {
-  size: number;
-  levels: number;
-  threshold: number;
-  edgeWidth: number;
-  noise: number;
-  brightness: number;
-  speed: number;
-  flicker: number;
-  // Ordered (Bayer) thresholds give a regular checker edge; otherwise each
-  // cell gets a random threshold.
-  ordered: boolean;
-};
-
 export type AuroraConfig = {
   ribbons: Ribbon[];
-  shape: AuroraShape;
-  pixel: PixelStyle;
-  gain: number;
   phase: number;
-  frameIntervalMs: number;
-  headClearing: { width: number; radius: number };
 };
 
 export const sectionAurora = (
@@ -80,34 +48,32 @@ export const sectionAurora = (
       alpha: 0.42,
     },
   ],
-  shape: {
-    offset: 0.01,
-    thickness: 1.35,
-    swing: 0.8,
-    edge: 0.54,
-    softness: 0.2,
-    wave: 1.05,
-    waveLength: 1.35,
-    drift: -1,
-    tilt: -0.12,
-    arc: 0.17,
-  },
-  pixel: {
-    size: 10,
-    levels: 2,
-    threshold: 0.04,
-    edgeWidth: 0.1,
-    noise: 0,
-    brightness: 0.8,
-    speed: 1,
-    flicker: 0,
-    ordered: true,
-  },
-  gain: 1.5 * 2.2,
   phase: index * 37,
-  frameIntervalMs: 66,
-  headClearing: { width: 1.15, radius: 0.95 },
 });
+
+export const SHAPE = {
+  offset: 0.01,
+  thickness: 1.35,
+  swing: 0.8,
+  edge: 0.54,
+  softness: 0.2,
+  wave: 1.05,
+  waveLength: 1.35,
+  drift: -1,
+  tilt: -0.12,
+  arc: 0.17,
+};
+
+export const PIXEL = {
+  size: 10,
+  levels: 2,
+  threshold: 0.04,
+  edgeWidth: 0.1,
+  brightness: 0.8,
+};
+
+export const GAIN = 1.5 * 2.2;
+export const HEAD_CLEARING = { width: 1.15, radius: 0.95 };
 
 export const BAYER_2 = [
   [0, 2],
@@ -116,15 +82,11 @@ export const BAYER_2 = [
 
 export const RESOLUTION = 0.2;
 export const CLOCK_RATE = 0.35;
+export const FRAME_INTERVAL_MS = 66;
 export const SCROLL_HOLD_MS = 140;
 
 export const hash = (i: number, phase = 0) => {
   const v = Math.sin(i * 12.9898 + phase) * 43758.5453;
-  return v - Math.floor(v);
-};
-
-export const cellHash = (x: number, y: number, k: number) => {
-  const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453;
   return v - Math.floor(v);
 };
 

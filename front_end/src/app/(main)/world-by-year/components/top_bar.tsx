@@ -17,6 +17,7 @@ import SectionTile from "./section_tile";
 import { WORLD_BY_YEAR_THEME_CLASSNAME } from "./theme";
 import { AREA_ORDER } from "../data/area_sections";
 import { AREA_TITLE_KEYS, WorldArea } from "../data/questions";
+import { prefersReducedMotion } from "../helpers/dom";
 
 // How far below the bar the section under the title is read.
 const SECTION_PROBE_PX = 24;
@@ -159,7 +160,6 @@ export default function TopBar() {
     );
     const firstSection = sections[0];
     const firstTitle = firstSection?.querySelector("h2");
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let lastScrollY = window.scrollY;
     let frame = 0;
     const update = () => {
@@ -190,7 +190,7 @@ export default function TopBar() {
           : {
               section: nextSection,
               direction,
-              animate: nextShown && !reducedMotion.matches,
+              animate: nextShown && !prefersReducedMotion(),
             };
       });
     };

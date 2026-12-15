@@ -22,7 +22,11 @@ import MilestoneCard, { MilestoneFace } from "./milestone_card";
 import { KIND_COLOR, TODAY_PILL_CLASSNAME } from "./theme";
 import { useWorldFormatters } from "./use_world_formatters";
 import { useWorldData } from "./world_data_provider";
-import { AREA_TITLE_KEYS, WorldQuestion } from "../data/questions";
+import {
+  AREA_TITLE_KEYS,
+  KIND_LABEL_KEYS,
+  WorldQuestion,
+} from "../data/questions";
 import {
   buildMilestoneGroups,
   sortByMedian,
@@ -309,11 +313,6 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
 
   const fade = (index: number) =>
     (floating || litGroup != null) && litGroup !== index;
-  const kindLabel = (question: WorldQuestion) =>
-    t(
-      question.kind === "cap" ? "worldByYearCapability" : "worldByYearAdoption"
-    );
-
   const valueQuestion = picked ?? sorted[0];
   const hoverTop = lineY - HOVER_REACH.cap;
   const floatTop = {
@@ -470,9 +469,7 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
               }}
               className="absolute left-[calc(-1*min(30px,var(--wby-pad)_-_7px))] rotate-180 text-[11px] font-medium leading-none tracking-[.01em] [writing-mode:vertical-rl]"
             >
-              {t(
-                kind === "cap" ? "worldByYearCapability" : "worldByYearAdoption"
-              )}
+              {t(KIND_LABEL_KEYS[kind])}
             </span>
           ))}
           {floating && picked && (
@@ -518,7 +515,7 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
               valueQuestion &&
               t("worldByYearMilestoneValue", {
                 date: formatDate(valueQuestion.median),
-                kind: kindLabel(valueQuestion),
+                kind: t(KIND_LABEL_KEYS[valueQuestion.kind]),
                 area: t(AREA_TITLE_KEYS[valueQuestion.area]),
                 statement: t(valueQuestion.headlineKey),
               })

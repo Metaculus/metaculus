@@ -1,4 +1,4 @@
-import { linearPosition } from "./forecast";
+import { linearPosition, Point, toPath } from "./forecast";
 import { QuestionKind, WorldQuestion } from "../data/questions";
 
 export const CHART_WIDTH = 360;
@@ -9,8 +9,6 @@ export const LATE_SHARE = 0.75;
 export const PAIRS_IN_COPY = 10;
 
 export const BRACKET_SHARES = [0.25, HALF_SHARE, LATE_SHARE];
-
-type Point = [number, number];
 
 // One step per forecast crossing 50%, placed mid-way through that year.
 const buildSteps = (questions: WorldQuestion[], kind: QuestionKind) => {
@@ -41,9 +39,6 @@ const buildSteps = (questions: WorldQuestion[], kind: QuestionKind) => {
 
   return { points, yearAt };
 };
-
-const toPath = (points: Point[]) =>
-  "M" + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L");
 
 // The wait from the capability line to the adoption line at one height. x1
 // and x2 are fractions of the chart width, y is in chart units.

@@ -13,18 +13,12 @@ import { WorldQuestion } from "../data/questions";
 type Props = {
   question: WorldQuestion;
   className?: string;
-  labelClassName: string;
   valueClassName: string;
 };
 
 // Median date and forecaster count, shared by the forecast cards and the
 // forecast overlay.
-const ForecastMeta: FC<Props> = ({
-  question,
-  className,
-  labelClassName,
-  valueClassName,
-}) => {
+const ForecastMeta: FC<Props> = ({ question, className, valueClassName }) => {
   const t = useTranslations();
   const { formatDate, formatCount } = useWorldFormatters();
   const forecasters = formatCount(question.forecasters);
@@ -60,11 +54,22 @@ const ForecastMeta: FC<Props> = ({
   ];
 
   return (
-    <div className={className}>
+    <div
+      className={cn(
+        "grid grid-cols-2 gap-3 border-t border-[var(--wby-line)]",
+        className
+      )}
+    >
       {cells.map((cell) => (
         <div key={cell.label}>
-          <div className={cn("mb-0.5", labelClassName)}>{cell.label}</div>
-          <div className={cn("tabular-nums", valueClassName)}>{cell.value}</div>
+          <div className="mb-0.5 text-[11px] leading-[1.3] tracking-[.01em] text-[var(--wby-muted)]">
+            {cell.label}
+          </div>
+          <div
+            className={cn("tabular-nums text-[var(--wby-fg4)]", valueClassName)}
+          >
+            {cell.value}
+          </div>
         </div>
       ))}
     </div>

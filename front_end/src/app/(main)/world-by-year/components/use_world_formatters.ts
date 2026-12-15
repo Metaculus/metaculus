@@ -3,8 +3,7 @@
 import { useLocale } from "next-intl";
 import { useMemo } from "react";
 
-import { todayAsYear } from "../helpers/area_section";
-import { medianDate } from "../helpers/forecast";
+import { medianDate, todayToTheDay } from "../helpers/forecast";
 
 export const useWorldFormatters = () => {
   const locale = useLocale();
@@ -24,7 +23,7 @@ export const useWorldFormatters = () => {
       formatCount: (value: number) => count.format(value),
       // How long ago a fractional year was, in months and then in years.
       formatAge: (year: number) => {
-        const months = Math.round((todayAsYear() - year) * 12);
+        const months = Math.round((todayToTheDay() - year) * 12);
         if (months < 1) return thisMonth.format(0, "month");
         return months < 12
           ? age.format(-months, "month")

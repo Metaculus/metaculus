@@ -13,9 +13,8 @@ import {
   DISTRIBUTION_TICK,
   distributionCurve,
   isOpenEnded,
-  todayAsYear,
 } from "../helpers/area_section";
-import { YEAR_MAX } from "../helpers/forecast";
+import { todayToTheDay, YEAR_MAX } from "../helpers/forecast";
 
 // "Most likely" follows the median but stays this clear of the outer stops.
 const STOP_GAP = 8;
@@ -104,7 +103,7 @@ const ForecastDistribution: FC<Props> = ({ question }) => {
   // A forecast that began in the past is not said to start in a past year.
   const earlyYear = Math.max(
     Math.floor(question.p10),
-    Math.floor(todayAsYear())
+    Math.floor(todayToTheDay())
   );
   const lateYear = Math.max(earlyYear, Math.floor(question.p90));
 

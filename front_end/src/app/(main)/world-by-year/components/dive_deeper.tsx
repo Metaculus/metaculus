@@ -25,7 +25,11 @@ import ForecastMeta from "./forecast_meta";
 import { CloseIcon, LongArrowIcon } from "./icons";
 import KindChip from "./kind_chip";
 import SectionTile from "./section_tile";
-import { KIND_COLOR, WORLD_BY_YEAR_THEME_CLASSNAME } from "./theme";
+import {
+  FOCUS_RING_CLASSNAME,
+  KIND_COLOR,
+  WORLD_BY_YEAR_THEME_CLASSNAME,
+} from "./theme";
 import { useDrawerDrag } from "./use_drawer_drag";
 import { useForecastDetailNavigation } from "./use_forecast_detail_navigation";
 import { useWorldFormatters } from "./use_world_formatters";
@@ -33,8 +37,9 @@ import { useWorldData } from "./world_data_provider";
 import { AREA_SECTIONS } from "../data/area_sections";
 import { SAMPLE_QUESTION_DETAILS } from "../data/question_details";
 import { AREA_TITLE_KEYS, WorldArea, WorldQuestion } from "../data/questions";
-import { lanesFor, statementsFor } from "../helpers/area_section";
+import { areaLanes } from "../helpers/area_section";
 import { hasDetails, quartileRange } from "../helpers/dive_deeper";
+import { swallowNextClick } from "../helpers/dom";
 
 // From this width down to the phone drawer the list docks under the forecast,
 // three items tall.
@@ -55,8 +60,10 @@ const DiveDeeperContext = createContext<(target: DiveDeeperTarget) => void>(
 
 export const useDiveDeeper = () => useContext(DiveDeeperContext);
 
-const navClassName =
-  "grid size-8 cursor-pointer place-items-center self-center justify-self-center rounded-full border border-[rgba(var(--wby-ink),.18)] bg-[rgba(var(--wby-ink),.06)] text-[var(--wby-fg)] outline-none transition-[background-color,transform] duration-200 hover:scale-[1.06] hover:bg-[rgba(var(--wby-ink),.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)] disabled:pointer-events-none disabled:opacity-25 max-[720px]:hidden";
+const navClassName = cn(
+  FOCUS_RING_CLASSNAME,
+  "grid size-8 cursor-pointer place-items-center self-center justify-self-center rounded-full border border-[rgba(var(--wby-ink),.18)] bg-[rgba(var(--wby-ink),.06)] text-[var(--wby-fg)] transition-[background-color,transform] duration-200 hover:scale-[1.06] hover:bg-[rgba(var(--wby-ink),.14)] disabled:pointer-events-none disabled:opacity-25 max-[720px]:hidden"
+);
 
 // Keeps the active item in view; while the list is docked its heading is
 // sticky, so the item has to clear it too.
@@ -108,8 +115,7 @@ const DiveDeeperView: FC<ViewProps> = ({
   const { formatDate } = useWorldFormatters();
   const { questions: allQuestions } = useWorldData();
   const questions = useMemo(
-    () =>
-      lanesFor(statementsFor(allQuestions, area)).map((lane) => lane.question),
+    () => areaLanes(allQuestions, area).map((lane) => lane.question),
     [allQuestions, area]
   );
   const { index, direction, step, select, stageRef, cardRef, onKeyDown } =
@@ -174,10 +180,6 @@ const DiveDeeperView: FC<ViewProps> = ({
     const list = listRef.current;
     if (!list) return;
     let drag: { y: number; scrollTop: number; moved: boolean } | null = null;
-    const swallowClick = (event: MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-    };
     const onDown = (event: PointerEvent) => {
       if (
         event.pointerType !== "mouse" ||
@@ -206,15 +208,7 @@ const DiveDeeperView: FC<ViewProps> = ({
       drag = null;
       if (!moved) return;
       setGrabbing(false);
-      list.addEventListener("click", swallowClick, {
-        capture: true,
-        once: true,
-      });
-      setTimeout(
-        () =>
-          list.removeEventListener("click", swallowClick, { capture: true }),
-        0
-      );
+      swallowNextClick(list);
     };
     list.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
@@ -290,7 +284,10 @@ const DiveDeeperView: FC<ViewProps> = ({
         data-autofocus
         aria-label={t("close")}
         onClick={onClose}
-        className="absolute right-3 top-3 z-[2] grid size-7 cursor-pointer place-items-center rounded-full border border-[var(--wby-line2)] bg-transparent text-[var(--wby-t1)] outline-none hover:bg-[var(--wby-line)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)] max-[960px]:right-3.5 max-[960px]:top-4 max-[720px]:right-3"
+        className={cn(
+          FOCUS_RING_CLASSNAME,
+          "absolute right-3 top-3 z-[2] grid size-7 cursor-pointer place-items-center rounded-full border border-[var(--wby-line2)] bg-transparent text-[var(--wby-t1)] hover:bg-[var(--wby-line)] max-[960px]:right-3.5 max-[960px]:top-4 max-[720px]:right-3"
+        )}
       >
         <CloseIcon className="size-[13px]" />
       </button>
@@ -346,9 +343,8 @@ const DiveDeeperView: FC<ViewProps> = ({
           <div ref={figuresRef} className="mt-[22px] max-[720px]:mt-4">
             <ForecastMeta
               question={question}
-              className="grid grid-cols-2 gap-3 border-t border-[var(--wby-line)] pt-[18px] max-[720px]:pt-3.5"
-              labelClassName="text-[11px] leading-[1.3] tracking-[.01em] text-[var(--wby-muted)]"
-              valueClassName="text-[17px] text-[var(--wby-fg4)] max-[720px]:text-[16px]"
+              className="pt-[18px] max-[720px]:pt-3.5"
+              valueClassName="text-[17px] max-[720px]:text-[16px]"
             />
           </div>
           {reading && <DeepSections question={question} details={details} />}

@@ -7,10 +7,14 @@ import cn from "@/utils/core/cn";
 
 import { LongArrowIcon } from "../components/icons";
 import SectionStrip from "../components/section_strip";
-import { WORLD_BY_YEAR_THEME_CLASSNAME } from "../components/theme";
+import {
+  FOCUS_RING_CLASSNAME,
+  WORLD_BY_YEAR_THEME_CLASSNAME,
+} from "../components/theme";
 import { useWorldData } from "../components/world_data_provider";
 import { AREA_ORDER } from "../data/area_sections";
 import { AREA_TITLE_KEYS, WorldArea } from "../data/questions";
+import { prefersReducedMotion, scrollToSection } from "../helpers/dom";
 
 const STRIPS_IN_VIEW_SHARE = 0.35;
 
@@ -19,8 +23,10 @@ const STRIPS_IN_VIEW_SHARE = 0.35;
 const listClassName =
   "m-0 grid list-none grid-cols-5 gap-3 p-0 max-[1259px]:grid-cols-6 max-[720px]:gap-2";
 
-const cardClassName =
-  "group relative flex h-40 min-w-0 flex-col justify-between gap-3 rounded-lg border border-[var(--wby-line)] bg-[var(--wby-ground-card)] p-4 text-[var(--wby-fg)] no-underline outline-none [-webkit-tap-highlight-color:transparent] [transition:border-color_.15s_ease,box-shadow_.15s_ease,background-color_.15s_ease,transform_.12s_cubic-bezier(.23,1,.32,1)] hover:border-[var(--wby-line2)] hover:shadow-[0_6px_18px_rgba(44,73,105,.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)] active:scale-[.98] active:border-[var(--wby-line2)] active:bg-[color-mix(in_srgb,var(--wby-ground-card)_93%,rgb(var(--wby-ink)))] active:shadow-none motion-reduce:transition-none motion-reduce:active:scale-100 dark:hover:shadow-[0_6px_18px_rgba(0,0,0,.22)] dark:active:shadow-none max-[720px]:h-auto max-[720px]:min-h-24 max-[720px]:p-3";
+const cardClassName = cn(
+  FOCUS_RING_CLASSNAME,
+  "group relative flex h-40 min-w-0 flex-col justify-between gap-3 rounded-lg border border-[var(--wby-line)] bg-[var(--wby-ground-card)] p-4 text-[var(--wby-fg)] no-underline [-webkit-tap-highlight-color:transparent] [transition:border-color_.15s_ease,box-shadow_.15s_ease,background-color_.15s_ease,transform_.12s_cubic-bezier(.23,1,.32,1)] hover:border-[var(--wby-line2)] hover:shadow-[0_6px_18px_rgba(44,73,105,.1)] active:scale-[.98] active:border-[var(--wby-line2)] active:bg-[color-mix(in_srgb,var(--wby-ground-card)_93%,rgb(var(--wby-ink)))] active:shadow-none motion-reduce:transition-none motion-reduce:active:scale-100 dark:hover:shadow-[0_6px_18px_rgba(0,0,0,.22)] dark:active:shadow-none max-[720px]:h-auto max-[720px]:min-h-24 max-[720px]:p-3"
+);
 
 export function SectionNavSection() {
   const t = useTranslations();
@@ -38,7 +44,7 @@ export function SectionNavSection() {
     if (
       !list ||
       !("IntersectionObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      prefersReducedMotion()
     ) {
       return;
     }
@@ -72,13 +78,7 @@ export function SectionNavSection() {
     const section = document.getElementById(`wby-${area}`);
     if (!section) return;
     event.preventDefault();
-    section.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-      block: "start",
-    });
-    section.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    scrollToSection(section);
   };
 
   if (!areas.length) return null;

@@ -7,6 +7,7 @@ import cn from "@/utils/core/cn";
 
 import KindChip from "./kind_chip";
 import {
+  FOCUS_RING_CLASSNAME,
   GLASS_CARD_CLASSNAME,
   KIND_COLOR,
   TODAY_PILL_CLASSNAME,
@@ -90,7 +91,8 @@ const HeroPages: FC<Props> = ({ onJump, className }) => {
               onClick={() => onJump(question)}
               className={cn(
                 GLASS_CARD_CLASSNAME,
-                "relative flex min-w-0 flex-1 flex-col items-start rounded-[10px] px-4 pb-5 pt-4 text-left font-sans shadow-[0_8px_20px_var(--wby-glass-shadow)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)]",
+                FOCUS_RING_CLASSNAME,
+                "relative flex min-w-0 flex-1 flex-col items-start rounded-[10px] px-4 pb-5 pt-4 text-left font-sans shadow-[0_8px_20px_var(--wby-glass-shadow)]",
                 // In a deck that can be dragged the page shows the hand.
                 single ? "cursor-pointer" : "cursor-[inherit]"
               )}

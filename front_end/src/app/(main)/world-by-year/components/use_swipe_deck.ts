@@ -9,6 +9,8 @@ import {
   useRef,
 } from "react";
 
+import { prefersReducedMotion, swallowNextClick } from "../helpers/dom";
+
 const DRAG_START_PX = 4;
 const DRAG_STEP_PX = 40;
 // How long a released mouse drag is given to glide to its card where the
@@ -32,9 +34,6 @@ const stepOf = (deck: HTMLElement) => {
     ? second.offsetLeft - first.offsetLeft
     : 0;
 };
-
-const prefersReducedMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Options = {
   count: number;
@@ -101,10 +100,6 @@ export const useSwipeDeck = ({
     let drag: { x: number; scrollLeft: number; index: number } | null = null;
     let moved = false;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
-    const swallowClick = (event: MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-    };
     // Snapping stays off until the glide to the card is over, or the browser
     // would jump to the nearest card first.
     const settle = () => {
@@ -139,15 +134,7 @@ export const useSwipeDeck = ({
       drag = null;
       if (!moved) return;
       deck.removeAttribute("data-grabbing");
-      deck.addEventListener("click", swallowClick, {
-        capture: true,
-        once: true,
-      });
-      setTimeout(
-        () =>
-          deck.removeEventListener("click", swallowClick, { capture: true }),
-        0
-      );
+      swallowNextClick(deck);
       deck.addEventListener("scrollend", settle);
       settleTimer = setTimeout(settle, SETTLE_MS);
       scrollToCard(

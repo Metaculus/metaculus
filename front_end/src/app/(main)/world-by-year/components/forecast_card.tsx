@@ -55,9 +55,8 @@ const ForecastCard: FC<Props> = ({ question, copy, onOpen }) => {
       />
       <ForecastMeta
         question={question}
-        className="mt-3.5 grid grid-cols-2 gap-3 border-t border-[var(--wby-line)] pt-3"
-        labelClassName="text-[11px] leading-[1.3] tracking-[.01em] text-[var(--wby-muted)]"
-        valueClassName="text-[15px] text-[var(--wby-fg4)]"
+        className="mt-3.5 pt-3"
+        valueClassName="text-[15px]"
       />
     </article>
   );

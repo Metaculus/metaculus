@@ -5,17 +5,15 @@ import { FC, useId, useLayoutEffect, useRef, useState } from "react";
 
 import cn from "@/utils/core/cn";
 
+import LaneAxisRow from "./lane_axis";
 import { KIND_COLOR, TODAY_PILL_CLASSNAME } from "./theme";
 import {
-  axisTicks,
   isOpenEnded,
   Lane,
-  LANE_YEARS,
-  laneScale,
+  laneAxis,
   pairLinkPath,
-  todayAsYear,
 } from "../helpers/area_section";
-import { percent } from "../helpers/timeline_layout";
+import { todayToTheDay } from "../helpers/forecast";
 
 const ROW_HEIGHT = 13;
 const ROWS_TOP = 27;
@@ -44,7 +42,7 @@ const AreaStrip: FC<Props> = ({ lanes, activeIndex }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLElement>(null);
   const axisLabelRef = useRef<HTMLSpanElement>(null);
-  const [today] = useState(todayAsYear);
+  const [today] = useState(todayToTheDay);
   const [sizes, setSizes] = useState<Sizes | null>(null);
 
   useLayoutEffect(() => {
@@ -74,28 +72,12 @@ const AreaStrip: FC<Props> = ({ lanes, activeIndex }) => {
     return () => observer.disconnect();
   }, []);
 
-  const width = sizes?.width ?? 0;
   const height = ROWS_TOP + lanes.length * ROW_HEIGHT + ROWS_BOTTOM;
-  const todayX = sizes ? Math.round(sizes.pill / 2) : 0;
-  const position = sizes ? laneScale(width, todayX, today) : null;
-  const years = LANE_YEARS.filter((year) => year > today);
-  const ticks =
-    sizes && position
-      ? axisTicks(
-          years.map((year) => position(year) * width),
-          width,
-          sizes.axisLabel
-        )
-      : [];
-  const pillLeft = sizes
-    ? Math.max(
-        0,
-        Math.min(width - sizes.pill, Math.round(todayX + 0.6 - sizes.pill / 2))
-      )
-    : 0;
+  const axis = sizes && laneAxis(sizes, today);
 
-  const rows = position
+  const rows = axis
     ? lanes.map(({ question }, i) => {
+        const { width, position } = axis;
         const from = position(question.p10) * width;
         const open = isOpenEnded(question.p90);
         return {
@@ -123,24 +105,23 @@ const AreaStrip: FC<Props> = ({ lanes, activeIndex }) => {
             </linearGradient>
           ))}
         </defs>
-        {position &&
-          years.map((year) => {
-            const x = Math.round(position(year) * width) + 0.5;
-            return (
-              <line
-                key={year}
-                x1={x}
-                x2={x}
-                y1={GRID_TOP}
-                y2={height}
-                stroke="rgba(var(--wby-ink),.07)"
-              />
-            );
-          })}
-        {sizes && (
+        {axis?.years.map((year) => {
+          const x = Math.round(axis.position(year) * axis.width) + 0.5;
+          return (
+            <line
+              key={year}
+              x1={x}
+              x2={x}
+              y1={GRID_TOP}
+              y2={height}
+              stroke="rgba(var(--wby-ink),.07)"
+            />
+          );
+        })}
+        {axis && (
           <line
-            x1={todayX + 0.5}
-            x2={todayX + 0.5}
+            x1={axis.todayX + 0.5}
+            x2={axis.todayX + 0.5}
             y1={TODAY_LINE_TOP}
             y2={height}
             stroke="rgba(var(--wby-ink),.3)"
@@ -206,7 +187,7 @@ const AreaStrip: FC<Props> = ({ lanes, activeIndex }) => {
       <b
         ref={pillRef}
         className={cn("absolute top-0 z-[2]", TODAY_PILL_CLASSNAME)}
-        style={{ left: pillLeft }}
+        style={{ left: axis?.pillLeft ?? 0 }}
       >
         {t("worldByYearToday")}
       </b>
@@ -218,31 +199,7 @@ const AreaStrip: FC<Props> = ({ lanes, activeIndex }) => {
           })}
         </span>
       )}
-      <div className="relative h-[26px] border-t-[1.5px] border-[rgba(var(--wby-ink),.28)] text-[11px] tabular-nums leading-[1.2] text-[var(--wby-t2)]">
-        <span ref={axisLabelRef} className="invisible absolute left-0 top-0">
-          {LANE_YEARS[0]}
-        </span>
-        {position &&
-          years.map((year, i) => {
-            const tick = ticks[i];
-            return (
-              <span
-                key={year}
-                className={cn(
-                  "absolute top-0 whitespace-nowrap pt-[7px] before:absolute before:top-0 before:h-[5px] before:border-l before:border-[rgba(var(--wby-ink),.4)] before:content-['']",
-                  tick?.align === "start" && "before:left-0",
-                  tick?.align === "center" &&
-                    "-translate-x-1/2 before:left-1/2",
-                  tick?.align === "end" && "-translate-x-full before:left-full",
-                  tick?.hidden && "text-transparent"
-                )}
-                style={{ left: percent(position(year)) }}
-              >
-                {year}
-              </span>
-            );
-          })}
-      </div>
+      <LaneAxisRow axis={axis} labelRef={axisLabelRef} compact />
     </div>
   );
 };

@@ -4,7 +4,9 @@ import {
   DENSITY_STEPS,
   interpolate,
   linearPosition,
-  YEAR_MAX,
+  Point,
+  TIMELINE_END,
+  toPath,
   YEAR_MIN,
 } from "./forecast";
 import { AreaSectionCopy } from "../data/area_sections";
@@ -17,7 +19,7 @@ const FORECAST_CARD_COUNT = 3;
 const areaQuestions = (questions: WorldQuestion[], area: WorldArea) =>
   questions.filter((q) => q.area === area);
 
-export const statementsFor = (questions: WorldQuestion[], area: WorldArea) =>
+const statementsFor = (questions: WorldQuestion[], area: WorldArea) =>
   areaQuestions(questions, area).sort((a, b) => a.median - b.median);
 
 export type Period = { from: number; to: number; textKeys: MessageKey[] };
@@ -53,15 +55,12 @@ export const periodsFor = (
   years.forEach((year, i) =>
     periods.push({
       from: year,
-      to: (years[i + 1] ?? YEAR_MAX + 1) - 1,
+      to: (years[i + 1] ?? TIMELINE_END) - 1,
       textKeys: byYear.get(year) ?? [],
     })
   );
   return periods;
 };
-
-export const periodLabel = ({ from, to }: Period) =>
-  from === to ? String(from) : `${from}–${String(to).slice(2)}`;
 
 export const earliestQuestions = (
   questions: WorldQuestion[],
@@ -79,7 +78,7 @@ export type Lane = {
 // Date order, except that each adoption a capability links to (pairId) sits
 // right under that capability. A link only counts when both questions are in
 // the list, and a question is in one pair at most.
-export const lanesFor = (statements: WorldQuestion[]): Lane[] => {
+const lanesFor = (statements: WorldQuestion[]): Lane[] => {
   const byId = new Map(statements.map((q) => [q.id, q]));
   const adoptionOf = new Map<string, WorldQuestion>();
   const paired = new Set<string>();
@@ -113,27 +112,15 @@ export const lanesFor = (statements: WorldQuestion[]): Lane[] => {
   return lanes;
 };
 
-const LANE_START = 2026;
-// The area card's timeline stops at the end of YEAR_MAX.
-const TIMELINE_END = YEAR_MAX + 1;
+// An area's forecasts in the order the deck, the lanes, the phone's cards and
+// the overlay's list all step through them.
+export const areaLanes = (questions: WorldQuestion[], area: WorldArea) =>
+  lanesFor(statementsFor(questions, area));
+
 export const LANE_YEARS = [2030, 2035, 2040, 2045, 2050];
 
 // A forecast still open when the area card's timeline ends.
 export const isOpenEnded = (p90: number) => p90 >= TIMELINE_END;
-
-// The area card's lanes: an even scale that fits the chart, with today
-// `todayX` pixels in and the end of the timeline at the right edge. Returns
-// the position as a fraction of the chart's width.
-export const laneScale =
-  (width: number, todayX: number, today: number) => (t: number) =>
-    Math.max(
-      0,
-      Math.min(
-        1,
-        (todayX + ((t - today) * (width - todayX)) / (TIMELINE_END - today)) /
-          width
-      )
-    );
 
 // From under the capability's dot down to the adoption's bar: onto it, or
 // round a corner to whichever end of the bar is nearer.
@@ -157,7 +144,7 @@ const AXIS_LABEL_GAP = 8;
 
 // A year's label is centred on its tick, pulled inside at the chart's edges,
 // and left out when it would touch the one before it.
-export const axisTicks = (xs: number[], width: number, labelWidth: number) => {
+const axisTicks = (xs: number[], width: number, labelWidth: number) => {
   const placed: [number, number][] = [];
   return xs.map((x) => {
     let left = x - labelWidth / 2;
@@ -179,12 +166,49 @@ export const axisTicks = (xs: number[], width: number, labelWidth: number) => {
   });
 };
 
+export type LaneAxis = ReturnType<typeof laneAxis>;
+
+// The area card's lanes: an even scale that fits the chart, with today under
+// the middle of its pill and the end of the timeline at the right edge.
+// `position` is a date's place as a fraction of the chart's width.
+export const laneAxis = (
+  {
+    width,
+    pill,
+    axisLabel,
+  }: { width: number; pill: number; axisLabel: number },
+  today: number
+) => {
+  const todayX = Math.round(pill / 2);
+  const position = (t: number) =>
+    Math.max(
+      0,
+      Math.min(
+        1,
+        (todayX + ((t - today) * (width - todayX)) / (TIMELINE_END - today)) /
+          width
+      )
+    );
+  const years = LANE_YEARS.filter((year) => year > today);
+  return {
+    width,
+    todayX,
+    position,
+    years,
+    ticks: axisTicks(
+      years.map((year) => position(year) * width),
+      width,
+      axisLabel
+    ),
+    pillLeft: Math.max(
+      0,
+      Math.min(width - pill, Math.round(todayX + 0.6 - pill / 2))
+    ),
+  };
+};
+
 export const DENSITY_WIDTH = 350;
 export const DENSITY_HEIGHT = 28;
-
-type Point = [number, number];
-const toPath = (points: Point[]) =>
-  "M" + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L");
 
 const densityCache = new WeakMap<WorldQuestion, Point[]>();
 
@@ -192,7 +216,7 @@ const densityPoints = (question: WorldQuestion) => {
   const cached = densityCache.get(question);
   if (cached) return cached;
   const points = question.density.map((value, i): Point => {
-    const year = YEAR_MIN + ((YEAR_MAX + 1 - YEAR_MIN) * i) / DENSITY_STEPS;
+    const year = YEAR_MIN + ((TIMELINE_END - YEAR_MIN) * i) / DENSITY_STEPS;
     return [
       linearPosition(year) * DENSITY_WIDTH,
       DENSITY_HEIGHT - 1 - value * (DENSITY_HEIGHT - 4),
@@ -290,12 +314,4 @@ export const distributionCurve = (
     early: tick(p10),
     late: open ? null : tick(p90),
   };
-};
-
-export const todayAsYear = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const start = new Date(year, 0, 1).getTime();
-  const end = new Date(year + 1, 0, 1).getTime();
-  return Math.max(LANE_START, year + (now.getTime() - start) / (end - start));
 };

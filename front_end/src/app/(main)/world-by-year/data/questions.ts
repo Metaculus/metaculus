@@ -79,6 +79,11 @@ export const AREA_TITLE_KEYS: Record<WorldArea, keyof Messages> = {
   media: "worldByYearAreaMedia",
 };
 
+export const KIND_LABEL_KEYS: Record<QuestionKind, keyof Messages> = {
+  cap: "worldByYearCapability",
+  use: "worldByYearAdoption",
+};
+
 // The phone hero's pages: a hand-set sample that alternates the two kinds,
 // covers every area and spans the timeline. Empty it to pick by rule instead:
 // the first forecast of each of three groups per kind, as the narrow desktop

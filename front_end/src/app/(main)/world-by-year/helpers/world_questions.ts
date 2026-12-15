@@ -10,6 +10,7 @@ import {
   DENSITY_STEPS,
   interpolate,
   LIKELY_THRESHOLD,
+  TIMELINE_END,
   timestampToYear,
   YEAR_MAX,
   YEAR_MIN,
@@ -107,7 +108,7 @@ const summarize = ({ cdf, scaling, forecasters }: WorldForecast) => {
   const p75 = toYear(quartiles.upper75, 0.75);
   const p90 = toYear(quartiles.upper90, 0.9);
   const sampleDensity = densitySampler(cdf, scaling);
-  const density = sampleDensity(YEAR_MIN, YEAR_MAX + 1, DENSITY_STEPS);
+  const density = sampleDensity(YEAR_MIN, TIMELINE_END, DENSITY_STEPS);
 
   if (
     ![median, p10, p25].every(Number.isFinite) ||

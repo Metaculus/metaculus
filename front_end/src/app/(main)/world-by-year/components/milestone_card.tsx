@@ -5,7 +5,11 @@ import { CSSProperties, FC } from "react";
 
 import cn from "@/utils/core/cn";
 
-import { GLASS_CARD_CLASSNAME, KIND_COLOR } from "./theme";
+import {
+  FOCUS_RING_CLASSNAME,
+  GLASS_CARD_CLASSNAME,
+  KIND_COLOR,
+} from "./theme";
 import { AREA_TITLE_KEYS, WorldQuestion } from "../data/questions";
 
 type FaceProps = {
@@ -73,7 +77,8 @@ const MilestoneCard: FC<Props> = ({
     onBlur={() => onLitChange(false)}
     className={cn(
       GLASS_CARD_CLASSNAME,
-      "absolute flex cursor-pointer flex-col text-left font-sans outline-none [transition:opacity_.2s_ease-out,border-color_.15s_ease] hover:border-[rgba(var(--wby-ink),.34)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)] motion-reduce:transition-none",
+      FOCUS_RING_CLASSNAME,
+      "absolute flex cursor-pointer flex-col text-left font-sans [transition:opacity_.2s_ease-out,border-color_.15s_ease] hover:border-[rgba(var(--wby-ink),.34)] motion-reduce:transition-none",
       lit && "border-[rgba(var(--wby-ink),.34)]"
     )}
   >

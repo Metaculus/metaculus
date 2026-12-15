@@ -1,7 +1,8 @@
 import { RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
+import { prefersReducedMotion } from "../helpers/dom";
+
 const DRAWER_QUERY = "(max-width: 720px)";
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const DRAG_START_PX = 6;
 const DRAG_CLOSE_PX = 110;
 const SETTLE_MS = 300;
@@ -74,7 +75,7 @@ export const useDrawerDrag = ({ panelRef, onClose }: Options) => {
         closeRef.current();
         return;
       }
-      panel.style.transition = window.matchMedia(REDUCED_MOTION_QUERY).matches
+      panel.style.transition = prefersReducedMotion()
         ? "none"
         : SETTLE_TRANSITION;
       panel.style.transform = "";

@@ -6,14 +6,14 @@ import {
 
 export const YEAR_MIN = 2026;
 export const YEAR_MAX = 2050;
+// Every timeline stops at the end of YEAR_MAX.
+export const TIMELINE_END = YEAR_MAX + 1;
 export const YEAR_LABELS = [2028, 2030, 2032, 2035, 2040, 2045, 2050];
 export const YEAR_LABELS_SHORT = [2030, 2040, 2050];
 // Density charts sample this many steps from YEAR_MIN to the end of YEAR_MAX.
 export const DENSITY_STEPS = 180;
 export const LIKELY_THRESHOLD = 0.5;
 
-const T0 = 2026;
-const T1 = 2051;
 const SCALE_POWER = 0.66;
 const HERO_PHONE_RULE_GROUPS = 3;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -55,7 +55,7 @@ export const interpolate = (value: number, from: number[], to: number[]) => {
 // The hero's scale, from today on: near years are stretched and far years
 // compressed.
 export const timelinePosition = (t: number, today: number) =>
-  Math.pow(clamp01((t - today) / (T1 - today)), SCALE_POWER);
+  Math.pow(clamp01((t - today) / (TIMELINE_END - today)), SCALE_POWER);
 
 // Today as a fractional year, to the UTC day. The hero's line is in the
 // server's HTML, so the server and the browser have to arrive at the same
@@ -65,10 +65,23 @@ export const todayToTheDay = () => {
   const year = new Date(now).getUTCFullYear();
   const start = Date.UTC(year, 0, 1);
   const elapsed = Math.floor((now - start) / MS_PER_DAY) * MS_PER_DAY;
-  return Math.max(T0, year + elapsed / (Date.UTC(year + 1, 0, 1) - start));
+  return Math.max(
+    YEAR_MIN,
+    year + elapsed / (Date.UTC(year + 1, 0, 1) - start)
+  );
 };
 
-export const linearPosition = (t: number) => clamp01((t - T0) / (T1 - T0));
+export const linearPosition = (t: number) =>
+  clamp01((t - YEAR_MIN) / (TIMELINE_END - YEAR_MIN));
+
+// A span of years, e.g. "2029" or "2029–34".
+export const yearRange = (from: number, to: number) =>
+  from === to ? String(from) : `${from}–${String(to).slice(2)}`;
+
+export type Point = [number, number];
+
+export const toPath = (points: Point[]) =>
+  "M" + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L");
 
 export const medianDate = (median: number) =>
   new Date(Date.UTC(Math.floor(median), Math.floor((median % 1) * 12), 1));

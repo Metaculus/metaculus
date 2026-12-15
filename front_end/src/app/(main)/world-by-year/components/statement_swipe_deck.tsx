@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import {
-  CSSProperties,
   FC,
   RefObject,
   useCallback,
@@ -20,7 +19,6 @@ import {
   SWIPE_DECK_GRAB_CLASSNAME,
   useSwipeDeck,
 } from "./use_swipe_deck";
-import { Rgb } from "../data/area_sections";
 import { WorldQuestion } from "../data/questions";
 import { drawGlass } from "../helpers/glass";
 
@@ -29,7 +27,6 @@ type Props = {
   activeIndex: number;
   onActiveChange: (index: number) => void;
   areaTitle: string;
-  palette: [Rgb, Rgb, Rgb];
   onOpen: (questionId: string) => void;
   // The band the cards' glass is copied from, and where the deck leaves the
   // painter for the band to call on each of its frames.
@@ -46,7 +43,6 @@ const StatementSwipeDeck: FC<Props> = ({
   activeIndex,
   onActiveChange,
   areaTitle,
-  palette,
   onOpen,
   bandRef,
   paintGlassRef,
@@ -123,12 +119,6 @@ const StatementSwipeDeck: FC<Props> = ({
       onScroll={onScroll}
       onFocus={swipe.onFocus}
       onKeyDown={swipe.onKeyDown}
-      style={
-        {
-          "--wby-p0": palette[0].join(","),
-          "--wby-p1": palette[1].join(","),
-        } as CSSProperties
-      }
       className={cn(
         SWIPE_DECK_CLASSNAME,
         // A scroller clips its cards' shadow, so the padding runs on past the

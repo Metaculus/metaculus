@@ -47,6 +47,9 @@ export const AREA_GLASS_CLASSNAME =
 export const AREA_GLASS_VEIL_CLASSNAME =
   "pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(150deg,rgba(var(--wby-p0),.12),rgba(var(--wby-p1),.05)_45%,transparent_75%),linear-gradient(180deg,var(--wby-veil-1),var(--wby-veil-2)_60%,var(--wby-veil-3))]";
 
+export const FOCUS_RING_CLASSNAME =
+  "outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wby-year)]";
+
 export const TODAY_PILL_CLASSNAME =
   "whitespace-nowrap rounded-full border border-[rgba(var(--wby-ink),.28)] bg-[var(--wby-card)] px-[7px] py-px text-[10.5px] font-medium leading-[1.3] text-[rgba(var(--wby-ink),.85)]";
 

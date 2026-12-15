@@ -7,9 +7,11 @@ import useAppTheme from "@/hooks/use_app_theme";
 import {
   AuroraConfig,
   CLOCK_RATE,
+  FRAME_INTERVAL_MS,
   SCROLL_HOLD_MS,
 } from "../helpers/aurora_effect";
 import { createAuroraRenderer } from "../helpers/aurora_renderer";
+import { prefersReducedMotion } from "../helpers/dom";
 
 // From half a screen away the band is repainted and its loop runs, so it is
 // never first drawn in view.
@@ -19,8 +21,8 @@ type Props = {
   config: AuroraConfig;
   className?: string;
   headRef: RefObject<HTMLElement | null>;
-  pauseRef?: RefObject<boolean>;
-  onDrawRef?: RefObject<((canvas: HTMLCanvasElement) => void) | null>;
+  pauseRef: RefObject<boolean>;
+  onDrawRef: RefObject<((canvas: HTMLCanvasElement) => void) | null>;
 };
 
 const AuroraCanvas: FC<Props> = ({
@@ -45,9 +47,7 @@ const AuroraCanvas: FC<Props> = ({
     const renderer = canvas && createAuroraRenderer(canvas, config);
     if (!canvas || !renderer) return;
 
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const reduceMotion = prefersReducedMotion();
     let clock = config.phase;
     let last: number | null = null;
     let lastDraw = 0;
@@ -72,15 +72,15 @@ const AuroraCanvas: FC<Props> = ({
 
     const paint = () => {
       renderer.draw(clock, lightRef.current, headArea());
-      onDrawRef?.current?.(canvas);
+      onDrawRef.current?.(canvas);
     };
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (
-        (lastDraw && now - lastDraw < config.frameIntervalMs) ||
+        (lastDraw && now - lastDraw < FRAME_INTERVAL_MS) ||
         scrolling ||
-        pauseRef?.current
+        pauseRef.current
       ) {
         return;
       }

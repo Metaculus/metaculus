@@ -1,4 +1,4 @@
-import { YEAR_MAX } from "./forecast";
+import { YEAR_MAX, yearRange } from "./forecast";
 import {
   QuestionComment,
   QuestionDetails,
@@ -13,7 +13,7 @@ export const quartileRange = (question: WorldQuestion) => {
   const to = Math.floor(question.p75);
   if (from >= YEAR_MAX) return `${YEAR_MAX}+`;
   if (to > YEAR_MAX) return `${from}–${YEAR_MAX}+`;
-  return from === to ? String(from) : `${from}–${String(to).slice(2)}`;
+  return yearRange(from, to);
 };
 
 // The featured comment first, then the most voted.
