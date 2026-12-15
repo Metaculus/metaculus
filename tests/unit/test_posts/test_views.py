@@ -17,6 +17,7 @@ from projects.permissions import ObjectPermission
 from projects.services.common import get_site_main_project
 from questions.models import AggregateForecast, Question
 from scoring.constants import ScoreTypes
+from tests.feed_questions import create_feed_questions
 from tests.unit.test_coherence.factories import factory_aggregate_coherence_link
 from tests.unit.test_comments.factories import factory_comment
 from tests.unit.test_posts.factories import factory_post
@@ -444,6 +445,20 @@ def test_posts_list(anon_client):
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data
+
+
+def test_posts_list__open_binary(user1, user1_client):
+    questions = create_feed_questions(user1)
+    response = user1_client.get(
+        reverse("post-list"),
+        {"for_main_feed": "true", "forecast_type": "binary", "statuses": "open"},
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    results = response.data["results"]
+    assert [post["id"] for post in results] == [questions.open_binary.pk]
+    assert results[0]["status"] == "open"
+    assert results[0]["question"]["type"] == "binary"
 
 
 def test_posts_list__filters(user1, user1_client):

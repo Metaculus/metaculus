@@ -1,38 +1,31 @@
 #!/bin/bash
-set -x
 set -e
 set -o pipefail
 
+export DATABASE_URL="postgres://postgres:postgres@localhost:${INTEGRATION_DB_PORT:-5432}/test_metaculus"
+export DJANGO_SETTINGS_MODULE=tests.integration.settings
+
+# The dump contains existing IDs but does not advance their sequences.
+uv run ./manage.py sqlsequencereset posts questions comments | psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL"
+uv run ./manage.py collectstatic --noinput
+
 cleanup() {
-    for process in "next-server" "gunicorn" "dramatiq"; do
-        PID=$(ps aux | awk -v process=$process '$0 ~ process && $0 !~ /awk/ {print $2}')
-        kill -s SIGTERM $PID || true
-    done
+    kill -TERM "$backend" "$frontend" 2>/dev/null || true
+    wait "$backend" "$frontend" 2>/dev/null || true
 }
-
+uv run gunicorn metaculus_web.wsgi:application --bind 0.0.0.0:8000 > >(sed 's/^/[Backend]: /') 2>&1 &
+backend=$!
+(cd front_end && exec ./node_modules/.bin/next start) > >(sed 's/^/[Frontend]: /') 2>&1 &
+frontend=$!
 trap cleanup EXIT
-trap "exit" INT TERM ERR
-
-export DATABASE_URL=postgres://postgres:postgres@localhost:5432/test_metaculus
-
-# The test dump predates Post.open_time, which the Open feed filter uses.
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-UPDATE posts_post AS post
-SET open_time = question.open_time
-FROM questions_question AS question
-WHERE post.question_id = question.id AND post.open_time IS NULL;
-SQL
-
-# Start the frontend and backend processes in the background,
-# and use sed to add a prefix to each of their stdout and stderr printed lines
-uv run  ./manage.py collectstatic --noinput
-(uv run gunicorn metaculus_web.wsgi:application --log-level=debug --bind 0.0.0.0:8000 2>&1 | sed 's/^/[Backend]: /') &
-(uv run ./manage.py rundramatiq --processes 1 --threads 1 2>&1 | sed 's/^/[Dramatiq]: /') &
-(cd front_end && bun run start 2>&1 | sed 's/^/[Frontend]: /') &
+trap 'exit 1' INT TERM
 
 # Gunicorn can send a body on HEAD for the health check, which Node rejects.
 bun x wait-on http-get://localhost:8000/api/healthcheck/ http://localhost:3000 --timeout 30000
 
-# Run pytest without Django plugins or the conf test, as the global DB setup/parmas
-# interfere with running the backend in prod "mode"
-uv run pytest -s -p no:django -c - --noconftest --log-cli-level=INFO tests/integration/*.py | sed 's/^/[Tests] /'
+# Don't run against another service already listening on a test port.
+kill -0 "$backend" "$frontend"
+
+# Use the same settings and database as the live server, isolated from unit test setup.
+uv run python -m pytest -s -c - --confcutdir=tests/integration \
+    --log-cli-level=INFO tests/integration | sed 's/^/[Tests] /'

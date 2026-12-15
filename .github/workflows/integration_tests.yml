@@ -143,11 +143,6 @@ jobs:
         id: integration
         if: github.event_name == 'pull_request'
         run: scripts/tests/run_integration_tests.sh
-      - name: Extract Playwright trace
-        id: trace
-        if: ${{ !cancelled() && steps.integration.outcome != 'skipped' }}
-        run: |
-          mkdir -p trace && cd trace && unzip ../trace.zip && rm ../trace.zip
       # Uncomment this to stop the job at this spot, and get a remote shell into the VM
       # - name: Get tty-share
       #   if: always()
@@ -156,11 +151,12 @@ jobs:
       #     chmod u+x ./tty-share
       #     export TERM=xterm-256color
       #     ./tty-share -A --public --headless --headless-cols 255 --headless-rows 50 --no-wait --listen :8001
-      - name: "Upload trace.zip"
+      - name: Upload Playwright traces
         uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.trace.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.integration.outcome != 'skipped' }}
         with:
           if-no-files-found: error
           retention-days: 90
           name: playwright-trace
-          path: trace/
+          compression-level: 0
+          path: traces/*.zip
