@@ -2,6 +2,7 @@ import { sendGAEvent } from "@next/third-parties/google";
 import posthog from "posthog-js";
 
 import { bwTrackPredictionIfConsent } from "@/app/(campaigns-registration)/(bridgewater)/utils/pixel-apis";
+import { getAnalyticsCookieConsentGiven } from "@/app/(main)/components/cookies_banner";
 import { Post, PostWithForecasts } from "@/types/post";
 import {
   QuestionWithMultipleChoiceForecasts,
@@ -14,6 +15,15 @@ export function sendAnalyticsEvent(
 ) {
   posthog.capture(event, properties);
   sendGAEvent("event", event, { ...properties });
+}
+
+export function trackAccountSignup() {
+  if (getAnalyticsCookieConsentGiven() !== "yes") {
+    return;
+  }
+
+  window.dataLayer ??= [];
+  window.dataLayer.push({ event: "account_signup" });
 }
 
 export function sendConditionalPredictEvent(
