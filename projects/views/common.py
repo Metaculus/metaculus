@@ -17,6 +17,7 @@ from projects.models import Project
 from projects.permissions import ObjectPermission
 from projects.serializers.common import (
     ProjectSerializer,
+    ProjectUpdateSerializer,
     TopicSerializer,
     CategorySerializer,
     TournamentSerializer,
@@ -345,10 +346,11 @@ def project_update_api_view(request: Request, project_id: int):
     permission = get_project_permission_for_user(obj, user=request.user)
     ObjectPermission.can_edit_project(permission, raise_exception=True)
 
-    serializer = ProjectSerializer(
+    serializer = ProjectUpdateSerializer(
         obj,
         data=request.data,
         partial=True,
+        context={"user": request.user},
     )
     serializer.is_valid(raise_exception=True)
     project: Project = serializer.save()

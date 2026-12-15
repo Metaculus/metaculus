@@ -1065,6 +1065,9 @@ def get_contribution_comment_insight(user: User, leaderboard: Leaderboard):
             author=user,
             created_at__lte=leaderboard.end_time or make_aware(datetime.max),
             comment_votes__isnull=False,
+            # The text of each contribution is returned to any caller
+            is_soft_deleted=False,
+            is_private=False,
         )
         .annotate(
             annotated_vote_score=SubqueryAggregate(
