@@ -38,7 +38,7 @@ import { AREA_SECTIONS } from "../data/area_sections";
 import { SAMPLE_QUESTION_DETAILS } from "../data/question_details";
 import { AREA_TITLE_KEYS, WorldArea, WorldQuestion } from "../data/questions";
 import { areaLanes } from "../helpers/area_section";
-import { hasDetails, quartileRange } from "../helpers/dive_deeper";
+import { forecastRange, hasDetails } from "../helpers/dive_deeper";
 import { swallowNextClick } from "../helpers/dom";
 
 // From this width down to the phone drawer the list docks under the forecast,
@@ -403,7 +403,11 @@ const DiveDeeperView: FC<ViewProps> = ({
                     active && "text-[var(--wby-t2)]"
                   )}
                 >
-                  {quartileRange(item)} · {formatDate(item.median)}
+                  {t.rich("worldByYearDeepMiniMedian", {
+                    date: formatDate(item.median),
+                    b: (chunks) => chunks,
+                  })}{" "}
+                  · {forecastRange(item)}
                 </span>
               </span>
             </button>

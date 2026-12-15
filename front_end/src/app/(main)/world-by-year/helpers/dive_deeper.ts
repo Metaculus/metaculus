@@ -1,4 +1,5 @@
-import { YEAR_MAX, yearRange } from "./forecast";
+import { isOpenEnded } from "./area_section";
+import { todayToTheDay, YEAR_MAX, yearRange } from "./forecast";
 import {
   QuestionComment,
   QuestionDetails,
@@ -7,13 +8,12 @@ import {
 
 const COMMENT_LIMIT = 3;
 
-// The middle 50% of forecasts, e.g. "2029–34" or "2041–2050+".
-export const quartileRange = (question: WorldQuestion) => {
-  const from = Math.floor(question.p25);
-  const to = Math.floor(question.p75);
-  if (from >= YEAR_MAX) return `${YEAR_MAX}+`;
-  if (to > YEAR_MAX) return `${from}–${YEAR_MAX}+`;
-  return yearRange(from, to);
+// The years the area card gives as "as early as" and "as late as", e.g.
+// "2029–34", "2031" or "2041–2050+".
+export const forecastRange = (question: WorldQuestion) => {
+  const from = Math.max(Math.floor(question.p10), Math.floor(todayToTheDay()));
+  if (isOpenEnded(question.p90)) return `${from}–${YEAR_MAX}+`;
+  return yearRange(from, Math.max(from, Math.floor(question.p90)));
 };
 
 // The featured comment first, then the most voted.

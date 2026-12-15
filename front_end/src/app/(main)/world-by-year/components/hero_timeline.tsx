@@ -349,9 +349,12 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
                 }
                 style={{
                   left: card.left,
-                  top: card.top,
+                  // Each card is as tall as its own statement and keeps the
+                  // edge that faces the band, where its connector ends.
+                  ...(group.kind === "cap"
+                    ? { bottom: layout.height - card.top - cardHeight }
+                    : { top: card.top }),
                   width: layout.width,
-                  height: cardHeight || undefined,
                   zIndex: 20 - card.order,
                   opacity: fade(i) ? CARD_FADE : 1,
                 }}
