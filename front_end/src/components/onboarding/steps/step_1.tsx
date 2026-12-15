@@ -5,6 +5,7 @@ import BinarySlider from "@/components/forecast_maker/binary_slider";
 import { extractCommunityForecast } from "@/components/onboarding/utils";
 import { OnboardingStep } from "@/types/onboarding";
 import { sendAnalyticsEvent } from "@/utils/analytics";
+import { getWholePctDisplayValue } from "@/utils/formatters/prediction";
 
 import Step from "./step";
 import VerbalForecast from "../verbal_forecast";
@@ -94,7 +95,7 @@ const Step1: React.FC<OnboardingStep> = ({
             <VerbalForecast forecast={communityForecast} />.{" "}
             {t("onboardingStep2CommunityGives")}{" "}
             <span className="rounded bg-blue-700/20 px-1 py-0.5 font-semibold text-blue-800 dark:bg-blue-400/20 dark:text-blue-200">
-              {(communityForecast * 100).toFixed(0)}%
+              {getWholePctDisplayValue(communityForecast)}
             </span>
           </Step.QuestionParagraph>
         )}
@@ -102,7 +103,7 @@ const Step1: React.FC<OnboardingStep> = ({
       <p>
         {t("onboardingStep2WhatDoYouThink")}{" "}
         <span className="font-bold">
-          {(communityForecast * 100).toFixed(0)}%
+          {getWholePctDisplayValue(communityForecast)}
         </span>
         ? {t("onboardingStep2Disagree")}
       </p>

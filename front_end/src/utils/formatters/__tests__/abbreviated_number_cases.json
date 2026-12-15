@@ -1,0 +1,124 @@
+[
+  {
+    "value": 999.9,
+    "expected": "1000"
+  },
+  {
+    "value": 9999.5,
+    "expected": "10000"
+  },
+  {
+    "value": 99999,
+    "expected": "100k"
+  },
+  {
+    "value": 999999,
+    "expected": "1M"
+  },
+  {
+    "value": 999999999,
+    "expected": "1B"
+  },
+  {
+    "value": 999900000000000,
+    "expected": "1×10¹⁵"
+  },
+  {
+    "value": 0,
+    "expected": "0"
+  },
+  {
+    "value": 1,
+    "expected": "1"
+  },
+  {
+    "value": 12.345,
+    "expected": "12.3"
+  },
+  {
+    "value": 123.456,
+    "expected": "123"
+  },
+  {
+    "value": 1234,
+    "expected": "1234"
+  },
+  {
+    "value": 9999,
+    "expected": "9999"
+  },
+  {
+    "value": 12345,
+    "expected": "12.3k"
+  },
+  {
+    "value": 120000,
+    "expected": "120k"
+  },
+  {
+    "value": 1234567,
+    "expected": "1.23M"
+  },
+  {
+    "value": 2500000000,
+    "expected": "2.5B"
+  },
+  {
+    "value": 7890000000000,
+    "expected": "7.89T"
+  },
+  {
+    "value": 1200000000000000,
+    "expected": "1.2×10¹⁵"
+  },
+  {
+    "value": 0.30000000000000004,
+    "expected": "0.3"
+  },
+  {
+    "value": 0.00123,
+    "expected": "0.00123"
+  },
+  {
+    "value": 0.000123,
+    "expected": "1.23×10⁻⁴"
+  },
+  {
+    "value": -4200,
+    "expected": "-4200"
+  },
+  {
+    "value": -0.5,
+    "expected": "-0.5"
+  },
+  {
+    "value": 100,
+    "expected": "100"
+  },
+  {
+    "value": 1000,
+    "expected": "1000"
+  },
+  {
+    "value": 15678,
+    "expected": "15.7k"
+  },
+  {
+    "value": 999,
+    "sigfigs": 2,
+    "minThousandsPow": 3,
+    "expected": "999"
+  },
+  {
+    "value": 1234,
+    "sigfigs": 2,
+    "minThousandsPow": 3,
+    "expected": "1.2k"
+  },
+  {
+    "value": 15678,
+    "sigfigs": 2,
+    "minThousandsPow": 3,
+    "expected": "16k"
+  }
+]

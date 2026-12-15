@@ -129,7 +129,7 @@ export function formatForecastValueText(forecast: ForecastType): string {
       ? getQuestionDateFormatString({
           scaling: forecast.scaling,
           actual_resolve_time: null,
-          valueTimestamp: forecast.quartiles[0] * 1000,
+          valueTimestamp: forecast.quartiles[0],
         })
       : "";
   const valueText: string[] =

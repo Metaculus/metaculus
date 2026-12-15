@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import React, { FC } from "react";
 
 import cn from "@/utils/core/cn";
+import { formatSignedNumber } from "@/utils/formatters/number";
 
 type Props = {
   userScore: number | null | undefined;
@@ -15,11 +16,6 @@ const COMMUNITY_SCORE_CLASS = "text-olive-800 dark:text-olive-800-dark";
 const GroupScoreCell: FC<Props> = ({ userScore, communityScore }) => {
   const t = useTranslations();
 
-  const formatScore = (score: number) => {
-    const sign = score > 0 ? "+" : "";
-    return `${sign}${score.toFixed(1)}`;
-  };
-
   const hasUserScore = !isNil(userScore);
   const hasCommunityScore = !isNil(communityScore);
 
@@ -29,7 +25,7 @@ const GroupScoreCell: FC<Props> = ({ userScore, communityScore }) => {
       {hasUserScore && (
         <div className="text-sm leading-4">
           <span className={cn("font-semibold", USER_SCORE_CLASS)}>
-            {formatScore(userScore)}
+            {formatSignedNumber(userScore)}
           </span>
         </div>
       )}
@@ -58,7 +54,7 @@ const GroupScoreCell: FC<Props> = ({ userScore, communityScore }) => {
                 "text-sm font-semibold": !hasUserScore,
               })}
             >
-              {formatScore(communityScore)}
+              {formatSignedNumber(communityScore)}
             </span>
           </>
         ) : (

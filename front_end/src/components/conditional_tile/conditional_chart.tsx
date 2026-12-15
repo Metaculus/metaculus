@@ -20,7 +20,10 @@ import {
   isSliderForecast,
 } from "@/utils/forecasts/helpers";
 import { extractPrevNumericForecastValue } from "@/utils/forecasts/initial_values";
-import { getPredictionDisplayValue } from "@/utils/formatters/prediction";
+import {
+  getPredictionDisplayValue,
+  getWholePctDisplayValue,
+} from "@/utils/formatters/prediction";
 import { cdfToPmf } from "@/utils/math";
 import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvailability";
 
@@ -93,7 +96,8 @@ const ConditionalChart: FC<Props> = ({
               }
               return (
                 <div className="flex items-center gap-1 pl-1">
-                  <FontAwesomeIcon icon={faUserGroup} size="sm" /> {`${value}%`}
+                  <FontAwesomeIcon icon={faUserGroup} size="sm" />{" "}
+                  {getWholePctDisplayValue(pctCandidate)}
                 </div>
               );
             }}

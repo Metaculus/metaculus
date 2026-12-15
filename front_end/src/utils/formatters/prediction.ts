@@ -47,6 +47,30 @@ export function getForecastPctDisplayValue(
   return `${percent}%`;
 }
 
+// Whole-percent text without the "%" sign. Only an exact 0 or 1 reads
+// 0 or 100: a forecast that rounds there reads "<1" or ">99" instead.
+// See docs/rounding.md.
+export function getWholePctText(value: number | string) {
+  const probability = Number(value);
+  const percent = Math.round(probability * 100);
+  if (percent === 0 && probability > 0) {
+    return "<1";
+  }
+  if (percent === 100 && probability < 1) {
+    return ">99";
+  }
+  return `${percent}`;
+}
+
+export function getWholePctDisplayValue(
+  value: number | string | null | undefined
+) {
+  if (isNil(value)) {
+    return "?";
+  }
+  return `${getWholePctText(value)}%`;
+}
+
 export function getForecastNumericDisplayValue(
   value: number | string,
   params?: {

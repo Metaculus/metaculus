@@ -488,3 +488,24 @@ def test_delete_scheduled_question_resolution_notifications(
 
     delete_scheduled_question_resolution_notifications(post_numeric_public.question)
     assert not Notification.objects.filter(id=unrelated.id).exists()
+
+
+class TestCPChangeDataFormatting:
+    @staticmethod
+    def build(question_type: str, unit: str | None = None) -> CPChangeData:
+        return CPChangeData(
+            question=NotificationQuestionParams(
+                id=1, title="Question", type=question_type, unit=unit
+            )
+        )
+
+    def test_binary_value_matches_the_web(self):
+        data = self.build("binary")
+        assert data.format_value(0.12) == "12%"
+        assert data.format_value(0.12345) == "12.3%"
+
+    def test_binary_change_is_in_percentage_points(self):
+        assert self.build("binary").format_value(0.0523, change=True) == "5.2 pp"
+
+    def test_numeric_value_keeps_its_unit(self):
+        assert self.build("numeric", unit="kg").format_value(120000) == "120k kg"
