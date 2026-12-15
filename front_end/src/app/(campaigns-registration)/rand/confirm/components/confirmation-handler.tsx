@@ -4,22 +4,61 @@ import { faCheck, faSpinner, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { getAnalyticsCookieConsentGiven } from "@/app/(main)/components/cookies_banner";
 import { MetaculusMark } from "@/components/logos";
+import { trackTournamentRegistration } from "@/utils/analytics";
+import { safeSessionStorage } from "@/utils/core/storage";
 
 import { confirmEmailRegistration } from "../../actions";
 
 type ConfirmationState = "loading" | "success" | "error" | "invalid";
 
+const CONFIRMATION_STORAGE_KEY = "rand-registration-confirmation";
+
+function trackConfirmationAfterGtmStarts() {
+  const observer = new MutationObserver(trackWhenReady);
+  observer.observe(document.body, { childList: true });
+  trackWhenReady();
+  return () => observer.disconnect();
+
+  function trackWhenReady() {
+    // Queue the conversion after GTM's initial page view so the base tag runs first.
+    const gtmStarted = window.dataLayer?.some(
+      (entry) =>
+        typeof entry === "object" && entry !== null && "gtm.start" in entry
+    );
+    if (!gtmStarted) return;
+
+    observer.disconnect();
+    safeSessionStorage.setItem(CONFIRMATION_STORAGE_KEY, "confirmed");
+    trackTournamentRegistration("rand");
+  }
+}
+
 export function ConfirmationHandler() {
   const searchParams = useSearchParams();
+  const token = searchParams.get("token");
+  const email = searchParams.get("email");
   const [state, setState] = useState<ConfirmationState>("loading");
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const submittedToken = useRef<string | null>(null);
 
   useEffect(() => {
-    const token = searchParams.get("token");
-    const email = searchParams.get("email");
+    if (!window.location.search) {
+      const confirmation = safeSessionStorage.getItem(CONFIRMATION_STORAGE_KEY);
+      if (confirmation === "confirmed" || confirmation === "pending") {
+        setState("success");
+        if (confirmation === "pending") {
+          if (getAnalyticsCookieConsentGiven() === "yes") {
+            return trackConfirmationAfterGtmStarts();
+          }
+          safeSessionStorage.setItem(CONFIRMATION_STORAGE_KEY, "confirmed");
+        }
+        return;
+      }
+    }
 
     if (!token || !email) {
       setState("invalid");
@@ -29,10 +68,25 @@ export function ConfirmationHandler() {
       return;
     }
 
+    if (submittedToken.current === token) return;
+    submittedToken.current = token;
+
     const handleConfirmation = async () => {
       try {
         const result = await confirmEmailRegistration(token, email);
         if (result.success) {
+          const confirmation =
+            getAnalyticsCookieConsentGiven() === "yes"
+              ? "pending"
+              : "confirmed";
+          safeSessionStorage.setItem(CONFIRMATION_STORAGE_KEY, confirmation);
+          if (
+            safeSessionStorage.getItem(CONFIRMATION_STORAGE_KEY) ===
+            confirmation
+          ) {
+            window.location.replace(window.location.pathname);
+            return;
+          }
           setState("success");
         } else {
           setState("error");
@@ -47,7 +101,7 @@ export function ConfirmationHandler() {
     };
 
     handleConfirmation();
-  }, [searchParams]);
+  }, [token, email]);
 
   return (
     <div className="flex w-full max-w-2xl flex-col items-center justify-center rounded-lg bg-white p-8 dark:bg-blue-100-dark md:p-12">

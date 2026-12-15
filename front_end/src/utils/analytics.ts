@@ -18,12 +18,26 @@ export function sendAnalyticsEvent(
 }
 
 export function trackAccountSignup() {
+  pushDataLayerEvent({ event: "account_signup" });
+}
+
+export function trackTournamentRegistration(tournament: string) {
+  pushDataLayerEvent({ event: "tournament_registration", tournament });
+}
+
+export function trackNewsletterSubscription(newsletter = "general") {
+  pushDataLayerEvent({ event: "newsletter_subscription", newsletter });
+}
+
+function pushDataLayerEvent(
+  event: { event: string } & Record<string, unknown>
+) {
   if (getAnalyticsCookieConsentGiven() !== "yes") {
     return;
   }
 
   window.dataLayer ??= [];
-  window.dataLayer.push({ event: "account_signup" });
+  window.dataLayer.push(event);
 }
 
 export function sendConditionalPredictEvent(
