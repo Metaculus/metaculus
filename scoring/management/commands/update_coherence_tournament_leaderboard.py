@@ -237,9 +237,14 @@ def run_update_coherence_spring_2026_cup() -> None:
         )
 
         exclusion_status = ExclusionStatuses.INCLUDE
+        exclusion_type = None
         if uid == baseline_player.id:
             exclusion_status = ExclusionStatuses.EXCLUDE_AND_SHOW
-        for exclusion in MedalExclusionRecord.objects.filter(user_id=uid or 0):
+        for exclusion in MedalExclusionRecord.objects.filter(user_id=uid or 0).order_by(
+            "id"
+        ):
+            if exclusion.exclusion_status >= exclusion_status:
+                exclusion_type = exclusion.exclusion_type
             exclusion_status = max(exclusion_status, exclusion.exclusion_status)
 
         entry: LeaderboardEntry = entry_dict.pop(uid, LeaderboardEntry())
@@ -252,6 +257,7 @@ def run_update_coherence_spring_2026_cup() -> None:
         entry.excluded = exclusion_status != ExclusionStatuses.INCLUDE
         entry.show_when_excluded = True
         entry.exclusion_status = exclusion_status
+        entry.exclusion_type = exclusion_type
         entry.contribution_count = relevant_links.count()
         entry.coverage = coverage / question_count
         entry.calculated_on = timezone.now()
