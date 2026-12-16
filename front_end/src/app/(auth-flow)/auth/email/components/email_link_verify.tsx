@@ -17,7 +17,10 @@ import { Input } from "@/components/ui/form_field";
 import { useAuth } from "@/contexts/auth_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 import { useServerAction } from "@/hooks/use_server_action";
-import { sendAnalyticsEvent } from "@/utils/analytics";
+import {
+  sendAnalyticsEvent,
+  trackAccountSignupAfterRedirect,
+} from "@/utils/analytics";
 import cn from "@/utils/core/cn";
 import { withConfirmedEvent } from "@/utils/email_link_confirmation";
 import { ensureRelativeRedirect } from "@/utils/navigation";
@@ -112,6 +115,9 @@ const EmailLinkVerify: FC<Props> = ({ userId, token, redirectUrl }) => {
         surface: pending?.surface,
         sameDevice: !!pending,
       });
+      if (result.isNewAccount) {
+        trackAccountSignupAfterRedirect();
+      }
 
       // Arriving by magic link means exploring, not enrolling: skip the
       // forecaster tutorial for good rather than interrupting the action the
