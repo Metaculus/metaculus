@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { type ReactNode } from "react";
 
 import cn from "@/utils/core/cn";
 
 import { CopyPlaceholder } from "./copy_placeholder";
-import { RangeRanking, signTextClass } from "./range_ranking";
 import { StateForecastChart } from "./state_forecast_chart";
 import { formatSignedPercent } from "../../jobs/helpers/format";
 import { type StateConfig } from "../data/states";
+import { comparisonsFor } from "../helpers/comparison";
 import { type StateForecast } from "../helpers/fetch_state_forecasts";
 import {
   historyAsChange,
@@ -17,26 +16,25 @@ import {
   roundLevel,
   toChange,
 } from "../helpers/levels";
-import { comparisonRows } from "../helpers/ranking";
 
 const HISTORY_FROM = 2015;
+
+function signTextClass(value: number | null | undefined) {
+  if (value == null || value === 0)
+    return "text-blue-700 dark:text-blue-700-dark";
+  return value < 0
+    ? "text-mc-option-2 dark:text-mc-option-2-dark"
+    : "text-mc-option-3 dark:text-mc-option-3-dark";
+}
 
 type Props = {
   forecast: StateForecast;
   state: StateConfig;
   locale: string;
-  /** What Compare adds inside the card, if anything. */
-  comparison?: ReactNode;
   id?: string;
 };
 
-export async function ForecastCard({
-  forecast,
-  state,
-  locale,
-  comparison,
-  id,
-}: Props) {
+export async function ForecastCard({ forecast, state, locale, id }: Props) {
   const t = await getTranslations();
   const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const history = forecast.history;
@@ -47,7 +45,11 @@ export async function ForecastCard({
     forecast.unit === "percentChange" && history?.projection
       ? projectedPercentChange(history.projection, forecast.targetYear)
       : null;
-  const rows = comparisonRows(forecast, state.name, t("laborHubStateUs"));
+  const comparisons = comparisonsFor(
+    forecast,
+    state.name,
+    t("laborHubStateUs")
+  );
   const chartHistory = isShare ? [] : historyAsChange(history, HISTORY_FROM);
   const hasChart = chartHistory.length > 1;
 
@@ -168,16 +170,6 @@ export async function ForecastCard({
             </p>
           )}
 
-          {comparison ??
-            (rows.state && (
-              <RangeRanking
-                rows={[rows.state]}
-                likelyRangeLabel={t("laborHubStateLikelyRange")}
-                share={isShare}
-                className="mt-1"
-              />
-            ))}
-
           {!hasChart && (
             <div className="mt-2 flex flex-col gap-3 @[52rem]:hidden">
               {behind}
@@ -191,42 +183,37 @@ export async function ForecastCard({
         </div>
 
         {hasChart ? (
-          <div className="flex min-w-0 flex-col gap-2">
-            <p className="order-last m-0 text-center text-xs text-gray-500 dark:text-gray-500-dark sm:order-first sm:text-right">
-              {sourceLine}
-            </p>
-            <div className="h-[228px] @[52rem]:h-auto @[52rem]:min-h-[300px] @[52rem]:flex-1">
-              <StateForecastChart
-                history={chartHistory}
-                targetYear={forecast.targetYear}
-                forecast={change}
-                forecastLevel={forecastLevel}
-                projection={
-                  projection != null
-                    ? {
-                        value: projection,
-                        label: state.projectionName.short,
-                      }
-                    : null
-                }
-                regionLabel={forecast.regionLabel ?? state.name}
-                locale={locale}
-                levelUnitLabel={
-                  forecast.levelUnit
-                    ? t("laborHubStateHoverUnit", { unit: forecast.levelUnit })
-                    : null
-                }
-                labels={{
-                  historical: t("laborHubStateChartHistorical"),
-                  forecast: t("laborHubStateChartForecast"),
-                  mostLikely: t("laborHubStateMostLikely"),
-                }}
-                ariaLabel={t("laborHubStateChartLabel", {
-                  title: forecast.heading,
-                })}
-              />
-            </div>
-          </div>
+          <StateForecastChart
+            history={chartHistory}
+            targetYear={forecast.targetYear}
+            forecast={change}
+            forecastLevel={forecastLevel}
+            projection={
+              projection != null
+                ? {
+                    value: projection,
+                    label: state.projectionName.short,
+                  }
+                : null
+            }
+            regionLabel={forecast.regionLabel ?? state.name}
+            comparisons={comparisons}
+            sourceLine={sourceLine}
+            locale={locale}
+            levelUnitLabel={
+              forecast.levelUnit
+                ? t("laborHubStateHoverUnit", { unit: forecast.levelUnit })
+                : null
+            }
+            labels={{
+              historical: t("laborHubStateChartHistorical"),
+              forecast: t("laborHubStateChartForecast"),
+              mostLikely: t("laborHubStateMostLikely"),
+            }}
+            ariaLabel={t("laborHubStateChartLabel", {
+              title: forecast.heading,
+            })}
+          />
         ) : (
           <div className="hidden flex-col gap-3 @[52rem]:flex">
             {behind}

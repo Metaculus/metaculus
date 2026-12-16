@@ -1,12 +1,24 @@
 "use client";
 
-import { type PointerEvent, useId, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
+import {
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { METAC_COLORS } from "@/constants/colors";
 import useAppTheme from "@/hooks/use_app_theme";
 import useContainerSize from "@/hooks/use_container_size";
+import cn from "@/utils/core/cn";
 
 import { formatSignedPercent } from "../../jobs/helpers/format";
+import { type Comparison } from "../helpers/comparison";
 import {
   BASE_YEAR,
   type ChangeValue,
@@ -23,6 +35,9 @@ type Props = {
   forecastLevel: number | null;
   projection: { value: number; label: string } | null;
   regionLabel: string;
+  /** Other places forecasting the same thing; Compare zooms in on them. */
+  comparisons: Comparison[];
+  sourceLine: string;
   locale: string;
   /** Plain unit for the hover text ("jobs"), or null to show levels alone. */
   levelUnitLabel: string | null;
@@ -35,13 +50,15 @@ const PAD_BOTTOM = 26;
 const PAD_LEFT = 42;
 const LABEL_GAP = 12;
 const LABEL_MIN_SPACING = 13;
+const ZOOM_MS = 450;
+const OWN_KEY = "__own__";
 
 type EndLabel = {
   key: string;
   text: string;
   y: number;
   fill: string;
-  bold?: boolean;
+  weight: number;
 };
 
 /** Spreads labels vertically so none overlap, keeping them inside [top, bottom]. */
@@ -63,6 +80,31 @@ function textWidth(text: string, fontSize: number) {
   return text.length * fontSize * 0.58;
 }
 
+const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
+const easeInOut = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+/** Years from 2025 to the target, as many as fit without touching. */
+function yearTicks(
+  from: number,
+  targetYear: number,
+  pxPerYear: number,
+  minGap: number
+) {
+  const step = [1, 2, 3, 5, 10].find((s) => s * pxPerYear >= minGap) ?? 10;
+  const ticks: number[] = [];
+  for (let year = BASE_YEAR; year >= from; year -= step) ticks.unshift(year);
+  if (targetYear > BASE_YEAR) {
+    for (let year = BASE_YEAR + step; year < targetYear; year += step) {
+      ticks.push(year);
+    }
+    const last = ticks.at(-1) ?? BASE_YEAR;
+    if ((targetYear - last) * pxPerYear < minGap) ticks.pop();
+    ticks.push(targetYear);
+  }
+  return ticks;
+}
+
 export function StateForecastChart({
   history,
   targetYear,
@@ -70,15 +112,42 @@ export function StateForecastChart({
   forecastLevel,
   projection,
   regionLabel,
+  comparisons,
+  sourceLine,
   locale,
   levelUnitLabel,
   labels,
   ariaLabel,
 }: Props) {
+  const t = useTranslations();
   const { ref, width, height } = useContainerSize<HTMLDivElement>();
   const { getThemeColor } = useAppTheme();
   const gradientId = `state-forecast-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [hoverYear, setHoverYear] = useState<number | null>(null);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [compare, setCompare] = useState(false);
+  const [zoom, setZoom] = useState(0);
+  const zoomRef = useRef(0);
+  const canCompare = comparisons.length > 0 && forecast != null;
+
+  useEffect(() => {
+    const to = compare ? 1 : 0;
+    const from = zoomRef.current;
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+      ? 0
+      : ZOOM_MS;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const progress = duration ? Math.min(1, (now - start) / duration) : 1;
+      zoomRef.current = lerp(from, to, easeInOut(progress));
+      setZoom(zoomRef.current);
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [compare]);
 
   const colors = {
     grid: getThemeColor(METAC_COLORS.gray["400"]),
@@ -86,6 +155,10 @@ export function StateForecastChart({
     note: getThemeColor(METAC_COLORS.gray["700"]),
     divider: getThemeColor(METAC_COLORS.blue["600"]),
     quartile: getThemeColor(METAC_COLORS.blue["700"]),
+    us: getThemeColor(METAC_COLORS.blue["800"]),
+    other: getThemeColor(METAC_COLORS.blue["500"]),
+    otherHover: getThemeColor(METAC_COLORS.blue["600"]),
+    otherText: getThemeColor(METAC_COLORS.blue["700"]),
     card: getThemeColor(METAC_COLORS.gray["0"]),
     sign: getThemeColor(
       forecast == null || forecast.median === 0
@@ -101,20 +174,34 @@ export function StateForecastChart({
     [locale]
   );
 
-  const layout = useMemo(() => {
+  const frame = useMemo(() => {
     if (!width || !height) return null;
     const compact = width < 420;
     const labelSize = compact ? 11 : 12;
+    const name = (c: Comparison) => (compact ? c.short : c.label);
 
+    const zoomTexts =
+      canCompare && forecast
+        ? [
+            `${regionLabel} ${formatSignedPercent(forecast.median)}`,
+            ...comparisons.map(
+              (c) => `${name(c)} ${formatSignedPercent(c.change.median)}`
+            ),
+            ...(projection
+              ? [`${projection.label} ${formatSignedPercent(projection.value)}`]
+              : []),
+          ]
+        : [];
     const endTexts = [
       forecast ? regionLabel : null,
       forecast?.upper != null ? formatSignedPercent(forecast.upper) : null,
       forecast?.lower != null ? formatSignedPercent(forecast.lower) : null,
       projection?.label ?? null,
+      ...zoomTexts,
     ].filter((text): text is string => text != null);
     const gutter = Math.min(
       LABEL_GAP +
-        Math.max(0, ...endTexts.map((t) => textWidth(t, labelSize))) +
+        Math.max(0, ...endTexts.map((text) => textWidth(text, labelSize))) +
         4,
       width * (compact ? 0.5 : 0.38)
     );
@@ -124,10 +211,9 @@ export function StateForecastChart({
     const top = PAD_TOP;
     const bottom = height - PAD_BOTTOM;
     const x0 = history[0]?.year ?? BASE_YEAR;
-    const x = (year: number) =>
-      left + ((year - x0) / Math.max(1, targetYear - x0)) * (right - left);
+    const minGap = textWidth("2020", labelSize) + 8;
 
-    const others = [
+    const forecastValues = [
       0,
       ...(forecast
         ? [forecast.median, forecast.lower, forecast.upper].filter(
@@ -144,7 +230,7 @@ export function StateForecastChart({
       null
     );
     const restMax = Math.max(
-      ...others,
+      ...forecastValues,
       ...history.filter((p) => p !== peak).map((p) => p.value)
     );
     const outlier =
@@ -152,97 +238,50 @@ export function StateForecastChart({
         ? peak
         : null;
     const plotted = [
-      ...others,
+      ...forecastValues,
       ...history.filter((p) => p !== outlier).map((p) => p.value),
     ];
-    const ticks = niceTicks(
+    const fullTicks = niceTicks(
       Math.min(...plotted),
       Math.max(...plotted),
       compact ? 3 : 4
     );
-    const yMin = ticks[0] ?? 0;
-    const yMax = ticks.at(-1) ?? 1;
-    const y = (value: number) =>
-      bottom - ((value - yMin) / (yMax - yMin || 1)) * (bottom - top);
-
-    const pxPerYear = (right - left) / Math.max(1, targetYear - x0);
-    const yearStep =
-      [2, 3, 5, 10].find(
-        (step) => step * pxPerYear >= textWidth("2020", labelSize) + 8
-      ) ?? 10;
-    const xTicks: number[] = [];
-    for (let year = BASE_YEAR; year >= x0; year -= yearStep) {
-      xTicks.unshift(year);
-    }
-    if (targetYear > BASE_YEAR) {
-      const last = xTicks.at(-1) ?? BASE_YEAR;
-      if ((targetYear - last) * pxPerYear < textWidth("2020", labelSize) + 8) {
-        xTicks.pop();
-      }
-      xTicks.push(targetYear);
-    }
-
-    const endLabels = spreadLabels(
-      [
-        ...(forecast
-          ? [
-              {
-                key: "region",
-                text: regionLabel,
-                y: y(forecast.median),
-                fill: colors.sign,
-                bold: true,
-              },
-            ]
-          : []),
-        ...(forecast?.upper != null
-          ? [
-              {
-                key: "upper",
-                text: formatSignedPercent(forecast.upper),
-                y: y(forecast.upper),
-                fill: colors.quartile,
-              },
-            ]
-          : []),
-        ...(forecast?.lower != null
-          ? [
-              {
-                key: "lower",
-                text: formatSignedPercent(forecast.lower),
-                y: y(forecast.lower),
-                fill: colors.quartile,
-              },
-            ]
-          : []),
-        ...(projection
-          ? [
-              {
-                key: "projection",
-                text: projection.label,
-                y: y(projection.value),
-                fill: colors.history,
-              },
-            ]
-          : []),
-      ],
-      top,
-      bottom
+    // Zoomed in, the axis fits the medians and the state's own range; other
+    // places' ranges may run past the edge, with their ends written anyway.
+    const zoomValues = [
+      ...forecastValues,
+      ...comparisons.map((c) => c.change.median),
+    ];
+    const zoomTicks = niceTicks(
+      Math.min(...zoomValues),
+      Math.max(...zoomValues),
+      compact ? 3 : 4
     );
 
     return {
       compact,
       labelSize,
+      name,
       left,
       right,
       top,
       bottom,
-      x,
-      y,
-      ticks,
-      xTicks,
+      x0,
       outlier,
-      endLabels,
+      fullTicks,
+      zoomTicks,
+      fullYears: yearTicks(
+        x0,
+        targetYear,
+        (right - left) / Math.max(1, targetYear - x0),
+        minGap
+      ),
+      zoomYears: yearTicks(
+        BASE_YEAR,
+        targetYear,
+        (right - left) / Math.max(1, targetYear - BASE_YEAR),
+        minGap
+      ),
     };
   }, [
     width,
@@ -252,33 +291,208 @@ export function StateForecastChart({
     forecast,
     projection,
     regionLabel,
-    colors.sign,
-    colors.quartile,
-    colors.history,
+    comparisons,
+    canCompare,
   ]);
 
-  const hoverYears = useMemo(
-    () => [
-      ...history.map((point) => point.year),
-      ...(forecast ? [targetYear] : []),
+  if (!frame) {
+    return (
+      <ChartPanel
+        chartRef={ref}
+        sourceLine={sourceLine}
+        toggle={null}
+        chart={null}
+      />
+    );
+  }
+
+  const { left, right, top, bottom, labelSize, compact } = frame;
+  const xStart = lerp(frame.x0, BASE_YEAR, zoom);
+  const x = (year: number) =>
+    left +
+    ((year - xStart) / Math.max(1, targetYear - xStart)) * (right - left);
+  const yMin = lerp(frame.fullTicks[0] ?? 0, frame.zoomTicks[0] ?? 0, zoom);
+  const yMax = lerp(
+    frame.fullTicks.at(-1) ?? 1,
+    frame.zoomTicks.at(-1) ?? 1,
+    zoom
+  );
+  const y = (value: number) =>
+    bottom - ((value - yMin) / (yMax - yMin || 1)) * (bottom - top);
+  const clampY = (value: number) => Math.min(bottom, Math.max(top, y(value)));
+  const full = 1 - zoom;
+  const zoomedIn = compare && zoom > 0.99;
+
+  const series =
+    canCompare && forecast
+      ? [
+          {
+            key: OWN_KEY,
+            change: forecast,
+            line: colors.sign,
+            text: colors.sign,
+          },
+          ...comparisons.map((c) => ({
+            key: c.region,
+            change: c.change,
+            line: c.isUs
+              ? colors.us
+              : hoverKey === c.region
+                ? colors.otherHover
+                : colors.other,
+            text: c.isUs ? colors.us : colors.otherText,
+          })),
+        ]
+      : [];
+  const hovered = zoomedIn
+    ? series.find((s) => s.key === hoverKey) ?? null
+    : null;
+  const dim = (key: string) => (hovered && hovered.key !== key ? 0.35 : 1);
+
+  const fullLabels = spreadLabels(
+    [
+      ...(forecast
+        ? [
+            {
+              key: "region",
+              text: regionLabel,
+              y: y(forecast.median),
+              fill: colors.sign,
+              weight: 700,
+            },
+          ]
+        : []),
+      ...(forecast?.upper != null
+        ? [
+            {
+              key: "upper",
+              text: formatSignedPercent(forecast.upper),
+              y: y(forecast.upper),
+              fill: colors.quartile,
+              weight: 400,
+            },
+          ]
+        : []),
+      ...(forecast?.lower != null
+        ? [
+            {
+              key: "lower",
+              text: formatSignedPercent(forecast.lower),
+              y: y(forecast.lower),
+              fill: colors.quartile,
+              weight: 400,
+            },
+          ]
+        : []),
+      ...(projection
+        ? [
+            {
+              key: "projection",
+              text: projection.label,
+              y: y(projection.value),
+              fill: colors.history,
+              weight: 400,
+            },
+          ]
+        : []),
     ],
-    [history, forecast, targetYear]
+    top,
+    bottom
   );
 
-  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    if (!layout || hoverYears.length === 0) return;
+  const zoomLabels =
+    canCompare && forecast
+      ? spreadLabels(
+          [
+            {
+              key: OWN_KEY,
+              text: `${regionLabel} ${formatSignedPercent(forecast.median)}`,
+              y: y(forecast.median),
+              fill: colors.sign,
+              weight: 700,
+            },
+            ...comparisons.map((c) => ({
+              key: c.region,
+              text: `${frame.name(c)} ${formatSignedPercent(c.change.median)}`,
+              y: y(c.change.median),
+              fill: c.isUs ? colors.us : colors.otherText,
+              weight: c.isUs || hoverKey === c.region ? 600 : 500,
+            })),
+            ...(projection
+              ? [
+                  {
+                    key: "projection",
+                    text: `${projection.label} ${formatSignedPercent(projection.value)}`,
+                    y: y(projection.value),
+                    fill: colors.history,
+                    weight: 400,
+                  },
+                ]
+              : []),
+          ],
+          top,
+          bottom
+        )
+      : [];
+
+  const hoverYears = [
+    ...history.map((point) => point.year),
+    ...(forecast ? [targetYear] : []),
+  ];
+
+  const pickAt = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+
+    if (zoomedIn) {
+      setHoverYear(null);
+      const candidates =
+        px > right
+          ? zoomLabels
+              .filter((label) => series.some((s) => s.key === label.key))
+              .map((label) => ({ key: label.key, distance: label.y - py }))
+          : series.map((s) => {
+              const along = Math.min(
+                1,
+                Math.max(
+                  0,
+                  (px - x(BASE_YEAR)) / (x(targetYear) - x(BASE_YEAR))
+                )
+              );
+              const lineY = lerp(y(0), y(s.change.median), along);
+              return { key: s.key, distance: lineY - py };
+            });
+      const nearest = candidates.reduce<{
+        key: string;
+        distance: number;
+      } | null>(
+        (best, c) =>
+          best == null || Math.abs(c.distance) < Math.abs(best.distance)
+            ? c
+            : best,
+        null
+      );
+      setHoverKey(nearest?.key ?? null);
+      return;
+    }
+
+    if (compare || zoom > 0.01 || hoverYears.length === 0) return;
     const nearest = hoverYears.reduce((best, year) =>
-      Math.abs(layout.x(year) - px) < Math.abs(layout.x(best) - px)
-        ? year
-        : best
+      Math.abs(x(year) - px) < Math.abs(x(best) - px) ? year : best
     );
     setHoverYear(nearest);
   };
 
+  const clearHover = (event: PointerEvent<SVGSVGElement>) => {
+    // A tap on a phone keeps its pick until the next tap.
+    if (event.pointerType !== "mouse") return;
+    setHoverYear(null);
+    setHoverKey(null);
+  };
+
   const hoverText = (() => {
-    if (hoverYear == null) return null;
+    if (hoverYear == null || zoom > 0.01) return null;
     const unit = levelUnitLabel ? ` ${levelUnitLabel}` : "";
     if (hoverYear === targetYear && forecast) {
       const level =
@@ -295,126 +509,147 @@ export function StateForecastChart({
 
   const fmtTick = (value: number) =>
     value === 0 ? "0%" : formatSignedPercent(value, 0);
+  const tickSets = [
+    { ticks: frame.fullTicks, opacity: full, key: "full" },
+    { ticks: frame.zoomTicks, opacity: zoom, key: "zoom" },
+  ];
+  const yearSets = [
+    { years: frame.fullYears, opacity: full, key: "full" },
+    { years: frame.zoomYears, opacity: zoom, key: "zoom" },
+  ];
+  const plotClip = `${gradientId}-plot`;
 
-  return (
-    <div ref={ref} className="h-full w-full">
-      {layout && (
-        <svg
-          width={width}
-          height={height}
-          role="img"
-          aria-label={ariaLabel}
-          className="block touch-pan-y select-none"
-          onPointerMove={onPointerMove}
-          onPointerLeave={() => setHoverYear(null)}
-        >
-          <defs>
-            <linearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0%" stopColor={colors.history} />
-              <stop offset="100%" stopColor={colors.sign} />
-            </linearGradient>
-            <clipPath id={`${gradientId}-plot`}>
-              <rect
-                x={0}
-                y={layout.top}
-                width={width}
-                height={layout.bottom - layout.top}
-              />
-            </clipPath>
-          </defs>
+  const chart = (
+    <svg
+      width={width}
+      height={height}
+      role="img"
+      aria-label={ariaLabel}
+      className="block touch-pan-y select-none"
+      onPointerMove={pickAt}
+      onPointerDown={pickAt}
+      onPointerLeave={clearHover}
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0%" stopColor={colors.history} />
+          <stop offset="100%" stopColor={colors.sign} />
+        </linearGradient>
+        <clipPath id={plotClip}>
+          <rect
+            x={left - 4}
+            y={top}
+            width={width - left + 4}
+            height={bottom - top}
+          />
+        </clipPath>
+      </defs>
 
-          {layout.ticks.map((tick) => (
-            <g key={tick}>
-              <line
-                x1={layout.left}
-                x2={layout.right}
-                y1={layout.y(tick)}
-                y2={layout.y(tick)}
-                stroke={colors.grid}
-                strokeDasharray="1 5"
-                strokeLinecap="round"
-              />
-              <text
-                x={layout.left - 6}
-                y={layout.y(tick)}
-                textAnchor="end"
-                dominantBaseline="middle"
-                fontSize={layout.labelSize}
-                fill={colors.grid}
-              >
-                {fmtTick(tick)}
-              </text>
-            </g>
-          ))}
+      {tickSets.map(({ ticks, opacity, key }) =>
+        opacity < 0.01
+          ? null
+          : ticks.map((tick) => {
+              const ty = y(tick);
+              if (ty < top - 1 || ty > bottom + 1) return null;
+              return (
+                <g key={`${key}-${tick}`} opacity={opacity}>
+                  <line
+                    x1={left}
+                    x2={right}
+                    y1={ty}
+                    y2={ty}
+                    stroke={colors.grid}
+                    strokeDasharray="1 5"
+                    strokeLinecap="round"
+                  />
+                  <text
+                    x={left - 6}
+                    y={ty}
+                    textAnchor="end"
+                    dominantBaseline="middle"
+                    fontSize={labelSize}
+                    fill={colors.grid}
+                  >
+                    {fmtTick(tick)}
+                  </text>
+                </g>
+              );
+            })
+      )}
 
-          {layout.xTicks.map((year) => (
+      {yearSets.map(({ years, opacity, key }) =>
+        opacity < 0.01
+          ? null
+          : years.map((year) => {
+              const tx = x(year);
+              if (tx < left - 8) return null;
+              return (
+                <text
+                  key={`${key}-${year}`}
+                  x={tx}
+                  y={height - 8}
+                  opacity={opacity}
+                  textAnchor="middle"
+                  fontSize={labelSize}
+                  fontWeight={year === hoverYear ? 600 : 400}
+                  fill={year === hoverYear ? colors.note : colors.grid}
+                >
+                  {year}
+                </text>
+              );
+            })
+      )}
+
+      {history.length > 1 && full > 0.01 && (
+        <g opacity={full}>
+          <line
+            x1={x(BASE_YEAR)}
+            x2={x(BASE_YEAR)}
+            y1={top}
+            y2={bottom}
+            stroke={colors.divider}
+            strokeWidth={1.5}
+            strokeDasharray="6 4"
+            opacity={0.8}
+          />
+          {[
+            { text: labels.historical, x: (left + x(BASE_YEAR)) / 2 },
+            { text: labels.forecast, x: (x(BASE_YEAR) + right) / 2 },
+          ].map(({ text, x: tx }) => (
             <text
-              key={year}
-              x={layout.x(year)}
-              y={height - 8}
+              key={text}
+              x={tx}
+              y={16}
               textAnchor="middle"
-              fontSize={layout.labelSize}
-              fontWeight={year === hoverYear ? 600 : 400}
-              fill={year === hoverYear ? colors.note : colors.grid}
+              fontSize={10}
+              fontWeight={600}
+              letterSpacing="0.08em"
+              fill={colors.divider}
             >
-              {year}
+              {text}
             </text>
           ))}
+        </g>
+      )}
 
-          {history.length > 1 && (
-            <>
-              <line
-                x1={layout.x(BASE_YEAR)}
-                x2={layout.x(BASE_YEAR)}
-                y1={layout.top}
-                y2={layout.bottom}
-                stroke={colors.divider}
-                strokeWidth={1.5}
-                strokeDasharray="6 4"
-                opacity={0.8}
-              />
-              {[
-                {
-                  text: labels.historical,
-                  x: (layout.left + layout.x(BASE_YEAR)) / 2,
-                },
-                {
-                  text: labels.forecast,
-                  x: (layout.x(BASE_YEAR) + layout.right) / 2,
-                },
-              ].map(({ text, x }) => (
-                <text
-                  key={text}
-                  x={x}
-                  y={16}
-                  textAnchor="middle"
-                  fontSize={10}
-                  fontWeight={600}
-                  letterSpacing="0.08em"
-                  fill={colors.divider}
-                >
-                  {text}
-                </text>
-              ))}
-            </>
-          )}
+      {hoverYear != null && (
+        <line
+          x1={x(hoverYear)}
+          x2={x(hoverYear)}
+          y1={top}
+          y2={bottom}
+          stroke={colors.grid}
+          strokeDasharray="4 3"
+          opacity={0.75}
+        />
+      )}
 
-          {hoverYear != null && (
-            <line
-              x1={layout.x(hoverYear)}
-              x2={layout.x(hoverYear)}
-              y1={layout.top}
-              y2={layout.bottom}
-              stroke={colors.grid}
-              strokeDasharray="4 3"
-              opacity={0.75}
-            />
-          )}
-
-          <g clipPath={`url(#${gradientId}-plot)`}>
+      <g clipPath={`url(#${plotClip})`}>
+        {full > 0.01 && (
+          <g opacity={full}>
             <polyline
               points={history
-                .map((p) => `${layout.x(p.year)},${layout.y(p.value)}`)
+                .map((p) => `${x(p.year)},${y(p.value)}`)
                 .join(" ")}
               fill="none"
               stroke={colors.history}
@@ -424,113 +659,293 @@ export function StateForecastChart({
             {history.map((p) => (
               <circle
                 key={p.year}
-                cx={layout.x(p.year)}
-                cy={layout.y(p.value)}
-                r={layout.compact ? 2 : 2.5}
+                cx={x(p.year)}
+                cy={y(p.value)}
+                r={compact ? 2 : 2.5}
                 fill={colors.history}
               />
             ))}
           </g>
+        )}
 
-          {layout.outlier && (
-            <text
-              x={layout.x(layout.outlier.year) + 6}
-              y={layout.top + 10}
-              fontSize={11}
-              fill={colors.note}
-            >
-              {`${layout.outlier.year}: ${numberFormat.format(layout.outlier.level)}`}
-            </text>
+        {hovered &&
+          hovered.change.lower != null &&
+          hovered.change.upper != null && (
+            <g pointerEvents="none">
+              <polygon
+                points={[
+                  `${x(BASE_YEAR)},${y(0)}`,
+                  `${x(targetYear)},${y(hovered.change.upper)}`,
+                  `${x(targetYear)},${y(hovered.change.lower)}`,
+                ].join(" ")}
+                fill={hovered.line}
+                opacity={0.16}
+              />
+              {[hovered.change.upper, hovered.change.lower].map((value) => (
+                <line
+                  key={value}
+                  x1={x(targetYear) - 5}
+                  x2={x(targetYear) + 5}
+                  y1={y(value)}
+                  y2={y(value)}
+                  stroke={hovered.line}
+                  strokeWidth={2}
+                />
+              ))}
+            </g>
           )}
 
-          {projection && (
-            <>
+        {zoom > 0.01 &&
+          comparisons.map((c) => (
+            <g key={c.region} opacity={zoom * dim(c.region)}>
               <line
-                x1={layout.x(BASE_YEAR)}
-                y1={layout.y(0)}
-                x2={layout.x(targetYear)}
-                y2={layout.y(projection.value)}
-                stroke={colors.history}
-                strokeWidth={1.5}
-                strokeDasharray="5 4"
+                x1={x(BASE_YEAR)}
+                y1={y(0)}
+                x2={x(targetYear)}
+                y2={y(c.change.median)}
+                stroke={
+                  c.isUs
+                    ? colors.us
+                    : hoverKey === c.region
+                      ? colors.otherHover
+                      : colors.other
+                }
+                strokeWidth={hoverKey === c.region ? 2 : c.isUs ? 1.75 : 1.25}
               />
               <circle
-                cx={layout.x(targetYear)}
-                cy={layout.y(projection.value)}
-                r={3}
-                fill={colors.history}
+                cx={x(targetYear)}
+                cy={y(c.change.median)}
+                r={c.isUs ? 3 : 2.5}
+                fill={c.isUs ? colors.us : colors.otherHover}
               />
-            </>
-          )}
-
-          {forecast && (
-            <>
-              <line
-                x1={layout.x(BASE_YEAR)}
-                y1={layout.y(0)}
-                x2={layout.x(targetYear)}
-                y2={layout.y(forecast.median)}
-                stroke={`url(#${gradientId})`}
-                strokeWidth={2}
-              />
-              {forecast.lower != null && forecast.upper != null && (
-                <g stroke={colors.sign} strokeWidth={2}>
-                  <line
-                    x1={layout.x(targetYear)}
-                    x2={layout.x(targetYear)}
-                    y1={layout.y(forecast.lower)}
-                    y2={layout.y(forecast.upper)}
-                  />
-                  {[forecast.lower, forecast.upper].map((value) => (
-                    <line
-                      key={value}
-                      x1={layout.x(targetYear) - 5}
-                      x2={layout.x(targetYear) + 5}
-                      y1={layout.y(value)}
-                      y2={layout.y(value)}
-                    />
-                  ))}
-                </g>
-              )}
-              <circle
-                cx={layout.x(targetYear)}
-                cy={layout.y(forecast.median)}
-                r={layout.compact ? 5 : 6}
-                fill={colors.card}
-                stroke={colors.sign}
-                strokeWidth={2}
-              />
-            </>
-          )}
-
-          {layout.endLabels.map((label) => (
-            <text
-              key={label.key}
-              x={layout.x(targetYear) + LABEL_GAP}
-              y={label.y}
-              dominantBaseline="middle"
-              fontSize={label.bold ? layout.labelSize : layout.labelSize - 1}
-              fontWeight={label.bold ? 700 : 400}
-              fill={label.fill}
-            >
-              {label.text}
-            </text>
+            </g>
           ))}
+      </g>
 
-          {hoverText && hoverYear != null && (
-            <HoverBadge
-              text={hoverText}
-              x={layout.x(hoverYear)}
-              y={layout.top + 2}
-              maxX={width}
-              color={colors.note}
-              background={colors.card}
-              border={colors.grid}
-            />
-          )}
-        </svg>
+      {frame.outlier && full > 0.01 && (
+        <text
+          x={x(frame.outlier.year) + 6}
+          y={top + 10}
+          opacity={full}
+          fontSize={11}
+          fill={colors.note}
+        >
+          {`${frame.outlier.year}: ${numberFormat.format(frame.outlier.level)}`}
+        </text>
       )}
+
+      {projection && (
+        <g opacity={dim("projection")}>
+          <line
+            x1={x(BASE_YEAR)}
+            y1={y(0)}
+            x2={x(targetYear)}
+            y2={y(projection.value)}
+            stroke={colors.history}
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+          />
+          <circle
+            cx={x(targetYear)}
+            cy={y(projection.value)}
+            r={3}
+            fill={colors.history}
+          />
+        </g>
+      )}
+
+      {forecast && (
+        <g opacity={dim(OWN_KEY)}>
+          <line
+            x1={x(BASE_YEAR)}
+            y1={y(0)}
+            x2={x(targetYear)}
+            y2={y(forecast.median)}
+            stroke={`url(#${gradientId})`}
+            strokeWidth={2}
+          />
+          {forecast.lower != null && forecast.upper != null && full > 0.01 && (
+            <g stroke={colors.sign} strokeWidth={2} opacity={full}>
+              <line
+                x1={x(targetYear)}
+                x2={x(targetYear)}
+                y1={y(forecast.lower)}
+                y2={y(forecast.upper)}
+              />
+              {[forecast.lower, forecast.upper].map((value) => (
+                <line
+                  key={value}
+                  x1={x(targetYear) - 5}
+                  x2={x(targetYear) + 5}
+                  y1={y(value)}
+                  y2={y(value)}
+                />
+              ))}
+            </g>
+          )}
+          <circle
+            cx={x(targetYear)}
+            cy={y(forecast.median)}
+            r={compact ? 5 : 6}
+            fill={colors.card}
+            stroke={colors.sign}
+            strokeWidth={2}
+          />
+        </g>
+      )}
+
+      {[
+        { set: fullLabels, opacity: full, zoomed: false },
+        { set: zoomLabels, opacity: zoom, zoomed: true },
+      ].map(({ set, opacity, zoomed }) =>
+        opacity < 0.01
+          ? null
+          : set.map((label) => (
+              <text
+                key={`${zoomed ? "zoom" : "full"}-${label.key}`}
+                x={x(targetYear) + LABEL_GAP}
+                y={label.y}
+                opacity={opacity * (zoomed ? dim(label.key) : 1)}
+                dominantBaseline="middle"
+                fontSize={label.weight >= 700 ? labelSize : labelSize - 1}
+                fontWeight={hovered?.key === label.key ? 700 : label.weight}
+                fill={label.fill}
+              >
+                {label.text}
+              </text>
+            ))
+      )}
+
+      {hovered &&
+        hovered.change.lower != null &&
+        hovered.change.upper != null &&
+        [
+          { value: hovered.change.upper, high: true },
+          { value: hovered.change.lower, high: false },
+        ].map(({ value, high }) => {
+          const text = formatSignedPercent(value);
+          return (
+            <text
+              key={high ? "high" : "low"}
+              x={x(targetYear) - 9}
+              y={clampY(value) + (high ? -2 : 2)}
+              textAnchor="end"
+              dominantBaseline={high ? "auto" : "hanging"}
+              fontSize={labelSize - 1}
+              fontWeight={600}
+              fill={hovered.text}
+              stroke={colors.card}
+              strokeWidth={3}
+              paintOrder="stroke"
+              pointerEvents="none"
+            >
+              {compact
+                ? text
+                : t(high ? "laborHubStateAsHighAs" : "laborHubStateAsLowAs", {
+                    value: text,
+                  })}
+            </text>
+          );
+        })}
+
+      {hoverText && hoverYear != null && (
+        <HoverBadge
+          text={hoverText}
+          x={x(hoverYear)}
+          y={top + 2}
+          maxX={width}
+          color={colors.note}
+          background={colors.card}
+          border={colors.grid}
+        />
+      )}
+    </svg>
+  );
+
+  return (
+    <ChartPanel
+      chartRef={ref}
+      sourceLine={sourceLine}
+      chart={chart}
+      toggle={
+        canCompare ? (
+          <CompareSwitch
+            on={compare}
+            label={t("laborHubStateCompare")}
+            onChange={(on) => {
+              setCompare(on);
+              setHoverKey(null);
+              setHoverYear(null);
+            }}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+function ChartPanel({
+  chartRef,
+  toggle,
+  chart,
+  sourceLine,
+}: {
+  chartRef: Ref<HTMLDivElement>;
+  toggle: ReactNode;
+  chart: ReactNode;
+  sourceLine: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {toggle && <div className="flex justify-end">{toggle}</div>}
+      <div
+        ref={chartRef}
+        className="h-[228px] @[52rem]:h-auto @[52rem]:min-h-[300px] @[52rem]:flex-1"
+      >
+        {chart}
+      </div>
+      <p className="m-0 text-center text-xs text-gray-500 dark:text-gray-500-dark sm:text-right">
+        {sourceLine}
+      </p>
     </div>
+  );
+}
+
+function CompareSwitch({
+  on,
+  label,
+  onChange,
+}: {
+  on: boolean;
+  label: string;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="inline-flex min-h-9 items-center gap-2 rounded-full bg-blue-200 py-1.5 pl-2 pr-3.5 text-[13px] font-medium leading-tight text-blue-800 transition-colors hover:bg-blue-300 dark:bg-blue-200-dark dark:text-blue-800-dark dark:hover:bg-blue-300-dark print:hidden"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "relative h-[18px] w-[30px] shrink-0 rounded-full transition-colors motion-reduce:transition-none",
+          on
+            ? "bg-blue-900 dark:bg-blue-900-dark"
+            : "bg-blue-500 dark:bg-blue-500-dark"
+        )}
+      >
+        <span
+          className={cn(
+            "absolute left-[3px] top-[3px] size-3 rounded-full bg-gray-0 transition-transform motion-reduce:transition-none dark:bg-gray-0-dark",
+            on && "translate-x-3"
+          )}
+        />
+      </span>
+      {label}
+    </button>
   );
 }
 

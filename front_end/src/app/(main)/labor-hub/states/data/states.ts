@@ -92,6 +92,8 @@ export type StateSlug =
 export type StateConfig = {
   slug: StateSlug;
   name: string;
+  /** Postal code, for labels on narrow charts. */
+  code: string;
   /** One line on what the page is and who made it (Christian). */
   intro?: string;
   /** The state agency's projection, named in the card head and on the chart. */
@@ -106,6 +108,7 @@ export type StateConfig = {
 export const STATES: StateConfig[] = [
   {
     slug: "maine",
+    code: "ME",
     name: "Maine",
     projectionName: {
       long: "Maine DOL projection",
@@ -143,6 +146,7 @@ export const STATES: StateConfig[] = [
   },
   {
     slug: "new-york",
+    code: "NY",
     name: "New York",
     projectionName: {
       long: "NY DOL projection",
@@ -166,6 +170,7 @@ export const STATES: StateConfig[] = [
   },
   {
     slug: "massachusetts",
+    code: "MA",
     name: "Massachusetts",
     projectionName: {
       long: "Mass. LMI projection",
@@ -202,6 +207,7 @@ export const STATES: StateConfig[] = [
   },
   {
     slug: "virginia",
+    code: "VA",
     name: "Virginia",
     projectionName: {
       long: "Virginia Works projection",
@@ -239,6 +245,7 @@ export const STATES: StateConfig[] = [
   },
   {
     slug: "minnesota",
+    code: "MN",
     name: "Minnesota",
     projectionName: {
       long: "Minnesota DEED projection",
@@ -250,6 +257,7 @@ export const STATES: StateConfig[] = [
   },
   {
     slug: "vermont",
+    code: "VT",
     name: "Vermont",
     projectionName: {
       long: "Vermont DOL projection",

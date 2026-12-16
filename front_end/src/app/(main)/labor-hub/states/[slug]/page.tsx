@@ -5,8 +5,6 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { getPublicSettings } from "@/utils/public_settings.server";
 
 import { HubCtaCard } from "../../jobs/components/hub_cta_card";
-import { CompareProvider } from "../components/compare_context";
-import { ComparePill } from "../components/compare_pill";
 import { ForecastCard } from "../components/forecast_card";
 import {
   OtherStates,
@@ -68,59 +66,48 @@ export default async function StatePage({
       : null;
 
   return (
-    <CompareProvider>
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-3 pb-16 pt-4 sm:gap-6 sm:px-8 md:pt-8 xl:px-16">
-        <StateHead
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-3 pb-16 pt-4 sm:gap-6 sm:px-8 md:pt-8 xl:px-16">
+      <StateHead
+        state={state}
+        top={data.top}
+        updated={updated}
+        locale={locale}
+      />
+
+      {data.top.map((forecast) => (
+        <ForecastCard
+          key={forecast.key}
+          id={forecast.key}
+          forecast={forecast}
           state={state}
-          top={data.top}
-          updated={updated}
           locale={locale}
         />
+      ))}
 
-        {data.top.map((forecast) => (
-          <ForecastCard
-            key={forecast.key}
-            id={forecast.key}
-            forecast={forecast}
-            state={state}
-            locale={locale}
-          />
-        ))}
+      {data.own.length > 0 && (
+        <section className="flex flex-col gap-3 sm:gap-4">
+          <h2 className="m-0 mt-2 px-1 text-xl font-bold tracking-tight text-blue-900 dark:text-blue-900-dark sm:text-[26px]">
+            {t("laborHubStateQuestions", { state: state.name })}
+          </h2>
+          <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
+            {data.own.map((forecast) => (
+              <ForecastCard
+                key={forecast.key}
+                id={forecast.key}
+                forecast={forecast}
+                state={state}
+                locale={locale}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
-        {data.own.length > 0 && (
-          <section className="flex flex-col gap-3 sm:gap-4">
-            <h2 className="m-0 mt-2 px-1 text-xl font-bold tracking-tight text-blue-900 dark:text-blue-900-dark sm:text-[26px]">
-              {t("laborHubStateQuestions", { state: state.name })}
-            </h2>
-            <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
-              {data.own.map((forecast) => (
-                <ForecastCard
-                  key={forecast.key}
-                  id={forecast.key}
-                  forecast={forecast}
-                  state={state}
-                  locale={locale}
-                />
-              ))}
-            </div>
-          </section>
-        )}
+      <StateMethodology />
 
-        <StateMethodology />
-
-        <ComparePill
-          labels={{
-            compareWith: t("laborHubStateCompareWith"),
-            unitedStates: t("laborHubStateUnitedStates"),
-            us: t("laborHubStateUs"),
-            otherStates: t("laborHubStateOtherStates"),
-          }}
-        />
-
-        <OtherStates current={state} />
-        <HubCtaCard />
-        <StateCredits />
-      </main>
-    </CompareProvider>
+      <OtherStates current={state} />
+      <HubCtaCard />
+      <StateCredits />
+    </main>
   );
 }
