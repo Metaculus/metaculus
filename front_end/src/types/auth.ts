@@ -12,6 +12,7 @@ export type AuthTokens = {
 
 export type SocialAuthResponse = {
   tokens: AuthTokens;
+  is_new_account: boolean;
 };
 
 export type SocialProviderType = "facebook" | "google-oauth2";
@@ -24,6 +25,10 @@ export type SocialProvider = {
 export type AuthResponse = {
   tokens: AuthTokens;
   user: CurrentUser;
+};
+
+export type EmailLinkVerifyResponse = AuthResponse & {
+  is_new_account: boolean;
 };
 
 export type SignUpResponse = {

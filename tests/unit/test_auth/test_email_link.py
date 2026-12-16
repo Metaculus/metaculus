@@ -1,5 +1,6 @@
 import datetime
 import re
+from unittest.mock import Mock
 
 from django.contrib.auth.tokens import default_token_generator
 from django.utils import timezone
@@ -13,6 +14,7 @@ from authentication.services.gated_actions import (
     pop_pending_action,
     set_pending_action,
 )
+from authentication.social_pipeline import associate_by_email
 from posts.models import Vote
 from tests.unit.test_posts.factories import factory_post
 from users.models import User
@@ -184,6 +186,7 @@ class TestEmailLinkVerify:
         assert response.data["tokens"]["access"]
         assert response.data["tokens"]["refresh"]
         assert response.data["user"]["id"] == user.id
+        assert response.data["is_new_account"] is True
         assert "action_result" not in response.data
         user.refresh_from_db()
         assert user.is_active
@@ -200,8 +203,42 @@ class TestEmailLinkVerify:
         )
 
         assert response.status_code == 200
+        assert response.data["is_new_account"] is False
         user1.refresh_from_db()
         assert user1.last_login
+
+    def test_pending_password_signup_is_not_a_new_account(self, anon_client, mocker):
+        # Password signups are counted when the account is created
+        mocker.patch("authentication.views.email_link.send_email_link_auth_email")
+        pending = User.objects.create_user(
+            username="pending_user", email="pending@example.com", is_active=False
+        )
+        self._request_link(anon_client, pending.email, None)
+        token = email_link_token_generator.make_token(pending)
+
+        response = anon_client.post(
+            self.url, {"user_id": pending.id, "token": token}, format="json"
+        )
+
+        assert response.status_code == 200
+        assert response.data["is_new_account"] is False
+        pending.refresh_from_db()
+        assert pending.is_active
+
+    def test_signup_completed_through_oauth_is_not_new_again(self, anon_client, mocker):
+        mocker.patch("authentication.views.email_link.send_email_link_auth_email")
+        self._request_link(anon_client, "fresh@example.com", None)
+        user = User.objects.get(email="fresh@example.com")
+        assert associate_by_email(Mock(), {"email": user.email})["is_new"]
+        user.refresh_from_db()
+        token = email_link_token_generator.make_token(user)
+
+        response = anon_client.post(
+            self.url, {"user_id": user.id, "token": token}, format="json"
+        )
+
+        assert response.status_code == 200
+        assert response.data["is_new_account"] is False
 
     def test_single_use(self, anon_client, user1):
         token = email_link_token_generator.make_token(user1)
