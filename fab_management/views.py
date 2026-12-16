@@ -1,13 +1,25 @@
 import traceback
+from collections import Counter
+from datetime import date, datetime, time, timezone as dt_timezone
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
+from django.urls import reverse
+from django.utils import timezone
 
 from comments.services.common import get_publishable_bot_private_comments
 from comments.tasks import job_publish_bot_private_comments
 from projects.models import Project
+from scoring.models import MedalExclusionRecord
 
+from .commercial_bots import (
+    MatchStatus,
+    create_commercial_exclusions,
+    match_pasted_rows,
+    parse_pasted_rows,
+)
 from .utils import submit_questions
 
 CURRENT_AIB_TOURNAMENT_ID = 32721
@@ -85,3 +97,59 @@ def fab_management_view(request):
 
     page_context = {"tournament_id": CURRENT_AIB_TOURNAMENT_ID}
     return render(request, "fab_management.html", context=page_context)
+
+
+@staff_member_required
+def commercial_bot_exclusions_view(request):
+    if not request.user.has_perm("scoring.add_medalexclusionrecord"):
+        raise PermissionDenied
+    pasted_rows = request.POST.get("pasted_rows", "")
+    start_date = request.POST.get("start_date") or timezone.now().date().isoformat()
+    context = {
+        "pasted_rows": pasted_rows,
+        "start_date": start_date,
+        "exclusions_url": reverse("admin:scoring_medalexclusionrecord_changelist")
+        + f"?exclusion_type={MedalExclusionRecord.ExclusionTypes.COMMERCIAL_BOT}",
+    }
+    action_name = request.POST.get("action_name")
+
+    if action_name == "create":
+        bot_ids_with_form_emails = [
+            (int(bot_id), row.email)
+            for row in parse_pasted_rows(pasted_rows)
+            if (bot_id := request.POST.get(f"bot_for_line_{row.line_number}"))
+        ]
+        start_time = datetime.combine(
+            date.fromisoformat(start_date), time.min, tzinfo=dt_timezone.utc
+        )
+        result = create_commercial_exclusions(
+            bot_ids_with_form_emails, start_time, request.user
+        )
+        if result.created:
+            plural = "" if len(result.created) == 1 else "s"
+            messages.success(
+                request,
+                f"Excluded {len(result.created)} commercial bot{plural} from prizes: "
+                + ", ".join(bot.username for bot in result.created)
+                + ". Leaderboards show this after their next update.",
+            )
+        if result.already_excluded:
+            messages.warning(
+                request,
+                "Skipped bots that were already excluded: "
+                + ", ".join(bot.username for bot in result.already_excluded),
+            )
+        if not bot_ids_with_form_emails:
+            messages.warning(request, "No bots were selected, so nothing changed.")
+        context["pasted_rows"] = ""
+    elif action_name == "review":
+        matches = match_pasted_rows(pasted_rows)
+        status_counts = Counter(match.status for match in matches)
+        context["matches"] = matches
+        context["status_summary"] = [
+            (status, status_counts[status])
+            for status in MatchStatus
+            if status_counts[status]
+        ]
+
+    return render(request, "commercial_bot_exclusions.html", context=context)
