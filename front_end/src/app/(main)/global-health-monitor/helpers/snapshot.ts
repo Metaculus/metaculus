@@ -24,6 +24,7 @@ import {
   formatPublishedDate,
   formatValue,
 } from "./format";
+import { snapshotPostsAt } from "./snapshot_posts";
 import {
   GHM_VALUE_KEYS,
   GHM_VALUES,
@@ -75,8 +76,13 @@ export type EditionLabel = {
   published: string;
 };
 
+type GhmValues = Partial<Record<GhmValueKey, TokenDatum>>;
+
 export type GhmSnapshot = {
-  values: Partial<Record<GhmValueKey, TokenDatum>>;
+  // Live in the latest edition, for its cards and charts.
+  values: GhmValues;
+  // As of publication, so the edition's wording stays true while it's live.
+  textValues: GhmValues;
   edition: EditionLabel;
   compareEdition: EditionLabel | null;
   isLatest: boolean;
@@ -249,6 +255,19 @@ function buildDatum(
   };
 }
 
+function buildValues(context: BuildContext): GhmValues {
+  const values: GhmValues = {};
+  for (const key of GHM_VALUE_KEYS) {
+    const ref: ValueRef = GHM_VALUES[key];
+    const post = context.posts.get(ref.postId);
+    const question = findQuestion(post, ref);
+    if (post && question) {
+      values[key] = buildDatum(key, post, question, context);
+    }
+  }
+  return values;
+}
+
 export function buildGhmSnapshot(
   params: BuildParams,
   nowSeconds = Math.floor(Date.now() / 1000)
@@ -256,19 +275,19 @@ export function buildGhmSnapshot(
   const { posts, editions, edition, previousEdition, isLatest, locale } =
     params;
   const context: BuildContext = { ...params, nowSeconds };
-  const values: GhmSnapshot["values"] = {};
-
-  for (const key of GHM_VALUE_KEYS) {
-    const ref: ValueRef = GHM_VALUES[key];
-    const post = posts.get(ref.postId);
-    const question = findQuestion(post, ref);
-    if (post && question) {
-      values[key] = buildDatum(key, post, question, context);
-    }
-  }
+  const values = buildValues(context);
+  // Past editions already get posts as of publication.
+  const textValues = isLatest
+    ? buildValues({
+        ...context,
+        posts: snapshotPostsAt(posts, toSeconds(edition.asOf), {}),
+        isLatest: false,
+      })
+    : values;
 
   return {
     values,
+    textValues,
     edition: getEditionLabel(edition, locale),
     compareEdition: previousEdition
       ? getEditionLabel(previousEdition, locale)

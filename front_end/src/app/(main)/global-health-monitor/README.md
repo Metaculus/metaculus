@@ -2,7 +2,7 @@
 
 The dashboard at `/global-health-monitor/` is published as monthly editions. Each edition is a TSX file in `editions/`, registered newest first in `EDITIONS` in `editions/index.ts`.
 
-Only the latest edition is live. Past editions (`?edition=YYYY-MM`) show their publication day: their own layout, and every card, chart and number as of their `asOf`. Their numeric curves are read from the aggregation explorer at render time, so publishing needs no extra step.
+Only the latest edition is live, and only its cards and charts: every edition's text shows its numbers as of its `asOf`, so the wording stays true all month. Past editions (`?edition=YYYY-MM`) show their publication day: their own layout, and every card, chart and number as of their `asOf`. Their numeric curves are read from the aggregation explorer at render time, so publishing needs no extra step.
 
 ## Cadence
 
@@ -12,7 +12,7 @@ Editions are monthly, with no fixed day. Pro Forecasters are prompted around the
 
 Read the latest edition first and follow its structure, tokens and voice. Then collect, for the period since its `asOf`:
 
-- **Forecasts:** the live dashboard shows every value and its change since the latest edition. Note questions that resolved, and open questions in the [tournament](https://www.metaculus.com/tournament/global-health-monitor-26-27/) that aren't on the dashboard yet.
+- **Forecasts:** the live dashboard shows every value and its change since the latest edition. Note questions that resolved, and open questions in the [Global Health Monitor](https://www.metaculus.com/tournament/global-health-monitor-26-27/) and [Flucasting](https://www.metaculus.com/tournament/flucasting-2026/) tournaments that aren't on the dashboard yet.
 - **Pro Forecaster comments:** on each question's page. Pros are currently Sergio and dimaklenchin.
 - **Source figures:** from the pages in `config/sources.ts`, each with the date the source gives. If a page is missing or renders nothing, say so in the PR instead of guessing.
 
@@ -20,7 +20,7 @@ Read the latest edition first and follow its structure, tokens and voice. Then c
 
 Editions are named by month ("October 2026"), and the page also shows the publication day from `asOf` ("Published October 15, 2026"). Create `editions/edition_YYYY_MM.tsx` exporting `EDITION_YYYY_MM: Edition`:
 
-- `slug: "YYYY-MM"`, and `asOf: "YYYY-MM-DDT12:00:00Z"`, the publication day. Past editions are drawn as of this instant, so set it when you merge.
+- `slug: "YYYY-MM"`, and `asOf: "YYYY-MM-DDT12:00:00Z"`, the publication day. The edition's text, and the whole edition once it's archived, are drawn as of this instant, so set it when you merge.
 - `layout`: copy the previous edition's, then update it (see below).
 - `takeaways`: 4 to 6, only for diseases that moved or matter this month. Each has `id`, `diseases`, `lead` (the value key whose chart sits next to the takeaways) and `content`.
 - `sections`: one entry per disease covered:
@@ -32,7 +32,7 @@ Editions are named by month ("October 2026"), and the page also shows the public
 
 Writing rules:
 
-- Every forecast number is a token: `<Forecast v="key" />`, with `change`, `interval` or `suffix` as needed. Never type a forecast number into prose; tokens show live values in the latest edition and publication-day values once it's archived.
+- Every forecast number is a token: `<Forecast v="key" />`, with `change`, `interval` or `suffix` as needed. Never type a current forecast number into prose; tokens show the forecast as of `asOf`. Earlier values can be typed ("down from 11.6% in November").
 - Use `<Trend v="key" up="…" down="…" steady="…" />` instead of fixed words like "rose" or "held steady".
 - Refer to other editions by month ("since August"), never by day.
 - Every external figure is `<DataPoint s={SRC.x}>…</DataPoint>` backed by `defineSources` (`source`, `label`, `value`, `asOf`, optional `url`). Add new sources to `config/sources.ts`.
@@ -48,6 +48,7 @@ Writing rules:
 - Keep the default order: Respiratory, Measles, Ebola, then the other diseases.
 - **Promoting a disease.** When a minor disease is in the news (e.g. a large mpox outbreak), give it a full section: remove its `layout: "column"`, move it up the layout, and write its section. Demote it the same way once the news fades. Past editions keep their own layout.
 - Remove the cards of questions that resolved since the previous edition; the live page showed their result until now. Mention notable resolutions in the takeaways. Keep their keys in `config/questions.ts`, because past editions use them.
+- Cards the previous edition didn't have are labeled "New this month" instead of showing a change.
 - New questions get a value key in `config/questions.ts` (match sub-questions by ID, never by label; set `tone` for good/bad colours) and a card in the layout. A single-question card takes `value`, the key whose move since the last edition shows on the card; group cards take none.
 - A question added mid-month goes into the latest edition's layout. Past editions hide cards whose question opened after their `asOf`.
 

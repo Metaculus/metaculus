@@ -26,11 +26,14 @@ export async function DiseaseSection({
   section,
   content,
   posts,
+  newPostIds,
   asOfTime,
 }: {
   section: SectionConfig;
   content: SectionEdition | undefined;
   posts: Map<number, PostWithForecasts>;
+  // Cards the previous edition didn't have.
+  newPostIds: Set<number>;
   asOfTime?: number;
 }) {
   const t = await getTranslations();
@@ -48,6 +51,7 @@ export async function DiseaseSection({
       postId={card.postId}
       post={posts.get(card.postId)}
       value={card.value}
+      isNew={newPostIds.has(card.postId)}
       asOfTime={asOfTime}
       cpLabel={cpLabel}
       startOnTimeline={isColumn}

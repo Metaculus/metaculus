@@ -42,7 +42,7 @@ function TakeawayCard({
   const t = useTranslations();
   const snapshot = useGhmSnapshot();
   const linkedTimeline = useLinkedTimeline();
-  const lead = snapshot?.values[takeaway.lead];
+  const lead = snapshot?.textValues[takeaway.lead];
   const isActive = linkedTimeline?.activeKey === takeaway.lead;
   const select = () => linkedTimeline?.select(takeaway.lead);
 

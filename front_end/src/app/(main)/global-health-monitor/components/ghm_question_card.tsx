@@ -10,7 +10,7 @@ import ConsumerTileClient from "@/app/(main)/midterms-2026/components/consumer_t
 import { PostWithForecasts } from "@/types/post";
 import { QuestionType, QuestionWithForecasts } from "@/types/question";
 
-import { CardChange } from "./card_change";
+import { CardChange, NewCardLabel } from "./card_change";
 import { GhmValueKey } from "../config/questions";
 
 const CHART_HEIGHT = 180;
@@ -52,6 +52,7 @@ export function GhmQuestionCard({
   postId,
   post,
   value,
+  isNew = false,
   asOfTime,
   cpLabel,
   startOnTimeline = false,
@@ -60,6 +61,8 @@ export function GhmQuestionCard({
   postId: number;
   post: PostWithForecasts | undefined;
   value?: GhmValueKey;
+  // New in this edition: labeled as such instead of showing a change.
+  isNew?: boolean;
   // Past editions end their timelines at publication (ms).
   asOfTime?: number;
   // Past editions label numeric forecasts as taken at publication.
@@ -82,7 +85,13 @@ export function GhmQuestionCard({
       variant="secondary"
       postIds={[post.id]}
       className={className}
-      subheader={value ? <CardChange value={value} /> : undefined}
+      subheader={
+        isNew ? (
+          <NewCardLabel />
+        ) : value ? (
+          <CardChange value={value} />
+        ) : undefined
+      }
       leftIcon={getLeftIcon(post)}
       rightIcon={getRightIcon(post)}
       defaultSide={startOnTimeline ? "right" : "left"}

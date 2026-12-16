@@ -7,11 +7,13 @@ import {
 } from "../components/disease_section";
 import { PdfReadyMarker } from "../components/pdf_ready_marker";
 import {
+  getNewPostIds,
   getSectionPostIds,
   getSectionRows,
   OTHER_DISEASES_ID,
   SectionConfig,
 } from "../config/sections";
+import { getPreviousEdition } from "../editions";
 import { Edition } from "../editions/types";
 import { fetchGhmDistributionsAt } from "../helpers/ghm_distributions";
 import { snapshotPostsAt } from "../helpers/snapshot_posts";
@@ -26,12 +28,17 @@ type Props = {
 
 // An edition's key takeaways and disease sections.
 export function EditionBody({ edition, layout, posts, asOfTime }: Props) {
+  const newPostIds = getNewPostIds(
+    layout,
+    getPreviousEdition(edition)?.layout ?? null
+  );
   const renderSection = (section: SectionConfig) => (
     <DiseaseSection
       key={section.id}
       section={section}
       content={edition.sections[section.id]}
       posts={posts}
+      newPostIds={newPostIds}
       asOfTime={asOfTime}
     />
   );

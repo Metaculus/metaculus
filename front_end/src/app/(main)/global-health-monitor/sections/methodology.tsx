@@ -9,7 +9,10 @@ import {
 } from "@/app/(main)/labor-hub/components/section";
 import SectionToggle from "@/components/ui/section_toggle";
 
-import { GHM_TOURNAMENT_PATH } from "../config/season";
+import {
+  FLUCASTING_TOURNAMENT_PATH,
+  GHM_TOURNAMENT_PATH,
+} from "../config/season";
 
 function FaqItem({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -46,6 +49,11 @@ export async function MethodologySection() {
         {t.rich("globalHealthMonitorTournamentLinkText", {
           link: (chunks) => (
             <Link href={GHM_TOURNAMENT_PATH} className="underline">
+              {chunks}
+            </Link>
+          ),
+          fluLink: (chunks) => (
+            <Link href={FLUCASTING_TOURNAMENT_PATH} className="underline">
               {chunks}
             </Link>
           ),
