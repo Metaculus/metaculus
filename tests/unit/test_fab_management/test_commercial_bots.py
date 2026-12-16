@@ -3,6 +3,7 @@ from datetime import datetime, timezone as dt_timezone
 import pytest
 from django.contrib.auth.models import Permission
 from django.test import Client
+from pytest_django.fixtures import SettingsWrapper
 from django.urls import reverse
 
 from fab_management.commercial_bots import (
@@ -35,7 +36,7 @@ def bot(owner: User) -> User:
 
 
 @pytest.fixture
-def staff_client(settings) -> Client:
+def staff_client(settings: SettingsWrapper) -> Client:
     settings.STORAGES = {
         **settings.STORAGES,
         "staticfiles": {
@@ -51,22 +52,23 @@ def staff_client(settings) -> Client:
     return client
 
 
-def test_parse_pasted_rows_handles_order_separators_and_headers():
+def test_parse_pasted_rows_handles_order_separators_and_headers() -> None:
     rows = parse_pasted_rows(
         "Email\tBot Username on Metaculus\n"
+        "Bot Username on Metaculus,Email\n"
         "jane@example.com\tacme-forecaster\n"
         "\n"
         "other-bot, sam@example.com\n"
         "just-a-name\n"
     )
     assert [(row.line_number, row.email, row.bot_name) for row in rows] == [
-        (2, "jane@example.com", "acme-forecaster"),
-        (4, "sam@example.com", "other-bot"),
-        (5, "", ""),
+        (3, "jane@example.com", "acme-forecaster"),
+        (5, "sam@example.com", "other-bot"),
+        (6, "", ""),
     ]
 
 
-def test_match_statuses(bot: User, owner: User):
+def test_match_statuses(bot: User, owner: User) -> None:
     factory_user(username="acme-forecaster-v2", is_bot=True, bot_owner=owner)
     matches = match_pasted_rows(
         "jane.doe@EXAMPLE.com\tACME-forecaster\n"
@@ -97,14 +99,14 @@ def test_match_statuses(bot: User, owner: User):
     assert by_similar_name.candidates[0].reason == "Similar name"
 
 
-def test_view_requires_exclusion_permission():
+def test_view_requires_exclusion_permission() -> None:
     staff = factory_user(username="no-perm", is_staff=True)
     client = Client()
     client.force_login(staff)
     assert client.get(URL).status_code == 403
 
 
-def test_review_then_create(staff_client: Client, bot: User):
+def test_review_then_create(staff_client: Client, bot: User) -> None:
     pasted_rows = "jane.doe@example.com\tacme-forecaster\nx@example.com\tzzz\n"
     review = staff_client.post(
         URL,
@@ -124,6 +126,17 @@ def test_review_then_create(staff_client: Client, bot: User):
         },
     )
     assert create.status_code == 200
+    bad_date = staff_client.post(
+        URL,
+        {
+            "action_name": "create",
+            "pasted_rows": pasted_rows,
+            "start_date": "not-a-date",
+            "bot_for_line_1": str(bot.id),
+        },
+    )
+    assert bad_date.status_code == 200
+    assert b"Nothing was saved" in bad_date.content
     record = MedalExclusionRecord.objects.get(user=bot)
     assert record.exclusion_type == MedalExclusionRecord.ExclusionTypes.COMMERCIAL_BOT
     assert record.exclusion_status == ExclusionStatuses.EXCLUDE_PRIZE_ONLY

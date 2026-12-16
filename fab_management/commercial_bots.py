@@ -75,7 +75,7 @@ def parse_pasted_rows(pasted_text: str) -> list[PastedRow]:
         cells = [cell.strip() for cell in line.split(separator) if cell.strip()]
         emails = [cell for cell in cells if "@" in cell]
         names = [cell for cell in cells if "@" not in cell]
-        if len(cells) == 2 and names and names[0].lower() == "email":
+        if not emails and any(cell.lower() == "email" for cell in cells):
             continue
         if len(cells) != 2 or len(emails) != 1:
             rows.append(PastedRow(line_number, "", "", line.strip()))
@@ -106,7 +106,8 @@ def _bots_owned_by(accounts: list[User]) -> list[User]:
     bots = []
     for account in accounts:
         if account.is_bot:
-            bots.append(account)
+            if account.is_active:
+                bots.append(account)
             continue
         bots.extend(
             User.objects.filter(bot_owner=account, is_bot=True, is_active=True)

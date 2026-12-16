@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timezone as dt_timezone
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
@@ -100,7 +101,7 @@ def fab_management_view(request):
 
 
 @staff_member_required
-def commercial_bot_exclusions_view(request):
+def commercial_bot_exclusions_view(request: HttpRequest) -> HttpResponse:
     if not request.user.has_perm("scoring.add_medalexclusionrecord"):
         raise PermissionDenied
     pasted_rows = request.POST.get("pasted_rows", "")
@@ -114,17 +115,21 @@ def commercial_bot_exclusions_view(request):
     action_name = request.POST.get("action_name")
 
     if action_name == "create":
-        bot_ids_with_form_emails = [
-            (int(bot_id), row.email)
-            for row in parse_pasted_rows(pasted_rows)
-            if (bot_id := request.POST.get(f"bot_for_line_{row.line_number}"))
-        ]
-        start_time = datetime.combine(
-            date.fromisoformat(start_date), time.min, tzinfo=dt_timezone.utc
-        )
-        result = create_commercial_exclusions(
-            bot_ids_with_form_emails, start_time, request.user
-        )
+        selected_bot_ids: dict[int, str] = {}
+        try:
+            for row in parse_pasted_rows(pasted_rows):
+                bot_id = request.POST.get(f"bot_for_line_{row.line_number}")
+                if bot_id:
+                    selected_bot_ids.setdefault(int(bot_id), row.email)
+            start_time = datetime.combine(
+                date.fromisoformat(start_date), time.min, tzinfo=dt_timezone.utc
+            )
+            result = create_commercial_exclusions(
+                list(selected_bot_ids.items()), start_time, request.user
+            )
+        except ValueError as error:
+            messages.error(request, f"Nothing was saved: {error}")
+            return render(request, "commercial_bot_exclusions.html", context=context)
         if result.created:
             plural = "" if len(result.created) == 1 else "s"
             messages.success(
@@ -139,7 +144,7 @@ def commercial_bot_exclusions_view(request):
                 "Skipped bots that were already excluded: "
                 + ", ".join(bot.username for bot in result.already_excluded),
             )
-        if not bot_ids_with_form_emails:
+        if not selected_bot_ids:
             messages.warning(request, "No bots were selected, so nothing changed.")
         context["pasted_rows"] = ""
     elif action_name == "review":
