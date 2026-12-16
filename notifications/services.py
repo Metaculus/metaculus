@@ -26,7 +26,7 @@ from utils.formatters import (
     abbreviated_number,
     format_value_unit,
     percent_text,
-    whole_percent_text,
+    compact_percent_text,
 )
 from utils.frontend import build_post_comment_url, build_post_url, build_news_url
 
@@ -345,7 +345,7 @@ class NotificationTypeSimilarPostsMixin:
                         # Get the last forecast (list is sorted by start_time)
                         latest_forecast = forecasts[-1]
                         if latest_forecast.forecast_values:
-                            post_data["probability"] = whole_percent_text(
+                            post_data["probability"] = compact_percent_text(
                                 latest_forecast.forecast_values[1]
                             )
 

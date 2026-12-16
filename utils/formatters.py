@@ -79,16 +79,21 @@ def percent_text(probability: float) -> str:
     return text.rstrip("0").rstrip(".")
 
 
-def whole_percent_text(probability: float) -> str:
-    """A probability as a whole percent, without the "%" sign. Only an exact
-    0 or 1 reads "0" or "100": a forecast that rounds there reads "<1" or ">99"."""
+def compact_percent_text(probability: float) -> str:
+    """A probability as a percent, without the "%" sign, for compact text: a
+    whole percent between 5% and 95%, and 1 decimal outside that band. More
+    decimals only when 1 still rounds to 0 or 100, so only an exact 0 or 1
+    reads "0" or "100". Mirrors getCompactPctText in prediction.ts."""
 
-    percent = math.floor(probability * 100 + 0.5)
-    if percent == 0 and probability > 0:
-        return "<1"
-    if percent == 100 and probability < 1:
-        return ">99"
-    return str(percent)
+    percent = probability * 100
+    if probability <= 0 or probability >= 1 or 5 <= percent <= 95:
+        return str(math.floor(percent + 0.5))
+    decimals = 1
+    text = f"{percent:.{decimals}f}"
+    while float(text) in (0, 100) and decimals < 10:
+        decimals += 1
+        text = f"{percent:.{decimals}f}"
+    return text.rstrip("0").rstrip(".")
 
 
 def format_value_unit(value, unit):

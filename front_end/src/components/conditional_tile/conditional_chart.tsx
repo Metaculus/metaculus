@@ -22,7 +22,7 @@ import {
 import { extractPrevNumericForecastValue } from "@/utils/forecasts/initial_values";
 import {
   getPredictionDisplayValue,
-  getWholePctDisplayValue,
+  getCompactPctDisplayValue,
 } from "@/utils/formatters/prediction";
 import { cdfToPmf } from "@/utils/math";
 import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvailability";
@@ -97,7 +97,7 @@ const ConditionalChart: FC<Props> = ({
               return (
                 <div className="flex items-center gap-1 pl-1">
                   <FontAwesomeIcon icon={faUserGroup} size="sm" />{" "}
-                  {getWholePctDisplayValue(pctCandidate)}
+                  {getCompactPctDisplayValue(pctCandidate)}
                 </div>
               );
             }}

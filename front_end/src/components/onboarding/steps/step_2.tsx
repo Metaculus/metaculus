@@ -4,7 +4,7 @@ import React from "react";
 import BinarySlider from "@/components/forecast_maker/binary_slider";
 import { OnboardingStep } from "@/types/onboarding";
 import { extractPrevBinaryForecastValue } from "@/utils/forecasts/initial_values";
-import { getWholePctDisplayValue } from "@/utils/formatters/prediction";
+import { getCompactPctDisplayValue } from "@/utils/formatters/prediction";
 
 import Step from "./step";
 import { extractCommunityForecast } from "../utils";
@@ -54,7 +54,7 @@ const Step2: React.FC<OnboardingStep> = ({
             <VerbalForecast forecast={communityForecast} />.{" "}
             {t("onboardingStep3CommunityGives")}{" "}
             <span className="rounded bg-blue-700/20 px-1 py-0.5 font-semibold text-blue-800 dark:bg-blue-400/20 dark:text-blue-200">
-              {getWholePctDisplayValue(communityForecast)}
+              {getCompactPctDisplayValue(communityForecast)}
             </span>
           </Step.QuestionParagraph>
         )}

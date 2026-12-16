@@ -47,28 +47,32 @@ export function getForecastPctDisplayValue(
   return `${percent}%`;
 }
 
-// Whole-percent text without the "%" sign. Only an exact 0 or 1 reads
-// 0 or 100: a forecast that rounds there reads "<1" or ">99" instead.
-// See docs/rounding.md.
-export function getWholePctText(value: number | string) {
+// Percent text without the "%" sign, for compact surfaces: a whole percent
+// between 5% and 95%, and 1 decimal outside that band, where a whole percent
+// hides most of the information. More decimals only when 1 still rounds to 0
+// or 100, so only an exact 0 or 1 reads 0 or 100. See docs/rounding.md.
+export function getCompactPctText(value: number | string) {
   const probability = Number(value);
-  const percent = Math.round(probability * 100);
-  if (percent === 0 && probability > 0) {
-    return "<1";
+  const percent = probability * 100;
+  if (probability <= 0 || probability >= 1 || (percent >= 5 && percent <= 95)) {
+    return `${Math.round(percent)}`;
   }
-  if (percent === 100 && probability < 1) {
-    return ">99";
+  let decimals = 1;
+  let text = percent.toFixed(decimals);
+  while ((Number(text) === 0 || Number(text) === 100) && decimals < 10) {
+    decimals += 1;
+    text = percent.toFixed(decimals);
   }
-  return `${percent}`;
+  return `${Number(text)}`;
 }
 
-export function getWholePctDisplayValue(
+export function getCompactPctDisplayValue(
   value: number | string | null | undefined
 ) {
   if (isNil(value)) {
     return "?";
   }
-  return `${getWholePctText(value)}%`;
+  return `${getCompactPctText(value)}%`;
 }
 
 export function getForecastNumericDisplayValue(

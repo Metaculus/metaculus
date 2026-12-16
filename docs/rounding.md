@@ -43,20 +43,16 @@ The rules apply to every surface: web and app UI, charts, emails, share images, 
 | Source | Precision | Example |
 |---|---|---|
 | A forecast people enter in steps of 0.1%, or an aggregate of such forecasts | 1 decimal | `12%`, `12.3%` |
-| An aggregate with no meaningful sub-percent signal, or any compact surface | Whole percent | `62%` |
+| An aggregate with no meaningful sub-percent signal, or any compact surface | Whole percent between 5% and 95%; 1 decimal outside it | `62%`, `3.2%`, `99.6%` |
 | A value someone typed | Exactly as typed | `50.5%`, `0.04%` |
 | A computed or simulated value | At most 2 decimals above 1%, 2 significant figures below 1%, never finer than the standard error. Mark "≈" when rounding changed the value. | `≈53.1%` |
 
-**Extremes.** Apply this after rounding.
+**Extremes.** Near 0% and 100%, show the figure itself, never a bound like `<1%` or `>99%`.
+- Below 5% and above 95%, a whole percent hides most of the information, so show 1 decimal: `0.4%`, `3.2%`, `99.6%`. Strip a trailing ".0": `3%`.
+- When 1 decimal still rounds to 0 or 100, add decimals until it doesn't: `0.04%`, `99.96%`.
+- Only an exact 0 or 1 reads `0%` or `100%`, as after a resolution or for a mass pinned at a closed bound.
 
-| Precision | Reads | When the true value is |
-|---|---|---|
-| Whole percent | `<1%` | (0, 0.5%) |
-| Whole percent | `>99%` | [99.5%, 100%) |
-| 1 decimal | `<0.1%` | (0, 0.05%) |
-| 1 decimal | `>99.9%` | [99.95%, 100%) |
-
-Only an exact 0 or 1 reads `0%` or `100%`, as after a resolution or for a mass pinned at a closed bound.
+**Why.** Between 0.4% and 0.04% the odds differ tenfold, and a reader acting on a long shot needs to know which. A bound like `<1%` hides that difference.
 
 **Values shown together** use the same number of decimals, so `12.0%` sits beside `7.5%` in a column.
 

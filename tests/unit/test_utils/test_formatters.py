@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from utils.formatters import abbreviated_number, percent_text, whole_percent_text
+from utils.formatters import abbreviated_number, compact_percent_text, percent_text
 
 # The frontend's abbreviatedNumber is tested against the same cases.
 CASES_PATH = (
@@ -37,14 +37,19 @@ def test_percent_text(probability, expected):
     "probability, expected",
     [
         (0.376, "38"),
-        (0.5, "50"),
-        (0.001, "<1"),
-        (0.004, "<1"),
-        (0.996, ">99"),
-        (0.999, ">99"),
+        (0.05, "5"),
+        (0.95, "95"),
+        (0.032, "3.2"),
+        (0.03, "3"),
+        (0.004, "0.4"),
+        (0.001, "0.1"),
+        (0.996, "99.6"),
+        (0.999, "99.9"),
+        (0.0004, "0.04"),
+        (0.9996, "99.96"),
         (0, "0"),
         (1, "100"),
     ],
 )
-def test_whole_percent_text(probability, expected):
-    assert whole_percent_text(probability) == expected
+def test_compact_percent_text(probability, expected):
+    assert compact_percent_text(probability) == expected
