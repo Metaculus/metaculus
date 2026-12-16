@@ -1,0 +1,164 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}Commercial bot exclusions | {{ site_title|default:"Django site admin" }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a>
+  &rsaquo; <a href="{% url 'fab-management' %}">FAB management</a>
+  &rsaquo; Commercial bot exclusions
+</div>
+{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .cbx { max-width: 1180px; }
+  .cbx-intro { color: var(--body-quiet-color); margin: 0 0 20px; font-size: 0.9rem; }
+  .cbx-card { border: 1px solid var(--hairline-color); border-radius: 8px; padding: 20px 24px; margin-bottom: 24px; background: var(--body-bg); }
+  .cbx-card h2 { margin: 0 0 4px; padding: 0; background: none; color: var(--body-fg); font-size: 1rem; font-weight: 600; text-transform: none; letter-spacing: normal; }
+  .cbx-step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--primary); color: var(--primary-fg); font-size: 0.75rem; }
+  .cbx-help { color: var(--body-quiet-color); font-size: 0.8rem; margin: 2px 0 10px; }
+  .cbx label { display: block; font-weight: 600; margin-top: 16px; }
+  .cbx textarea { width: 100%; box-sizing: border-box; font-family: var(--font-family-monospace); font-size: 0.8rem; padding: 10px; }
+  .cbx-field-row { display: flex; gap: 32px; align-items: flex-end; flex-wrap: wrap; }
+  .cbx-actions { display: flex; gap: 16px; align-items: center; margin-top: 18px; }
+  .cbx-actions .cbx-help { margin: 0; }
+  .cbx-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .cbx-summary { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cbx-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+  .cbx-success { background: var(--message-success-bg); color: var(--body-fg); border-color: #6fbf73; }
+  .cbx-warning { background: var(--message-warning-bg); color: var(--body-fg); border-color: #d9b44a; }
+  .cbx-error { background: var(--message-error-bg); color: var(--body-fg); border-color: #e07b7b; }
+  .cbx-muted { background: var(--darkened-bg); color: var(--body-quiet-color); border-color: var(--hairline-color); }
+  .cbx-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .cbx-table th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--body-quiet-color); background: var(--darkened-bg); padding: 8px 10px; border-bottom: 1px solid var(--hairline-color); }
+  .cbx-table td { vertical-align: top; padding: 10px; border-bottom: 1px solid var(--hairline-color); font-size: 0.82rem; }
+  .cbx-table tr.cbx-row-warning td:first-child { box-shadow: inset 3px 0 0 #d9b44a; }
+  .cbx-table tr.cbx-row-error td:first-child { box-shadow: inset 3px 0 0 #e07b7b; }
+  .cbx-table tr.cbx-row-success td:first-child { box-shadow: inset 3px 0 0 #6fbf73; }
+  .cbx-table tr.cbx-row-muted td { color: var(--body-quiet-color); }
+  .cbx-mono { font-family: var(--font-family-monospace); font-size: 0.78rem; overflow-wrap: anywhere; }
+  .cbx-quiet { color: var(--body-quiet-color); }
+  .cbx-diff { display: inline-block; background: var(--message-warning-bg); border-radius: 3px; padding: 0 3px; }
+  .cbx-candidate + .cbx-candidate { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--hairline-color); }
+  .cbx-candidate strong { font-weight: 600; }
+  .cbx-reason { margin-left: 6px; font-size: 0.72rem; color: var(--body-quiet-color); border: 1px solid var(--hairline-color); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+  .cbx-table select { max-width: 240px; }
+  .cbx-footer { font-size: 0.85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cbx">
+  <p class="cbx-intro">
+    Exclude commercial bots from prizes. They keep their rank, and the leaderboard shows why they have no prize.
+  </p>
+
+  <form method="post" class="cbx-card">
+    {% csrf_token %}
+    <h2><span class="cbx-step">1</span>Paste rows</h2>
+    <label for="pasted_rows">Email and bot username</label>
+    <p class="cbx-help">
+      From the participation form responses, copy the Email and Bot Username columns (B and C) for the bots you've judged commercial. One bot per line.
+    </p>
+    <textarea id="pasted_rows" name="pasted_rows" rows="7" placeholder="jane@example.com&#9;acme-forecaster" required>{{ pasted_rows }}</textarea>
+    <div class="cbx-field-row">
+      <div>
+        <label for="start_date">Exclude from</label>
+        <p class="cbx-help">Applies to every leaderboard still running on this date. Finished leaderboards don't change.</p>
+        <input type="date" id="start_date" name="start_date" value="{{ start_date }}" required>
+      </div>
+    </div>
+    <div class="cbx-actions">
+      <button type="submit" name="action_name" value="review" class="button default">Review matches</button>
+    </div>
+  </form>
+
+  {% if matches is not None %}
+  <form method="post" class="cbx-card">
+    {% csrf_token %}
+    <textarea name="pasted_rows" hidden>{{ pasted_rows }}</textarea>
+    <input type="hidden" name="start_date" value="{{ start_date }}">
+    <div class="cbx-head">
+      <h2><span class="cbx-step">2</span>Review matches</h2>
+      <div class="cbx-summary">
+        {% for status, count in status_summary %}
+          <span class="cbx-badge cbx-{{ status.tone }}">{{ count }} {{ status.label|lower }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="cbx-help">
+      Rows that match on both bot name and email are selected. For the others, compare what was pasted with the account found, and pick the bot if it's the same person.
+    </p>
+
+    {% if matches %}
+    <table class="cbx-table">
+      <thead>
+        <tr>
+          <th>Line</th>
+          <th>Pasted</th>
+          <th>Status</th>
+          <th>Accounts found</th>
+          <th>Bot to exclude</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for match in matches %}
+        <tr class="cbx-row-{{ match.status.tone }}">
+          <td class="cbx-quiet">{{ match.row.line_number }}</td>
+          {% if match.status == "unreadable" %}
+            <td><span class="cbx-mono">{{ match.row.raw_text }}</span><div class="cbx-help">Expected an email and a bot username, separated by a tab or comma.</div></td>
+          {% else %}
+            <td>
+              <strong class="{% if match.status == 'name_not_found' or match.status == 'no_match' %}cbx-diff{% endif %}">{{ match.row.bot_name }}</strong>
+              <div class="cbx-mono"><span class="{% if match.status == 'email_differs' %}cbx-diff{% endif %}">{{ match.row.email }}</span></div>
+            </td>
+          {% endif %}
+          <td><span class="cbx-badge cbx-{{ match.status.tone }}">{{ match.status.label }}</span></td>
+          <td>
+            {% for candidate in match.candidates %}
+              <div class="cbx-candidate">
+                <strong>{{ candidate.bot.username }}</strong>
+                <span class="cbx-reason">{{ candidate.reason }}</span>
+                {% if candidate.bot.bot_owner %}
+                  <div class="cbx-quiet">Owner {{ candidate.bot.bot_owner.username }} &middot; <span class="cbx-mono {% if match.status == 'email_differs' %}cbx-diff{% endif %}">{{ candidate.bot.bot_owner.email|default:"no email" }}</span></div>
+                {% else %}
+                  <div class="cbx-quiet">No owner &middot; <span class="cbx-mono {% if match.status == 'email_differs' %}cbx-diff{% endif %}">{{ candidate.bot.email|default:"no email" }}</span></div>
+                {% endif %}
+              </div>
+            {% empty %}
+              <span class="cbx-quiet">None</span>
+            {% endfor %}
+          </td>
+          <td>
+            {% if match.candidates and match.status != "already_excluded" %}
+              <select name="bot_for_line_{{ match.row.line_number }}" aria-label="Bot to exclude for line {{ match.row.line_number }}">
+                <option value="">Don't exclude</option>
+                {% for candidate in match.candidates %}
+                  <option value="{{ candidate.bot.id }}"{% if candidate.bot.id == match.selected_bot_id %} selected{% endif %}{% if candidate.already_excluded %} disabled{% endif %}>
+                    {{ candidate.bot.username }}{% if candidate.already_excluded %} (already excluded){% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <span class="cbx-quiet">&mdash;</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="cbx-actions">
+      <button type="submit" name="action_name" value="create" class="button default">Exclude selected bots</button>
+      <p class="cbx-help">Selected bots lose prize eligibility from {{ start_date }}. Leaderboards show it after their next update.</p>
+    </div>
+    {% else %}
+      <p class="cbx-quiet">No rows to review.</p>
+    {% endif %}
+  </form>
+  {% endif %}
+
+  <p class="cbx-footer"><a href="{{ exclusions_url }}">View all commercial bot exclusions</a></p>
+</div>
+{% endblock %}
