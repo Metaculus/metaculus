@@ -2245,7 +2245,7 @@
   "laborHubStateTitle": "{state}: AI Workforce Forecasts",
   "laborHubStateDescription": "Pro forecasts of how AI could change jobs, hiring and unemployment insurance in {state}, from the Metaculus Labor Hub.",
   "laborHubStateLastUpdated": "Last updated {date}",
-  "laborHubStateDownloadCsv": "Download data (CSV)",
+  "laborHubStateDownloadCsv": "Download CSV",
   "laborHubStateRange": "Range {lower} to {upper}",
   "laborHubStateWeeksAMonth": "weeks a month",
   "laborHubStateInYear": "in {year}",

@@ -896,17 +896,19 @@ function ChartPanel({
   sourceLine: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {toggle && <div className="flex justify-end">{toggle}</div>}
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <p className="m-0 min-w-0 text-xs text-gray-500 dark:text-gray-500-dark">
+          {sourceLine}
+        </p>
+        {toggle}
+      </div>
       <div
         ref={chartRef}
         className="h-[228px] @[52rem]:h-auto @[52rem]:min-h-[300px] @[52rem]:flex-1"
       >
         {chart}
       </div>
-      <p className="m-0 text-center text-xs text-gray-500 dark:text-gray-500-dark sm:text-right">
-        {sourceLine}
-      </p>
     </div>
   );
 }
@@ -926,7 +928,7 @@ function CompareSwitch({
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className="inline-flex min-h-9 items-center gap-2 rounded-full bg-blue-200 py-1.5 pl-2 pr-3.5 text-[13px] font-medium leading-tight text-blue-800 transition-colors hover:bg-blue-300 dark:bg-blue-200-dark dark:text-blue-800-dark dark:hover:bg-blue-300-dark print:hidden"
+      className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full bg-blue-200 py-1.5 pl-2 pr-3.5 text-[13px] font-medium leading-tight text-blue-800 transition-colors hover:bg-blue-300 dark:bg-blue-200-dark dark:text-blue-800-dark dark:hover:bg-blue-300-dark print:hidden"
     >
       <span
         aria-hidden="true"

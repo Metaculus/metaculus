@@ -2330,7 +2330,7 @@
   "laborHubStateTitle": "{state}：AI 勞動力預測",
   "laborHubStateDescription": "專業預測者對 AI 可能如何改變{state}的就業、招聘和失業保險的預測，來自 Metaculus Labor Hub。",
   "laborHubStateLastUpdated": "最後更新：{date}",
-  "laborHubStateDownloadCsv": "下載資料（CSV）",
+  "laborHubStateDownloadCsv": "下載 CSV",
   "laborHubStateRange": "範圍 {lower} 至 {upper}",
   "laborHubStateWeeksAMonth": "週/月",
   "laborHubStateInYear": "{year} 年",

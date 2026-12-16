@@ -106,7 +106,7 @@ export default async function StatePage({
       <StateMethodology />
 
       <OtherStates current={state} />
-      <HubCtaCard />
+      <HubCtaCard quiet />
       <StateCredits />
     </main>
   );

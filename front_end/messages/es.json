@@ -2333,7 +2333,7 @@
   "laborHubStateTitle": "{state}: pronósticos sobre la IA y el empleo",
   "laborHubStateDescription": "Pronósticos de expertos sobre cómo la IA podría cambiar el empleo, la contratación y el seguro de desempleo en {state}, del Labor Hub de Metaculus.",
   "laborHubStateLastUpdated": "Última actualización: {date}",
-  "laborHubStateDownloadCsv": "Descargar datos (CSV)",
+  "laborHubStateDownloadCsv": "Descargar CSV",
   "laborHubStateRange": "Rango de {lower} a {upper}",
   "laborHubStateWeeksAMonth": "semanas al mes",
   "laborHubStateInYear": "en {year}",

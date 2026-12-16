@@ -2333,7 +2333,7 @@
   "laborHubStateTitle": "{state}: prognózy AI a pracovní síly",
   "laborHubStateDescription": "Prognózy profesionálních prognostiků o tom, jak může AI změnit zaměstnanost, nábor a podporu v nezaměstnanosti ve státě {state}, z Labor Hubu Metaculus.",
   "laborHubStateLastUpdated": "Naposledy aktualizováno {date}",
-  "laborHubStateDownloadCsv": "Stáhnout data (CSV)",
+  "laborHubStateDownloadCsv": "Stáhnout CSV",
   "laborHubStateRange": "Rozpětí {lower} až {upper}",
   "laborHubStateWeeksAMonth": "týdnů měsíčně",
   "laborHubStateInYear": "v roce {year}",

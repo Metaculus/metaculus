@@ -1,5 +1,9 @@
+import { faFileLines } from "@fortawesome/free-regular-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+
+import Button from "@/components/ui/button";
 
 import { CopyPlaceholder } from "./copy_placeholder";
 import { PdfDownloadButton } from "../../components/pdf_download_button";
@@ -7,6 +11,9 @@ import { type StateConfig } from "../data/states";
 import { type StateForecast } from "../helpers/fetch_state_forecasts";
 import { formatForecastValue } from "../helpers/format_forecast";
 import { BASE_YEAR } from "../helpers/levels";
+
+// Small enough on phones for both buttons to sit side by side.
+const DOWNLOAD_BUTTON = "px-3 text-sm xs:px-4 xs:text-base";
 
 type Props = {
   state: StateConfig;
@@ -68,26 +75,33 @@ export async function StateHead({ state, top, updated, locale }: Props) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:justify-end">
+          <div className="flex flex-col gap-3 lg:items-end">
             {updated && (
               <span className="text-sm text-blue-700 dark:text-blue-700-dark">
                 {t("laborHubStateLastUpdated", { date: updated })}
               </span>
             )}
-            <a
-              href={`/labor-hub/states/${state.slug}/csv/`}
-              download
-              className="rounded-full border border-blue-500 px-3 py-1 text-sm font-medium text-blue-800 no-underline transition-colors hover:bg-blue-100 dark:border-blue-500-dark dark:text-blue-800-dark dark:hover:bg-blue-100-dark print:hidden"
-            >
-              {t("laborHubStateDownloadCsv")}
-            </a>
-            <PdfDownloadButton
-              labelled
-              pdf={{
-                url: `/labor-hub/states/${state.slug}/pdf/`,
-                fileName: `${state.slug}-ai-workforce-forecasts.pdf`,
-              }}
-            />
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Button
+                href={`/labor-hub/states/${state.slug}/csv/`}
+                download
+                prefetch={false}
+                variant="tertiary"
+                size="md"
+                className={DOWNLOAD_BUTTON}
+              >
+                <FontAwesomeIcon icon={faFileLines} />
+                {t("laborHubStateDownloadCsv")}
+              </Button>
+              <PdfDownloadButton
+                labelled
+                className={DOWNLOAD_BUTTON}
+                pdf={{
+                  url: `/labor-hub/states/${state.slug}/pdf/`,
+                  fileName: `${state.slug}-ai-workforce-forecasts.pdf`,
+                }}
+              />
+            </div>
           </div>
 
           <ul className="m-0 hidden list-none grid-cols-2 gap-3 p-0 sm:grid">

@@ -6,6 +6,7 @@ import SectionToggle from "@/components/ui/section_toggle";
 
 import { CopyPlaceholder } from "./copy_placeholder";
 import { SectionCard, SectionHeader } from "../../components/section";
+import { STATE_SHAPES } from "../data/state_shapes";
 import { STATES, type StateConfig } from "../data/states";
 
 export async function StateMethodology() {
@@ -50,17 +51,40 @@ export async function OtherStates({ current }: { current: StateConfig }) {
   return (
     <nav
       aria-label={t("laborHubStateOtherStates")}
-      className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5 print:hidden"
+      className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5 print:hidden"
     >
-      {others.map((state) => (
-        <Link
-          key={state.slug}
-          href={`/labor-hub/states/${state.slug}/`}
-          className="flex h-[84px] items-end rounded-md bg-gray-0 p-3.5 text-[19px] font-bold leading-tight tracking-tight text-blue-900 no-underline transition-colors hover:bg-blue-100 dark:bg-gray-0-dark dark:text-blue-900-dark dark:hover:bg-blue-100-dark sm:h-40 sm:p-5 sm:text-[26px]"
-        >
-          {state.name}
-        </Link>
-      ))}
+      {others.map((state) => {
+        const shape = STATE_SHAPES[state.slug];
+        return (
+          <Link
+            key={state.slug}
+            href={`/labor-hub/states/${state.slug}/`}
+            className="group flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-md bg-gray-0 px-2 pb-3 pt-2 no-underline transition-colors hover:bg-blue-100 dark:bg-gray-0-dark dark:hover:bg-blue-100-dark sm:h-40 sm:gap-2"
+          >
+            <svg
+              viewBox="0 0 200 120"
+              aria-hidden="true"
+              className="h-16 w-full sm:h-[100px]"
+            >
+              <path
+                d={shape.neighbors}
+                strokeWidth={1}
+                strokeLinejoin="round"
+                className="fill-blue-400 stroke-gray-0 opacity-50 transition-[opacity,stroke] group-hover:stroke-blue-100 group-hover:opacity-35 dark:fill-blue-400-dark dark:stroke-gray-0-dark dark:group-hover:stroke-blue-100-dark"
+              />
+              <path
+                d={shape.state}
+                strokeWidth={1}
+                strokeLinejoin="round"
+                className="fill-purple-600 stroke-gray-0 transition-[fill,stroke] group-hover:fill-purple-800 group-hover:stroke-blue-100 dark:fill-purple-600-dark dark:stroke-gray-0-dark dark:group-hover:fill-purple-800-dark dark:group-hover:stroke-blue-100-dark"
+              />
+            </svg>
+            <span className="text-center text-[15px] font-bold leading-tight tracking-tight text-blue-900 dark:text-blue-900-dark sm:text-lg">
+              {state.name}
+            </span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

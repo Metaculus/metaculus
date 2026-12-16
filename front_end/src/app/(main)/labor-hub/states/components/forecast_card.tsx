@@ -125,7 +125,13 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
       id={id}
       className="rounded-md bg-gray-0 px-5 py-6 @container dark:bg-gray-0-dark sm:px-9 sm:py-8 print:break-inside-avoid"
     >
-      <div className="grid gap-6 @[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @[52rem]:gap-10">
+      <div
+        className={cn(
+          "grid gap-6",
+          hasChart &&
+            "@[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @[52rem]:grid-rows-[auto_1fr] @[52rem]:gap-x-10"
+        )}
+      >
         <div className="flex min-w-0 flex-col gap-3">
           <div>
             <h2 className="m-0 text-xl font-bold leading-snug text-blue-900 [text-wrap:balance] dark:text-blue-900-dark sm:text-[22px]">
@@ -169,72 +175,55 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
               {levelLine}
             </p>
           )}
-
-          {!hasChart && (
-            <div className="mt-2 flex flex-col gap-3 @[52rem]:hidden">
-              {behind}
-              {informs}
-              {reasoningLink}
-              <p className="m-0 text-xs text-gray-500 dark:text-gray-500-dark">
-                {sourceLine}
-              </p>
-            </div>
-          )}
         </div>
 
-        {hasChart ? (
-          <StateForecastChart
-            history={chartHistory}
-            targetYear={forecast.targetYear}
-            forecast={change}
-            forecastLevel={forecastLevel}
-            projection={
-              projection != null
-                ? {
-                    value: projection,
-                    label: state.projectionName.short,
-                  }
-                : null
-            }
-            regionLabel={forecast.regionLabel ?? state.name}
-            comparisons={comparisons}
-            sourceLine={sourceLine}
-            locale={locale}
-            levelUnitLabel={
-              forecast.levelUnit
-                ? t("laborHubStateHoverUnit", { unit: forecast.levelUnit })
-                : null
-            }
-            labels={{
-              historical: t("laborHubStateChartHistorical"),
-              forecast: t("laborHubStateChartForecast"),
-              mostLikely: t("laborHubStateMostLikely"),
-            }}
-            ariaLabel={t("laborHubStateChartLabel", {
-              title: forecast.heading,
-            })}
-          />
-        ) : (
-          <div className="hidden flex-col gap-3 @[52rem]:flex">
-            {behind}
-            {informs}
-            {reasoningLink}
-            <p className="m-0 mt-auto text-xs text-gray-500 dark:text-gray-500-dark">
-              {sourceLine}
-            </p>
+        {hasChart && (
+          <div className="flex min-w-0 @[52rem]:col-start-2 @[52rem]:row-span-2 @[52rem]:row-start-1">
+            <StateForecastChart
+              history={chartHistory}
+              targetYear={forecast.targetYear}
+              forecast={change}
+              forecastLevel={forecastLevel}
+              projection={
+                projection != null
+                  ? {
+                      value: projection,
+                      label: state.projectionName.short,
+                    }
+                  : null
+              }
+              regionLabel={forecast.regionLabel ?? state.name}
+              comparisons={comparisons}
+              sourceLine={sourceLine}
+              locale={locale}
+              levelUnitLabel={
+                forecast.levelUnit
+                  ? t("laborHubStateHoverUnit", { unit: forecast.levelUnit })
+                  : null
+              }
+              labels={{
+                historical: t("laborHubStateChartHistorical"),
+                forecast: t("laborHubStateChartForecast"),
+                mostLikely: t("laborHubStateMostLikely"),
+              }}
+              ariaLabel={t("laborHubStateChartLabel", {
+                title: forecast.heading,
+              })}
+            />
           </div>
         )}
-      </div>
 
-      {hasChart && (
-        <div className="mt-6 grid gap-4 border-t border-blue-200 pt-5 @[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @[52rem]:gap-10 dark:border-blue-200-dark">
-          <div className="flex flex-col gap-3">
-            {behind}
-            {reasoningLink}
-          </div>
-          <div>{informs}</div>
+        <div className="flex min-w-0 flex-col gap-3 border-t border-blue-200 pt-5 dark:border-blue-200-dark">
+          {behind}
+          {informs}
+          {reasoningLink}
+          {!hasChart && (
+            <p className="m-0 text-xs text-gray-500 dark:text-gray-500-dark">
+              {sourceLine}
+            </p>
+          )}
         </div>
-      )}
+      </div>
     </article>
   );
 }
