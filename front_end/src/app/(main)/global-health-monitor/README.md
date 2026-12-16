@@ -22,7 +22,7 @@ Editions are named by month ("October 2026"), and the page also shows the public
 
 - `slug: "YYYY-MM"`, and `asOf: "YYYY-MM-DDT12:00:00Z"`, the publication day. The edition's text, and the whole edition once it's archived, are drawn as of this instant, so set it when you merge.
 - `layout`: copy the previous edition's, then update it (see below).
-- `takeaways`: 4 to 6, only for diseases that moved or matter this month. Each has `id`, `diseases`, `lead` (the value key whose chart sits next to the takeaways) and `content`.
+- `takeaways`: 4 to 6, only for diseases that moved or matter this month. Each has `id`, `diseases`, `lead` (the value key whose chart sits next to the takeaways, or at the foot of its card in the phone's swipe deck) and `content`.
 - `sections`: one entry per disease covered:
   - `body`: 1 to 3 short paragraphs: what the data shows (with sources), what forecasters expect, and why it moved.
   - `proSummary`: 2 to 3 sentences summarizing the Pro Forecasters' reasoning since the last edition. Don't name individuals.
