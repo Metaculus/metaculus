@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from questions.constants import UnsuccessfulResolutionType
-from scoring.models import Leaderboard, LeaderboardEntry
+from scoring.models import Leaderboard, LeaderboardEntry, MedalExclusionRecord
 from users.serializers import BaseUserSerializer
 
 
@@ -18,6 +18,7 @@ class LeaderboardEntrySerializer(serializers.ModelSerializer):
     excluded = serializers.BooleanField()
     show_when_excluded = serializers.BooleanField()
     exclusion_status = serializers.IntegerField()
+    exclusion_type = serializers.SerializerMethodField()
     medal = serializers.CharField()
     prize = serializers.FloatField()
     coverage = serializers.FloatField()
@@ -25,6 +26,12 @@ class LeaderboardEntrySerializer(serializers.ModelSerializer):
     calculated_on = serializers.DateTimeField()
     take = serializers.FloatField(required=False)
     percent_prize = serializers.FloatField(required=False)
+
+    def get_exclusion_type(self, obj: LeaderboardEntry) -> str | None:
+        """Only publicly explained exclusion types are exposed."""
+        if obj.exclusion_type == MedalExclusionRecord.ExclusionTypes.COMMERCIAL_BOT:
+            return obj.exclusion_type
+        return None
 
     class Meta:
         model = LeaderboardEntry

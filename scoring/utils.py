@@ -485,13 +485,14 @@ def assign_exclusions_(
     # aggregations always excluded but shown
     exclusion_statuses[None] = ExclusionStatuses.EXCLUDE_AND_SHOW
     strongest_records: dict[int, MedalExclusionRecord] = {}
-    for exclusion in exclusion_records:
+    for exclusion in exclusion_records.order_by("id"):
         # exclusions with higher exclusion levels override lower ones
         exclusion_statuses[exclusion.user_id] = max(
             exclusion_statuses[exclusion.user_id], exclusion.exclusion_status
         )
         strongest = strongest_records.get(exclusion.user_id)
-        if not strongest or exclusion.exclusion_status > strongest.exclusion_status:
+        # on a tie, the newest record wins
+        if not strongest or exclusion.exclusion_status >= strongest.exclusion_status:
             strongest_records[exclusion.user_id] = exclusion
     for human in candidates.filter(is_bot=False):
         exclusion_statuses[human.id] = max(

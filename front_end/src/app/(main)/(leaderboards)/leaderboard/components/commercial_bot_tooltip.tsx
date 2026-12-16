@@ -27,7 +27,13 @@ const CommercialBotTooltip: FC = () => {
       variant="light"
       tooltipClassName="font-sans text-left text-sm"
     >
-      <span aria-label={t("commercialBotLabel")}>ⓘ</span>
+      <Link
+        href={COMMERCIAL_BOT_POLICY_URL}
+        aria-label={t("commercialBotLabel")}
+        className="no-underline"
+      >
+        ⓘ
+      </Link>
     </Tooltip>
   );
 };

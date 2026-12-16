@@ -10,6 +10,7 @@ from questions.models import Question
 from questions.services.common import create_question
 from scoring.constants import ExclusionStatuses, LeaderboardScoreTypes, ScoreTypes
 from scoring.models import Leaderboard, LeaderboardEntry, MedalExclusionRecord, Score
+from scoring.serializers import LeaderboardEntrySerializer
 from scoring.utils import (
     assign_confidence_intervals_,
     assign_exclusions_,
@@ -230,6 +231,12 @@ class TestScoringUtilsHelpers:
         assert hobbyist.prize == 1000
         assert staff.exclusion_status == ExclusionStatuses.EXCLUDE_AND_SHOW_IN_ADVANCED
         assert staff.exclusion_type == "staff"
+        serialized = LeaderboardEntrySerializer(entries, many=True).data
+        assert [row["exclusion_type"] for row in serialized] == [
+            "commercial_bot",
+            None,
+            None,
+        ]
 
 
 class TestAssignConfidenceIntervals:
