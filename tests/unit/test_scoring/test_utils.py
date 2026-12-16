@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest  # noqa
 from django.utils import timezone
@@ -13,6 +14,7 @@ from scoring.utils import (
     assign_confidence_intervals_,
     assign_exclusions_,
     assign_prize_percentages_,
+    assign_prizes_,
     assign_ranks_,
     generate_comment_insight_leaderboard_entries,
     generate_entries_from_scores,
@@ -184,6 +186,50 @@ class TestScoringUtilsHelpers:
             entry = entries_by_user_id[user.id]
             assert entry.exclusion_status == expectation["exclusion_status"]
             assert entry.rank == expectation["rank"]
+
+    @pytest.mark.django_db
+    def test_commercial_bot_keeps_rank_but_not_prize(self):
+        project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+        leaderboard = Leaderboard.objects.create(
+            project=project,
+            score_type=LeaderboardScoreTypes.PEER_TOURNAMENT,
+            bot_exclusion_status=ExclusionStatuses.INCLUDE,
+        )
+        commercial_bot, hobbyist_bot, staff_bot = [
+            factory_user(is_bot=True, is_primary_bot=True) for _ in range(3)
+        ]
+        for bot in (commercial_bot, staff_bot):
+            MedalExclusionRecord.objects.create(
+                user=bot,
+                exclusion_type=MedalExclusionRecord.ExclusionTypes.COMMERCIAL_BOT,
+                exclusion_status=ExclusionStatuses.EXCLUDE_PRIZE_ONLY,
+            )
+        MedalExclusionRecord.objects.create(
+            user=staff_bot,
+            exclusion_type=MedalExclusionRecord.ExclusionTypes.STAFF,
+            exclusion_status=ExclusionStatuses.EXCLUDE_AND_SHOW_IN_ADVANCED,
+        )
+
+        entries = [
+            LeaderboardEntry(user=commercial_bot, score=100, take=6),
+            LeaderboardEntry(user=hobbyist_bot, score=90, take=3),
+            LeaderboardEntry(user=staff_bot, score=80, take=1),
+        ]
+        assign_exclusions_(entries, leaderboard)
+        assign_ranks_(entries, leaderboard)
+        assign_prize_percentages_(entries, 0)
+        assign_prizes_(entries, Decimal(1000))
+
+        commercial, hobbyist, staff = entries
+        assert commercial.exclusion_status == ExclusionStatuses.EXCLUDE_PRIZE_ONLY
+        assert commercial.exclusion_type == "commercial_bot"
+        assert commercial.rank == 1
+        assert not commercial.prize
+        assert hobbyist.exclusion_type is None
+        assert hobbyist.rank == 2
+        assert hobbyist.prize == 1000
+        assert staff.exclusion_status == ExclusionStatuses.EXCLUDE_AND_SHOW_IN_ADVANCED
+        assert staff.exclusion_type == "staff"
 
 
 class TestAssignConfidenceIntervals:

@@ -41,6 +41,7 @@ class LeaderboardEntrySerializer(serializers.ModelSerializer):
             "excluded",
             "show_when_excluded",
             "exclusion_status",
+            "exclusion_type",
             "medal",
             "prize",
             "coverage",

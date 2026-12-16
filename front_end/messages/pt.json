@@ -1588,6 +1588,8 @@
   "lastQuestionResolved": "Última Pergunta Resolvida",
   "lastQuestionResolves": "Última Pergunta Resolve",
   "entryExcluded": "Esta inscrição não é elegível para ganhar classificação ou prêmio. Esta é a posição que teriam se fossem elegíveis.",
+  "commercialBotNotPrizeEligible": "Este bot não é elegível para prêmios porque é operado comercialmente. <link>Saiba mais</link>",
+  "commercialBotLabel": "Bot comercial",
   "expandAll": "Expandir Tudo",
   "collapseAll": "Recolher Tudo",
   "recency_weighted": "Ponderação por Recência",

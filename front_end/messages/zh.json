@@ -1592,6 +1592,8 @@
   "lastQuestionResolved": "最后一个问题已解决",
   "lastQuestionResolves": "最后一个问题解决",
   "entryExcluded": "此报名不符合获得排名或奖品的条件。如果符合条件，他们就是这个名次。",
+  "commercialBotNotPrizeEligible": "此机器人因商业运营而不符合获奖资格。<link>了解更多</link>",
+  "commercialBotLabel": "商业机器人",
   "expandAll": "全部展开",
   "collapseAll": "全部折叠",
   "recency_weighted": "加权最近性",

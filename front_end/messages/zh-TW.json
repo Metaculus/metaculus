@@ -1626,6 +1626,8 @@
   "lastQuestionResolved": "最後一個問題已解決",
   "lastQuestionResolves": "最後一個問題解決",
   "entryExcluded": "此參賽作品不符合獲得排名或獎勵的資格。如果符合資格，他們將會擺在此處。",
+  "commercialBotNotPrizeEligible": "此機器人因商業營運而不符合獲獎資格。<link>了解更多</link>",
+  "commercialBotLabel": "商業機器人",
   "expandAll": "全部展開",
   "collapseAll": "全部摺疊",
   "recency_weighted": "近期加權",

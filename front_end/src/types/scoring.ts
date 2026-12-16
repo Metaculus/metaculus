@@ -64,6 +64,13 @@ export type LeaderboardEntry = {
   ci_lower?: number | null;
   ci_upper?: number | null;
   exclusion_status: number;
+  exclusion_type?:
+    | "staff"
+    | "project_owner"
+    | "disqualified"
+    | "commercial_bot"
+    | "other"
+    | null;
   medal: MedalType | null;
   prize: number | null;
   coverage: number;
