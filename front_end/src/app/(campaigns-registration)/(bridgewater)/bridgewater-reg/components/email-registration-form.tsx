@@ -10,6 +10,7 @@ import { FormError, Input } from "@/components/ui/form_field";
 import { InputContainer } from "@/components/ui/input_container";
 import LoadingSpinner from "@/components/ui/loading_spiner";
 import { useAuth } from "@/contexts/auth_context";
+import { trackTournamentRegistration } from "@/utils/analytics";
 import { logError } from "@/utils/core/errors";
 
 import { submitToZapierWebhook } from "../actions";
@@ -56,6 +57,7 @@ export const EmailRegistrationForm: FC = () => {
       );
 
       if (result.success) {
+        trackTournamentRegistration("bridgewater");
         setSubmissionState({ status: "success", email: data.email });
         reset();
       } else {
