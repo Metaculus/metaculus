@@ -76,8 +76,16 @@ function spreadLabels(labels: EndLabel[], top: number, bottom: number) {
   return sorted;
 }
 
-function textWidth(text: string, fontSize: number) {
-  return text.length * fontSize * 0.58;
+let measureContext: CanvasRenderingContext2D | null = null;
+
+/** A label's width in the page's font; an estimate where there's no canvas. */
+function textWidth(text: string, fontSize: number, weight = 400) {
+  if (typeof document !== "undefined") {
+    measureContext ??= document.createElement("canvas").getContext("2d");
+  }
+  if (!measureContext) return text.length * fontSize * 0.58;
+  measureContext.font = `${weight} ${fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+  return measureContext.measureText(text).width;
 }
 
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -180,34 +188,46 @@ export function StateForecastChart({
     const labelSize = compact ? 11 : 12;
     const name = (c: Comparison) => (compact ? c.short : c.label);
 
-    const zoomTexts =
+    // End labels as drawn: the state's own bold at labelSize, the rest a size
+    // smaller. Compare's labels turn bold on hover, so they're measured bold.
+    const own = (text: string) => textWidth(text, labelSize, 700);
+    const plain = (text: string) => textWidth(text, labelSize - 1, 400);
+    const hoverable = (text: string) => textWidth(text, labelSize - 1, 700);
+    const zoomWidths =
       canCompare && forecast
         ? [
-            `${regionLabel} ${formatSignedPercent(forecast.median)}`,
-            ...comparisons.map(
-              (c) => `${name(c)} ${formatSignedPercent(c.change.median)}`
+            own(`${regionLabel} ${formatSignedPercent(forecast.median)}`),
+            ...comparisons.map((c) =>
+              hoverable(`${name(c)} ${formatSignedPercent(c.change.median)}`)
             ),
             ...(projection
-              ? [`${projection.label} ${formatSignedPercent(projection.value)}`]
+              ? [
+                  plain(
+                    `${projection.label} ${formatSignedPercent(projection.value)}`
+                  ),
+                ]
               : []),
           ]
         : [];
-    const endTexts = [
-      forecast ? regionLabel : null,
-      forecast?.upper != null ? formatSignedPercent(forecast.upper) : null,
-      forecast?.lower != null ? formatSignedPercent(forecast.lower) : null,
-      projection?.label ?? null,
-      ...zoomTexts,
-    ].filter((text): text is string => text != null);
-    const gutter = Math.min(
-      LABEL_GAP +
-        Math.max(0, ...endTexts.map((text) => textWidth(text, labelSize))) +
-        4,
-      width * (compact ? 0.5 : 0.38)
-    );
+    const fullWidths = [
+      forecast ? own(regionLabel) : 0,
+      forecast?.upper != null ? plain(formatSignedPercent(forecast.upper)) : 0,
+      forecast?.lower != null ? plain(formatSignedPercent(forecast.lower)) : 0,
+      projection ? plain(projection.label) : 0,
+    ];
+    // Each view leaves only the room its own end labels need, so the plot
+    // runs to the card's edge until Compare brings in the longer labels.
+    const gutterFor = (widths: number[]) =>
+      Math.min(
+        LABEL_GAP + Math.max(0, ...widths) + 4,
+        width * (compact ? 0.5 : 0.38)
+      );
+    const fullGutter = gutterFor(fullWidths);
+    const zoomGutter = zoomWidths.length ? gutterFor(zoomWidths) : fullGutter;
 
     const left = PAD_LEFT;
-    const right = width - gutter;
+    const fullRight = width - fullGutter;
+    const zoomRight = width - zoomGutter;
     const top = PAD_TOP;
     const bottom = height - PAD_BOTTOM;
     const x0 = history[0]?.year ?? BASE_YEAR;
@@ -263,7 +283,8 @@ export function StateForecastChart({
       labelSize,
       name,
       left,
-      right,
+      fullRight,
+      zoomRight,
       top,
       bottom,
       x0,
@@ -273,13 +294,13 @@ export function StateForecastChart({
       fullYears: yearTicks(
         x0,
         targetYear,
-        (right - left) / Math.max(1, targetYear - x0),
+        (fullRight - left) / Math.max(1, targetYear - x0),
         minGap
       ),
       zoomYears: yearTicks(
         BASE_YEAR,
         targetYear,
-        (right - left) / Math.max(1, targetYear - BASE_YEAR),
+        (zoomRight - left) / Math.max(1, targetYear - BASE_YEAR),
         minGap
       ),
     };
@@ -306,7 +327,8 @@ export function StateForecastChart({
     );
   }
 
-  const { left, right, top, bottom, labelSize, compact } = frame;
+  const { left, top, bottom, labelSize, compact } = frame;
+  const right = lerp(frame.fullRight, frame.zoomRight, zoom);
   const xStart = lerp(frame.x0, BASE_YEAR, zoom);
   const x = (year: number) =>
     left +
@@ -968,7 +990,7 @@ function HoverBadge({
   background: string;
   border: string;
 }) {
-  const badgeWidth = textWidth(text, 12) + 14;
+  const badgeWidth = textWidth(text, 12, 600) + 14;
   const onLeft = x + 8 + badgeWidth > maxX;
   const badgeX = onLeft ? x - 8 - badgeWidth : x + 8;
   return (

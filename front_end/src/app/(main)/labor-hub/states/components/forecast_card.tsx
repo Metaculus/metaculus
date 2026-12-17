@@ -112,7 +112,7 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
   );
   const reasoningLink = forecast.url && (
     <Link
-      href={forecast.url}
+      href={`${forecast.url}#comments`}
       className="inline-flex items-center gap-1 text-sm font-semibold text-blue-900 underline decoration-blue-500 underline-offset-4 hover:decoration-blue-900 dark:text-blue-900-dark dark:decoration-blue-500-dark dark:hover:decoration-blue-900-dark"
     >
       {t("laborHubStateReadReasoning")}
