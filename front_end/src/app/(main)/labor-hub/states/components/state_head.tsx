@@ -5,7 +5,6 @@ import { getTranslations } from "next-intl/server";
 
 import Button from "@/components/ui/button";
 
-import { CopyPlaceholder } from "./copy_placeholder";
 import { PdfDownloadButton } from "../../components/pdf_download_button";
 import { type StateConfig } from "../data/states";
 import { type StateForecast } from "../helpers/fetch_state_forecasts";
@@ -61,17 +60,9 @@ export async function StateHead({ state, top, updated, locale }: Props) {
             <h1 className="m-0 text-3xl font-extrabold leading-[1.05] tracking-tight text-blue-900 [text-wrap:balance] dark:text-blue-900-dark sm:text-5xl">
               {t("laborHubStateTitle", { state: state.name })}
             </h1>
-            <div className="mt-4 max-w-xl">
-              {state.intro ? (
-                <p className="m-0 text-base leading-relaxed text-blue-700 dark:text-blue-700-dark sm:text-lg">
-                  {state.intro}
-                </p>
-              ) : (
-                <CopyPlaceholder>
-                  {t("laborHubStatePlaceholderIntro")}
-                </CopyPlaceholder>
-              )}
-            </div>
+            <p className="m-0 mt-4 max-w-xl text-base leading-relaxed text-blue-700 dark:text-blue-700-dark sm:text-lg">
+              {state.intro ?? t("laborHubStateIntro", { state: state.name })}
+            </p>
           </div>
 
           <div className="flex flex-col gap-3">

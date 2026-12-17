@@ -94,7 +94,7 @@ export type StateConfig = {
   name: string;
   /** Postal code, for labels on narrow charts. */
   code: string;
-  /** One line on what the page is and who made it (Christian). */
+  /** Replaces the shared intro, for a state that needs its own. */
   intro?: string;
   /** The state agency's projection, named in the card head and on the chart. */
   projectionName: { long: string; short: string; agency: string };

@@ -5,17 +5,61 @@ import { getTranslations } from "next-intl/server";
 import SectionToggle from "@/components/ui/section_toggle";
 import cn from "@/utils/core/cn";
 
-import { CopyPlaceholder } from "./copy_placeholder";
 import { SectionCard, SectionHeader } from "../../components/section";
+import { FAQItem, MethodologyToggleBody } from "../../sections/methodology";
 import { STATE_SHAPES } from "../data/state_shapes";
 import { STATES, type StateConfig } from "../data/states";
 
 export async function StateMethodology() {
   const t = await getTranslations();
   const toggles = [
-    t("laborHubStateWhyTrust"),
-    t("laborHubStateMethods"),
-    t("laborHubStateTrackRecord"),
+    {
+      title: t("laborHubStateWhyTrust"),
+      items: [
+        {
+          question: t("laborHubStateTrustWhoQuestion"),
+          answer: t.rich("laborHubStateTrustWhoAnswer", {
+            link: (chunks) => (
+              <Link href="/services/pro-forecasters/">{chunks}</Link>
+            ),
+          }),
+        },
+        {
+          question: t("laborHubStateTrustScoredQuestion"),
+          answer: t("laborHubStateTrustScoredAnswer"),
+        },
+        {
+          question: t("laborHubStateTrustLimitsQuestion"),
+          answer: t("laborHubStateTrustLimitsAnswer"),
+        },
+      ],
+    },
+    {
+      title: t("laborHubStateMethods"),
+      items: [
+        {
+          question: t("laborHubStateMethodsNumberQuestion"),
+          answer: t("laborHubStateMethodsNumberAnswer"),
+        },
+        {
+          question: t("laborHubStateMethodsSourcesQuestion"),
+          answer: t("laborHubStateMethodsSourcesAnswer"),
+        },
+      ],
+    },
+    {
+      title: t("laborHubStateTrackRecord"),
+      items: [
+        {
+          question: t("laborHubStateTrackRecordQuestion"),
+          answer: t.rich("laborHubStateTrackRecordAnswer", {
+            link: (chunks) => (
+              <Link href="/questions/track-record/">{chunks}</Link>
+            ),
+          }),
+        },
+      ],
+    },
   ];
 
   return (
@@ -24,7 +68,7 @@ export async function StateMethodology() {
         {t("laborHubStateMethodology")}
       </SectionHeader>
       <div className="-mx-5 -mb-5 sm:mx-0 sm:mb-0 sm:mt-6 sm:space-y-3">
-        {toggles.map((title) => (
+        {toggles.map(({ title, items }) => (
           <SectionToggle
             key={title}
             title={title}
@@ -32,11 +76,13 @@ export async function StateMethodology() {
             hiddenUntilFound
             wrapperClassName="rounded-none sm:rounded"
           >
-            <div className="bg-gray-0 p-5 dark:bg-gray-0-dark">
-              <CopyPlaceholder>
-                {t("laborHubStatePlaceholderText")}
-              </CopyPlaceholder>
-            </div>
+            <MethodologyToggleBody>
+              {items.map(({ question, answer }) => (
+                <FAQItem key={question} question={question}>
+                  <p>{answer}</p>
+                </FAQItem>
+              ))}
+            </MethodologyToggleBody>
           </SectionToggle>
         ))}
       </div>
