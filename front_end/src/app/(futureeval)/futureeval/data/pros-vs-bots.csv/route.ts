@@ -17,7 +17,7 @@ export function GET() {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'inline; filename="futureeval-pros-vs-bots.csv"',
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "no-store",
     },
   });
 }

@@ -29,7 +29,8 @@ export default async function FutureEvalPage() {
   const safeLeaderboard =
     leaderboard ?? ({ entries: [] } as unknown as LeaderboardDetails);
 
-  const { PUBLIC_APP_URL } = getPublicSettings();
+  const { PUBLIC_APP_URL, PUBLIC_AUTHENTICATION_REQUIRED } =
+    getPublicSettings();
   const prosVsBotsDatasetJsonLd = {
     "@context": "https://schema.org",
     "@type": "Dataset",
@@ -54,12 +55,14 @@ export default async function FutureEvalPage() {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(prosVsBotsDatasetJsonLd),
-        }}
-      />
+      {!PUBLIC_AUTHENTICATION_REQUIRED && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(prosVsBotsDatasetJsonLd),
+          }}
+        />
+      )}
       <FutureEvalScreen leaderboard={safeLeaderboard} current="benchmark" />
     </>
   );
