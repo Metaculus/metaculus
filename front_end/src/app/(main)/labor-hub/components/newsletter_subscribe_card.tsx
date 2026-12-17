@@ -6,6 +6,7 @@ import { FormEvent, useState } from "react";
 import toast from "react-hot-toast";
 
 import { useAuth } from "@/contexts/auth_context";
+import { trackNewsletterSubscription } from "@/utils/analytics";
 import cn from "@/utils/core/cn";
 
 import { subscribeToNewsletter } from "../../actions";
@@ -60,6 +61,7 @@ export function NewsletterSubscribeCard({
     setIsLoading(true);
     try {
       await subscribeToNewsletter(email, listKey);
+      trackNewsletterSubscription(listKey);
       setIsSuccess(true);
       setEmail("");
       toast(text.toastSuccess, {
