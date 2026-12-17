@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 import SectionToggle from "@/components/ui/section_toggle";
+import cn from "@/utils/core/cn";
 
 import { CopyPlaceholder } from "./copy_placeholder";
 import { SectionCard, SectionHeader } from "../../components/section";
@@ -47,6 +48,8 @@ export async function StateMethodology() {
 export async function OtherStates({ current }: { current: StateConfig }) {
   const t = await getTranslations();
   const others = STATES.filter((state) => state.slug !== current.slug);
+  // Two columns on phones: an odd last card takes the whole row.
+  const spanLast = others.length % 2 === 1;
 
   return (
     <nav
@@ -59,27 +62,34 @@ export async function OtherStates({ current }: { current: StateConfig }) {
           <Link
             key={state.slug}
             href={`/labor-hub/states/${state.slug}/`}
-            className="group flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-md bg-gray-0 px-2 pb-3 pt-2 no-underline transition-colors hover:bg-blue-100 dark:bg-gray-0-dark dark:hover:bg-blue-100-dark sm:h-40 sm:gap-2"
+            className={cn(
+              "group relative block h-[120px] overflow-hidden rounded-md bg-gray-0 no-underline dark:bg-gray-0-dark sm:h-40",
+              spanLast && "last:col-span-2 sm:last:col-span-1"
+            )}
           >
+            {/* The map runs to the card's edges and fades out under the name. */}
             <svg
-              viewBox="0 0 200 120"
+              viewBox="0 0 220 160"
+              preserveAspectRatio="xMidYMid slice"
               aria-hidden="true"
-              className="h-16 w-full sm:h-[100px]"
+              className="absolute inset-0 size-full [-webkit-mask-image:linear-gradient(to_top,transparent_0,transparent_16%,black_52%)] [mask-image:linear-gradient(to_top,transparent_0,transparent_16%,black_52%)]"
             >
               <path
                 d={shape.neighbors}
                 strokeWidth={1}
                 strokeLinejoin="round"
-                className="fill-blue-400 stroke-gray-0 opacity-50 transition-[opacity,stroke] group-hover:stroke-blue-100 group-hover:opacity-35 dark:fill-blue-400-dark dark:stroke-gray-0-dark dark:group-hover:stroke-blue-100-dark"
+                vectorEffect="non-scaling-stroke"
+                className="fill-blue-400 stroke-gray-0 opacity-85 transition-opacity group-hover:opacity-55 dark:fill-blue-400-dark dark:stroke-gray-0-dark"
               />
               <path
                 d={shape.state}
                 strokeWidth={1}
                 strokeLinejoin="round"
-                className="fill-purple-600 stroke-gray-0 transition-[fill,stroke] group-hover:fill-purple-800 group-hover:stroke-blue-100 dark:fill-purple-600-dark dark:stroke-gray-0-dark dark:group-hover:fill-purple-800-dark dark:group-hover:stroke-blue-100-dark"
+                vectorEffect="non-scaling-stroke"
+                className="fill-purple-600 stroke-gray-0 transition-colors group-hover:fill-purple-800 dark:fill-purple-600-dark dark:stroke-gray-0-dark dark:group-hover:fill-purple-800-dark"
               />
             </svg>
-            <span className="text-center text-[15px] font-bold leading-tight tracking-tight text-blue-900 dark:text-blue-900-dark sm:text-lg">
+            <span className="absolute inset-x-2 bottom-2.5 text-center text-[15px] font-bold leading-tight tracking-tight text-blue-900 dark:text-blue-900-dark sm:bottom-3.5 sm:text-lg">
               {state.name}
             </span>
           </Link>
