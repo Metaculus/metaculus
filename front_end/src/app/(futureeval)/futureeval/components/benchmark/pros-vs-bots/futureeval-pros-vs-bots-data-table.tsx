@@ -18,7 +18,7 @@ const FutureEvalProsVsBotsDataTable: React.FC = () => {
           answered: 0 is a tie, and a positive value means the Pros were more
           accurate. A result is statistically significant when its 95%
           confidence interval excludes 0. The 2024 seasons asked only binary
-          questions.{" "}
+          questions, and their question counts are weighted.{" "}
           <Link href={PROS_VS_BOTS_CSV_PATH} tabIndex={-1}>
             Download this table as CSV
           </Link>

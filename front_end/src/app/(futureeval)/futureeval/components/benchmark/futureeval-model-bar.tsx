@@ -16,6 +16,7 @@ type Props = {
   heightPct: number;
   model: {
     id: string;
+    leaderboardRowId: string;
     name: string;
     score: number;
     ciLower?: number | null;
@@ -45,7 +46,8 @@ const FutureEvalModelBar: React.FC<Props> = ({ heightPct, model }) => {
   return (
     <>
       <Link
-        href={`/futureeval/leaderboard?highlight=${encodeURIComponent(model.id)}`}
+        href={`/futureeval/leaderboard?highlight=${encodeURIComponent(model.leaderboardRowId)}`}
+        prefetch={false}
         draggable={false}
         className="flex h-full cursor-pointer flex-col items-center pb-28 pt-5 no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-futureeval-primary-light dark:focus-visible:ring-futureeval-primary-dark sm:pt-6"
         aria-label={`View ${model.name} details, score: ${score}, ${detailsText}`}
