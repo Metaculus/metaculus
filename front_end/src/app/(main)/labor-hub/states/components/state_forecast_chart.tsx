@@ -23,6 +23,7 @@ import {
   BASE_YEAR,
   type ChangeValue,
   niceTicks,
+  tickDomain,
   roundLevel,
 } from "../helpers/levels";
 
@@ -163,7 +164,9 @@ export function StateForecastChart({
     note: getThemeColor(METAC_COLORS.gray["700"]),
     divider: getThemeColor(METAC_COLORS.blue["600"]),
     quartile: getThemeColor(METAC_COLORS.blue["700"]),
-    us: getThemeColor(METAC_COLORS.blue["800"]),
+    // The US is a reference, like the projection: dashed and gray, a shade
+    // darker than the projection so the two read apart.
+    us: getThemeColor(METAC_COLORS.gray["700"]),
     other: getThemeColor(METAC_COLORS.blue["500"]),
     otherHover: getThemeColor(METAC_COLORS.blue["600"]),
     otherText: getThemeColor(METAC_COLORS.blue["700"]),
@@ -242,25 +245,7 @@ export function StateForecastChart({
         : []),
       ...(projection ? [projection.value] : []),
     ];
-    // A history value more than twice everything else runs off the top
-    // (unemployment insurance in 2020), with its number written beside it.
-    const peak = history.reduce<ChartHistoryPoint | null>(
-      (best, point) =>
-        best == null || point.value > best.value ? point : best,
-      null
-    );
-    const restMax = Math.max(
-      ...forecastValues,
-      ...history.filter((p) => p !== peak).map((p) => p.value)
-    );
-    const outlier =
-      peak && peak.value > 0 && restMax > 0 && peak.value > 2 * restMax
-        ? peak
-        : null;
-    const plotted = [
-      ...forecastValues,
-      ...history.filter((p) => p !== outlier).map((p) => p.value),
-    ];
+    const plotted = [...forecastValues, ...history.map((p) => p.value)];
     const fullTicks = niceTicks(
       Math.min(...plotted),
       Math.max(...plotted),
@@ -278,6 +263,17 @@ export function StateForecastChart({
       compact ? 3 : 4
     );
 
+    const fullDomain = tickDomain(
+      fullTicks,
+      Math.min(...plotted),
+      Math.max(...plotted)
+    );
+    const zoomDomain = tickDomain(
+      zoomTicks,
+      Math.min(...zoomValues),
+      Math.max(...zoomValues)
+    );
+
     return {
       compact,
       labelSize,
@@ -288,9 +284,10 @@ export function StateForecastChart({
       top,
       bottom,
       x0,
-      outlier,
       fullTicks,
       zoomTicks,
+      fullDomain,
+      zoomDomain,
       fullYears: yearTicks(
         x0,
         targetYear,
@@ -333,12 +330,8 @@ export function StateForecastChart({
   const x = (year: number) =>
     left +
     ((year - xStart) / Math.max(1, targetYear - xStart)) * (right - left);
-  const yMin = lerp(frame.fullTicks[0] ?? 0, frame.zoomTicks[0] ?? 0, zoom);
-  const yMax = lerp(
-    frame.fullTicks.at(-1) ?? 1,
-    frame.zoomTicks.at(-1) ?? 1,
-    zoom
-  );
+  const yMin = lerp(frame.fullDomain[0], frame.zoomDomain[0], zoom);
+  const yMax = lerp(frame.fullDomain[1], frame.zoomDomain[1], zoom);
   const y = (value: number) =>
     bottom - ((value - yMin) / (yMax - yMin || 1)) * (bottom - top);
   const clampY = (value: number) => Math.min(bottom, Math.max(top, y(value)));
@@ -530,7 +523,7 @@ export function StateForecastChart({
   })();
 
   const fmtTick = (value: number) =>
-    value === 0 ? "0%" : formatSignedPercent(value, 0);
+    formatSignedPercent(value, Number.isInteger(value) ? 0 : 1);
   const tickSets = [
     { ticks: frame.fullTicks, opacity: full, key: "full" },
     { ticks: frame.zoomTicks, opacity: zoom, key: "zoom" },
@@ -733,6 +726,7 @@ export function StateForecastChart({
                       : colors.other
                 }
                 strokeWidth={hoverKey === c.region ? 2 : c.isUs ? 1.75 : 1.25}
+                strokeDasharray={c.isUs ? "5 4" : undefined}
               />
               <circle
                 cx={x(targetYear)}
@@ -743,18 +737,6 @@ export function StateForecastChart({
             </g>
           ))}
       </g>
-
-      {frame.outlier && full > 0.01 && (
-        <text
-          x={x(frame.outlier.year) + 6}
-          y={top + 10}
-          opacity={full}
-          fontSize={11}
-          fill={colors.note}
-        >
-          {`${frame.outlier.year}: ${numberFormat.format(frame.outlier.level)}`}
-        </text>
-      )}
 
       {projection && (
         <g opacity={dim("projection")}>

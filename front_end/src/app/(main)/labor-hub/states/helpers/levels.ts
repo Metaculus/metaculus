@@ -86,6 +86,26 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   return ticks;
 }
 
+/**
+ * The axis's extent for `ticks` over [min, max]: the outer ticks, except
+ * where one lies over half a step past the data, which would leave an empty
+ * band (Maine's unemployment chart floored at −200%). That end stops a
+ * quarter step past the data instead, and its tick is not drawn.
+ */
+export function tickDomain(
+  ticks: number[],
+  min: number,
+  max: number
+): [number, number] {
+  const first = ticks[0] ?? min;
+  const last = ticks.at(-1) ?? max;
+  const step = ticks.length > 1 ? (ticks[1] ?? first) - first : 1;
+  return [
+    min - first > step / 2 ? min - step / 4 : first,
+    last - max > step / 2 ? max + step / 4 : last,
+  ];
+}
+
 /** Yearly history as % change against the 2025 level, from `fromYear` to 2025. */
 export function historyAsChange(
   history: ForecastHistory | null,

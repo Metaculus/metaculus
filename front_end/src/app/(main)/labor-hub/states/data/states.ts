@@ -31,15 +31,13 @@ export type StateForecastConfig = {
   levelTiming?: LevelTiming;
   /** Short source note for the chart ("BLS OEWS, May of each year"). */
   source: string;
-  /** What's behind the forecast (Christian). */
-  behind?: string;
   /** What decisions it could inform (Christian). */
   informs?: string;
 };
 
 type SharedForecast = Omit<StateForecastConfig, "regionLabel">;
 
-type ForecastEditorial = Pick<StateForecastConfig, "behind" | "informs">;
+type ForecastEditorial = Pick<StateForecastConfig, "informs">;
 
 export const US_REGION_LABEL = "United States";
 

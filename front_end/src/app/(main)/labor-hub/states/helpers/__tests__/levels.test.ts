@@ -4,6 +4,7 @@ import {
   percentChangeToLevel,
   projectedPercentChange,
   roundLevel,
+  tickDomain,
   toChange,
 } from "../levels";
 
@@ -78,6 +79,16 @@ describe("niceTicks", () => {
   it("covers the range in round steps", () => {
     expect(niceTicks(-18.4, 10)).toEqual([-20, -10, 0, 10]);
     expect(niceTicks(-4.7, 1.3)).toEqual([-6, -4, -2, 0, 2]);
+  });
+});
+
+describe("tickDomain", () => {
+  it("keeps the outer ticks when the data reaches near them", () => {
+    expect(tickDomain([-20, -10, 0, 10], -18.4, 10)).toEqual([-20, 10]);
+  });
+
+  it("stops short of an outer tick over half a step past the data", () => {
+    expect(tickDomain([-200, 0, 200, 400, 600], -31, 560)).toEqual([-81, 600]);
   });
 });
 

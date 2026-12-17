@@ -46,11 +46,11 @@ describe("getTopForecasts", () => {
     const maine = getStateBySlug("maine") as StateConfig;
     const top = getTopForecasts({
       ...maine,
-      topEditorial: { "nonfarm-employment": { behind: "Sample." } },
+      topEditorial: { "nonfarm-employment": { informs: "Sample." } },
     });
 
-    expect(top[1]).toMatchObject({ behind: "Sample." });
-    expect(top[0]?.behind).toBeUndefined();
+    expect(top[1]).toMatchObject({ informs: "Sample." });
+    expect(top[0]?.informs).toBeUndefined();
   });
 });
 

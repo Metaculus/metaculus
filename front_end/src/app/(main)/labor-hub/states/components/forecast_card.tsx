@@ -4,8 +4,10 @@ import { getTranslations } from "next-intl/server";
 import cn from "@/utils/core/cn";
 
 import { CopyPlaceholder } from "./copy_placeholder";
+import { KeyFactorChips } from "./key_factor_chips";
 import { StateForecastChart } from "./state_forecast_chart";
 import { formatSignedPercent } from "../../jobs/helpers/format";
+import { KEY_FACTORS } from "../data/key_factors";
 import { type StateConfig } from "../data/states";
 import { comparisonsFor } from "../helpers/comparison";
 import { type StateForecast } from "../helpers/fetch_state_forecasts";
@@ -96,10 +98,9 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
     .filter(Boolean)
     .join(" ");
 
-  const behind = forecast.behind ? (
-    <p className="m-0 text-sm leading-relaxed text-blue-800 dark:text-blue-800-dark">
-      {forecast.behind}
-    </p>
+  const keyFactors = KEY_FACTORS[state.slug]?.[forecast.key];
+  const behind = keyFactors?.length ? (
+    <KeyFactorChips factors={keyFactors} />
   ) : (
     <CopyPlaceholder>{t("laborHubStatePlaceholderBehind")}</CopyPlaceholder>
   );
