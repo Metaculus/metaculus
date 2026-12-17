@@ -23,15 +23,29 @@ export const ALL_TYPES: DiffDatum[] = [
   { x: "2026 Summer", mean: 0.26, lo: -5.96, hi: 6.47, questions: 97 },
 ];
 
-/** Keyed by `DiffDatum.x`; the 2024 bot "teams" were smaller than the later top-10 teams. */
-export const SEASON_DETAILS: Record<
-  string,
-  { botTeamSize: number; analysisPostId: number }
-> = {
-  "2024 Q3": { botTeamSize: 9, analysisPostId: 28784 },
-  "2024 Q4": { botTeamSize: 1, analysisPostId: 35291 },
-  "2025 Q1": { botTeamSize: 10, analysisPostId: 38673 },
-  "2025 Q2": { botTeamSize: 10, analysisPostId: 40456 },
-  "2026 Spring": { botTeamSize: 10, analysisPostId: 45373 },
-  "2026 Summer": { botTeamSize: 10, analysisPostId: 46787 },
+export type SeasonDetails = {
+  /** Resolved, non-annulled questions across the whole bot tournament. */
+  botQuestions: number;
+  analysisPostId: number;
+  /** Only seasons with a Pros vs. Bots comparison have a bot team. */
+  botTeamSize?: number;
+};
+
+/**
+ * Every completed bot tournament season, oldest first, keyed like `DiffDatum.x`.
+ * The 2024 bot "teams" were smaller than the later top-10 teams.
+ */
+export const SEASON_DETAILS: Record<string, SeasonDetails> = {
+  "2024 Q3": { botQuestions: 334, botTeamSize: 9, analysisPostId: 28784 },
+  "2024 Q4": { botQuestions: 411, botTeamSize: 1, analysisPostId: 35291 },
+  "2025 Q1": { botQuestions: 409, botTeamSize: 10, analysisPostId: 38673 },
+  "2025 Q2": { botQuestions: 348, botTeamSize: 10, analysisPostId: 40456 },
+  "2025 Fall": { botQuestions: 377, analysisPostId: 43469 },
+  "2026 Spring": { botQuestions: 297, botTeamSize: 10, analysisPostId: 45373 },
+  "2026 Summer": { botQuestions: 326, botTeamSize: 10, analysisPostId: 46787 },
+};
+
+export const MINIBENCH_SCORED_QUESTIONS = {
+  count: 1910,
+  period: "Aug 2025 – Nov 2026",
 };

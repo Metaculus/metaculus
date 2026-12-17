@@ -1,5 +1,10 @@
 import { ALL_TYPES, BINARY_ONLY_EXAMPLE, SEASON_DETAILS } from "../config";
-import { buildProsVsBotsRows, PROS_VS_BOTS_ROWS, prosVsBotsCsv } from "../rows";
+import {
+  buildProsVsBotsRows,
+  PROS_VS_BOTS_ROWS,
+  prosVsBotsCsv,
+  SEASON_SUMMARY_ROWS,
+} from "../rows";
 
 describe("buildProsVsBotsRows", () => {
   it("lists every chart value once, all question types before binary", () => {
@@ -46,6 +51,37 @@ describe("buildProsVsBotsRows", () => {
       })
     ).toThrow("2027 Spring");
   });
+
+  it("throws when a charted season has no bot team size", () => {
+    expect(() =>
+      buildProsVsBotsRows({
+        allTypes: [{ x: "2025 Fall", mean: 1, lo: 0, hi: 2, questions: 90 }],
+        binaryOnly: [],
+        seasonDetails: SEASON_DETAILS,
+      })
+    ).toThrow("botTeamSize");
+  });
+});
+
+describe("SEASON_SUMMARY_ROWS", () => {
+  it("has one row per season, preferring all question types over binary", () => {
+    expect(
+      SEASON_SUMMARY_ROWS.map((row) => [
+        row.season,
+        row.botQuestions,
+        row.proComparison?.questionTypes ?? null,
+        row.proComparison?.questions ?? null,
+      ])
+    ).toEqual([
+      ["2024 Q3", 334, "Binary only", 113],
+      ["2024 Q4", 411, "Binary only", 96],
+      ["2025 Q1", 409, "All question types", 96],
+      ["2025 Q2", 348, "All question types", 93],
+      ["2025 Fall", 377, null, null],
+      ["2026 Spring", 297, "All question types", 99],
+      ["2026 Summer", 326, "All question types", 97],
+    ]);
+  });
 });
 
 describe("prosVsBotsCsv", () => {
@@ -55,10 +91,10 @@ describe("prosVsBotsCsv", () => {
 
     expect(lines).toHaveLength(PROS_VS_BOTS_ROWS.length + 1);
     expect(lines[0]).toBe(
-      "season,question_types,questions_compared,bot_team_size,pro_lead_avg_head_to_head_peer_score,ci95_lower,ci95_upper,significant_at_95,analysis_url"
+      "season,question_types,bot_tournament_questions,questions_compared,bot_team_size,pro_lead_avg_head_to_head_peer_score,ci95_lower,ci95_upper,significant_at_95,analysis_url"
     );
     expect(lines.at(-1)).toBe(
-      "2026 Summer,Binary only,46,10,1.2,-6.19,8.59,false,https://example.org/notebooks/46787/"
+      "2026 Summer,Binary only,326,46,10,1.2,-6.19,8.59,false,https://example.org/notebooks/46787/"
     );
   });
 
