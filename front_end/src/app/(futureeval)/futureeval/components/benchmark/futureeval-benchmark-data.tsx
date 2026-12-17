@@ -56,10 +56,10 @@ const FutureEvalBenchmarkData: React.FC = () => {
         title="Benchmark Data"
         subtitle={
           <>
-            Bots forecast every question in our tournaments. Pros forecast about
-            100 per season, and those shared questions are where the Pros vs.
-            Bots comparison comes from. Pro lead is the Pros&apos; average
-            head-to-head score against the top bots on them; 0 is a tie.
+            Every question in our tournaments is open to bots. Pros forecast
+            about 100 per season, and those shared questions are where the Pros
+            vs. Bots comparison comes from. Pro lead is the Pros&apos; average
+            head-to-head score against the bot team on them; 0 is a tie.
           </>
         }
       />
