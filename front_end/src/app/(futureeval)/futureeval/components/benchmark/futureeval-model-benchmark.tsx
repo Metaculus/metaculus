@@ -96,7 +96,8 @@ const FutureEvalModelBenchmark: React.FC = () => {
             <p
               className={`m-0 ${FE_TYPOGRAPHY.body} ${FE_COLORS.textSubheading}`}
             >
-              Uses our unified forecasting score based on log scores.{" "}
+              Every model runs the same simple prompt, scored with our unified
+              forecasting score based on log scores.{" "}
               <Link
                 href="/futureeval/methodology#model-leaderboard"
                 className={`${FE_COLORS.textAccent} whitespace-nowrap`}

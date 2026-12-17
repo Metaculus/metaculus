@@ -10,6 +10,7 @@ export const PROS_VS_BOTS_CSV_PATH = "/futureeval/data/pros-vs-bots.csv";
 export type ProsVsBotsRow = {
   season: string;
   questionTypes: "All question types" | "Binary only";
+  botQuestions: number;
   questions: number;
   botTeamSize: number;
   proLead: number;
@@ -40,9 +41,12 @@ export function buildProsVsBotsRows({
 
   return seasons.flatMap((season) => {
     const details = seasonDetails[season];
-    if (!details) {
-      throw new Error(`Pros vs. Bots season "${season}" has no SEASON_DETAILS`);
+    if (details?.botTeamSize === undefined) {
+      throw new Error(
+        `Pros vs. Bots season "${season}" needs SEASON_DETAILS with a botTeamSize`
+      );
     }
+    const { botTeamSize } = details;
 
     return series.flatMap(({ questionTypes, data }) => {
       const datum = data.find((candidate) => candidate.x === season);
@@ -51,8 +55,9 @@ export function buildProsVsBotsRows({
         {
           season,
           questionTypes,
+          botQuestions: details.botQuestions,
           questions: datum.questions,
-          botTeamSize: details.botTeamSize,
+          botTeamSize,
           proLead: datum.mean,
           ciLower: datum.lo,
           ciUpper: datum.hi,
@@ -70,10 +75,42 @@ export const PROS_VS_BOTS_ROWS = buildProsVsBotsRows({
   seasonDetails: SEASON_DETAILS,
 });
 
+export type SeasonSummaryRow = {
+  season: string;
+  botQuestions: number;
+  /** All question types when the season had them, else binary only; null without Pros. */
+  proComparison: ProsVsBotsRow | null;
+  analysisPath: string;
+};
+
+export function buildSeasonSummaryRows(
+  seasonDetails: typeof SEASON_DETAILS,
+  prosVsBotsRows: ProsVsBotsRow[]
+): SeasonSummaryRow[] {
+  return Object.entries(seasonDetails).map(([season, details]) => {
+    const seasonRows = prosVsBotsRows.filter((row) => row.season === season);
+    return {
+      season,
+      botQuestions: details.botQuestions,
+      proComparison:
+        seasonRows.find((row) => row.questionTypes === "All question types") ??
+        seasonRows[0] ??
+        null,
+      analysisPath: `/notebooks/${details.analysisPostId}/`,
+    };
+  });
+}
+
+export const SEASON_SUMMARY_ROWS = buildSeasonSummaryRows(
+  SEASON_DETAILS,
+  PROS_VS_BOTS_ROWS
+);
+
 const CSV_COLUMNS: [string, (row: ProsVsBotsRow, appUrl: string) => string][] =
   [
     ["season", (row) => row.season],
     ["question_types", (row) => row.questionTypes],
+    ["bot_tournament_questions", (row) => String(row.botQuestions)],
     ["questions_compared", (row) => String(row.questions)],
     ["bot_team_size", (row) => String(row.botTeamSize)],
     ["pro_lead_avg_head_to_head_peer_score", (row) => String(row.proLead)],
