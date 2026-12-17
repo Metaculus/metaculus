@@ -1,6 +1,8 @@
 import ServerLeaderboardApi from "@/services/api/leaderboard/leaderboard.server";
 import { LeaderboardDetails } from "@/types/scoring";
+import { getPublicSettings } from "@/utils/public_settings.server";
 
+import { PROS_VS_BOTS_CSV_PATH } from "./components/benchmark/pros-vs-bots/rows";
 import FutureEvalScreen from "./components/futureeval-screen";
 
 export const metadata = {
@@ -27,5 +29,38 @@ export default async function FutureEvalPage() {
   const safeLeaderboard =
     leaderboard ?? ({ entries: [] } as unknown as LeaderboardDetails);
 
-  return <FutureEvalScreen leaderboard={safeLeaderboard} current="benchmark" />;
+  const { PUBLIC_APP_URL } = getPublicSettings();
+  const prosVsBotsDatasetJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: "FutureEval Pros vs. Bots results",
+    description:
+      "Season-by-season comparison of a team of 10 Metaculus Pro Forecasters against the top bots in the FutureEval bot tournaments, on the questions both teams answered. Each row gives the number of shared questions, the Pros' average head-to-head score lead with its 95% confidence interval, and a link to the full analysis.",
+    url: `${PUBLIC_APP_URL}/futureeval/`,
+    creator: {
+      "@type": "Organization",
+      name: "Metaculus",
+      url: PUBLIC_APP_URL,
+    },
+    isAccessibleForFree: true,
+    distribution: [
+      {
+        "@type": "DataDownload",
+        encodingFormat: "text/csv",
+        contentUrl: `${PUBLIC_APP_URL}${PROS_VS_BOTS_CSV_PATH}`,
+      },
+    ],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(prosVsBotsDatasetJsonLd),
+        }}
+      />
+      <FutureEvalScreen leaderboard={safeLeaderboard} current="benchmark" />
+    </>
+  );
 }

@@ -4,7 +4,7 @@ import { FloatingPortal } from "@floating-ui/react";
 import { faUsers } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { StaticImageData } from "next/image";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
 
 import { LightDarkIcon } from "@/components/ui/light-dark-icon";
@@ -18,6 +18,8 @@ type Props = {
     id: string;
     name: string;
     score: number;
+    ciLower?: number | null;
+    ciUpper?: number | null;
     contributionCount: number;
     iconLight?: StaticImageData | string;
     iconDark?: StaticImageData | string;
@@ -26,37 +28,27 @@ type Props = {
 };
 
 const FutureEvalModelBar: React.FC<Props> = ({ heightPct, model }) => {
-  const router = useRouter();
-  const score = (Math.round(model.score * 100) / 100).toFixed(2);
+  const score = formatScore(model.score);
   const [isHovered, setIsHovered] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-
-  const handleClick = () => {
-    router.push(
-      `/futureeval/leaderboard?highlight=${encodeURIComponent(model.id)}`
-    );
-  };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     setMousePos({ x: e.clientX, y: e.clientY });
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-      e.preventDefault();
-      handleClick();
-    }
-  };
+  const ciText =
+    model.ciLower != null && model.ciUpper != null
+      ? `95% confidence interval ${formatScore(model.ciLower)} to ${formatScore(model.ciUpper)}, `
+      : "";
+  const detailsText = `${ciText}${model.contributionCount} forecasts`;
 
   return (
     <>
-      <div
-        className="flex h-full cursor-pointer flex-col items-center pb-28 pt-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-futureeval-primary-light dark:focus-visible:ring-futureeval-primary-dark sm:pt-6"
-        onClick={handleClick}
-        onKeyDown={handleKeyDown}
-        tabIndex={0}
-        role="button"
-        aria-label={`View ${model.name} details, score: ${score}`}
+      <Link
+        href={`/futureeval/leaderboard?highlight=${encodeURIComponent(model.id)}`}
+        draggable={false}
+        className="flex h-full cursor-pointer flex-col items-center pb-28 pt-5 no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-futureeval-primary-light dark:focus-visible:ring-futureeval-primary-dark sm:pt-6"
+        aria-label={`View ${model.name} details, score: ${score}, ${detailsText}`}
       >
         {/* Bar area - flex-1 takes remaining height, aligns bar at bottom */}
         <div className="relative flex w-full flex-1 flex-col items-center justify-end">
@@ -120,7 +112,11 @@ const FutureEvalModelBar: React.FC<Props> = ({ heightPct, model }) => {
             {model.name}
           </span>
         </div>
-      </div>
+        <span className="sr-only">
+          {" "}
+          (score {score}, {detailsText})
+        </span>
+      </Link>
 
       {/* Cursor-following tooltip */}
       {isHovered && (
@@ -157,5 +153,8 @@ const FutureEvalModelBar: React.FC<Props> = ({ heightPct, model }) => {
     </>
   );
 };
+
+const formatScore = (value: number) =>
+  (Math.round(value * 100) / 100).toFixed(2);
 
 export default FutureEvalModelBar;
