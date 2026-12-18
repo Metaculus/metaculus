@@ -251,7 +251,10 @@ const InitializedMarkdownEditor: FC<
       safeHtmlPlugin(),
       headingsPlugin(),
       listsPlugin(),
-      linkPlugin({ withUgcLinks }),
+      linkPlugin({
+        withUgcLinks,
+        linkParenthesizedUrls: mode === "read",
+      }),
       ...(withUserMentions
         ? [
             mentionsPlugin({
