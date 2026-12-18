@@ -255,7 +255,13 @@ class UserAdmin(admin.ModelAdmin):
         BotFilter,
         AutocompleteFilterFactory("Bot Owner", "bot_owner"),
     ]
-    readonly_fields = ["old_usernames", "auth_revoked_at", "email_changed_at"]
+    readonly_fields = [
+        "view_comments",
+        "view_forecasts",
+        "old_usernames",
+        "auth_revoked_at",
+        "email_changed_at",
+    ]
     autocomplete_fields = ["bot_owner"]
     inlines = [BotInline, ProjectUserPermissionInline]
 
@@ -323,6 +329,17 @@ class UserAdmin(admin.ModelAdmin):
         return getattr(obj, "authored_comments_count", 0)
 
     authored_comments.short_description = "Comments"
+
+    def view_comments(self, obj):
+        url = reverse("admin:comments_comment_changelist") + f"?author={obj.id}"
+        return format_html('<a href="{}">View Comments</a>', url)
+
+    def view_forecasts(self, obj):
+        url = (
+            reverse("admin:questions_forecast_changelist")
+            + f"?author={obj.id}&spam_authors=include"
+        )
+        return format_html('<a href="{}">View Forecasts</a>', url)
 
     def bio_length(self, obj):
         return len(obj.bio) if obj.bio else 0
@@ -434,6 +451,11 @@ class UserAdmin(admin.ModelAdmin):
             if field in fields:
                 fields.remove(field)
             fields.append(field)
+        for field in ["view_forecasts", "view_comments"]:
+            if field in fields:
+                fields.remove(field)
+            if obj:
+                fields.insert(0, field)
         return fields
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
