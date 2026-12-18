@@ -28,10 +28,16 @@ class EmailLinkTokenGenerator(ScopedTokenGenerator):
 email_link_token_generator = EmailLinkTokenGenerator()
 
 
-def verify_email_link_auth(user_id: int, token: str) -> User:
+def is_email_link_signup(user: User) -> bool:
+    signup_details = (user.metadata or {}).get("signup_details") or {}
+    return signup_details.get("method") == "email_link"
+
+
+def verify_email_link_auth(user_id: int, token: str) -> tuple[User, bool]:
     """
     Validates an email-link token, activates the user when applicable and
-    returns them. One generic error for every failure mode (anti-enumeration).
+    returns them, plus whether this completed an email-link signup.
+    One generic error for every failure mode (anti-enumeration).
     """
 
     user = User.objects.select_for_update().filter(pk=user_id).first()
@@ -44,11 +50,12 @@ def verify_email_link_auth(user_id: int, token: str) -> User:
         logger.info(f"email_link verify rejected: user_id={user_id}")
         raise ValidationError({"token": ["Link is invalid or expired"]})
 
-    if user.check_can_activate():
+    activated = user.check_can_activate()
+    if activated:
         user.is_active = True
         user.save(update_fields=["is_active"])
 
-    return user
+    return user, activated and is_email_link_signup(user)
 
 
 def send_email_link_auth_email(user: User, redirect_url: str | None) -> None:

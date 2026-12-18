@@ -21,6 +21,30 @@ export function trackAccountSignup() {
   pushDataLayerEvent({ event: "account_signup" });
 }
 
+const REDIRECT_CHECK_INTERVAL_MS = 100;
+const REDIRECT_CHECK_ATTEMPTS = 300;
+let isSignupAfterRedirectPending = false;
+
+// Auth callback URLs carry one-time credentials, and the pixel reports the page
+// URL with each event, so wait until the client-side redirect has left the page.
+export function trackAccountSignupAfterRedirect() {
+  if (isSignupAfterRedirectPending) return;
+  isSignupAfterRedirectPending = true;
+
+  const callbackPath = window.location.pathname;
+  let attempts = 0;
+  const interval = window.setInterval(() => {
+    const hasLeftCallback = window.location.pathname !== callbackPath;
+    if (hasLeftCallback) {
+      trackAccountSignup();
+    }
+    if (hasLeftCallback || ++attempts >= REDIRECT_CHECK_ATTEMPTS) {
+      window.clearInterval(interval);
+      isSignupAfterRedirectPending = false;
+    }
+  }, REDIRECT_CHECK_INTERVAL_MS);
+}
+
 export function trackTournamentRegistration(tournament: string) {
   pushDataLayerEvent({ event: "tournament_registration", tournament });
 }

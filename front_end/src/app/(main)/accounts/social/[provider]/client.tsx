@@ -12,6 +12,7 @@ import {
 } from "@/components/email_capture/pending_store";
 import LoadingIndicator from "@/components/ui/loading_indicator";
 import { SocialProviderType } from "@/types/auth";
+import { trackAccountSignupAfterRedirect } from "@/utils/analytics";
 import { rotateCsrfToken } from "@/utils/csrf";
 import { withConfirmedEvent } from "@/utils/email_link_confirmation";
 import { EMAIL_CAPTURE_SIGNUP_SOURCE } from "@/utils/gated_actions";
@@ -38,7 +39,7 @@ const SocialAuthClient: FC<Props> = ({
     const stash = takeSocialGatedAction();
     void (async () => {
       try {
-        await exchangeSocialOauthCode(
+        const { isNewAccount } = await exchangeSocialOauthCode(
           provider,
           code,
           nonce,
@@ -47,6 +48,9 @@ const SocialAuthClient: FC<Props> = ({
           // decides whether a brand-new account starts in the consumer view
           stash ? EMAIL_CAPTURE_SIGNUP_SOURCE : null
         );
+        if (isNewAccount) {
+          trackAccountSignupAfterRedirect();
+        }
         // Invalidate the nonce now that it has served its purpose (and been
         // logged as a `state` param) — bounds any replay to the flow duration.
         rotateCsrfToken();
