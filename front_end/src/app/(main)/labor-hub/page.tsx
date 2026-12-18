@@ -198,8 +198,8 @@ export default function LaborAutomationHubPage() {
               </span>
               , <strong>median wages are expected to grow.</strong> The workweek
               is also expected to become{" "}
-              <strong>about an hour shorter by 2035</strong> among all workers,
-              while productivity grows.
+              <strong>about two hours shorter by 2035</strong> among all
+              workers, while productivity grows.
             </ContentParagraph>
             <ContentParagraph>
               Lower income households are expected to see their government
@@ -342,6 +342,7 @@ export default function LaborAutomationHubPage() {
               chartProps={{
                 showTickLabels: true,
                 valueFormat: "number",
+                yAxisMin: 0,
               }}
             />
             <ActivityCard
@@ -377,6 +378,7 @@ export default function LaborAutomationHubPage() {
                 showTickLabels: true,
                 valueFormat: "percentage",
                 decimals: 1,
+                yAxisMin: 0,
               }}
             />
           </DualPaneSectionRight>
@@ -451,6 +453,7 @@ export default function LaborAutomationHubPage() {
                 chartProps={{
                   showTickLabels: true,
                   valueFormat: "percentage",
+                  yAxisMin: 0,
                 }}
               />
             </ThemeOverrideContainer>
@@ -461,7 +464,7 @@ export default function LaborAutomationHubPage() {
             </ContentParagraph>
             <ContentParagraph>
               The unemployment rate for new graduates is expected to have{" "}
-              <strong>more than doubled</strong> in 2035 compared to 2025.
+              <strong>nearly doubled</strong> in 2035 compared to 2025.
             </ContentParagraph>
             <ContentParagraph>
               Four-year degrees are expected to decline modestly by 2035, with
@@ -662,6 +665,7 @@ export default function LaborAutomationHubPage() {
                 showTickLabels: true,
                 valueFormat: "number",
                 decimals: 0,
+                yAxisMin: 0,
               }}
             />
             <ActivityCard
@@ -728,6 +732,7 @@ export default function LaborAutomationHubPage() {
                 showTickLabels: true,
                 valueFormat: "percentage",
                 decimals: 2,
+                yAxisMin: 0,
               }}
             />
             <ContentParagraph small>

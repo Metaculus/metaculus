@@ -13,17 +13,25 @@ from comments.models import (
     KeyFactorDriver,
     KeyFactor,
     KeyFactorNews,
+    KeyFactorVote,
 )
 from comments.services.feed import get_comments_feed
+from notifications.services import send_comment_report_notification_to_staff
 from posts.models import PostUserSnapshot
-from questions.models import Forecast
+from questions.models import Forecast, Question
 from questions.services.forecasts import create_forecast
+from projects.models import Project
+from projects.permissions import ObjectPermission
 from tests.unit.test_comments.factories import factory_comment, factory_key_factor
 from tests.unit.test_misc.factories import factory_itn_article
 from tests.unit.test_posts.factories import factory_post
 from tests.unit.test_projects.factories import factory_project
 from tests.unit.test_questions.conftest import *  # noqa
-from tests.unit.test_questions.factories import factory_group_of_questions
+from tests.unit.test_questions.factories import (
+    create_question,
+    factory_group_of_questions,
+)
+from tests.unit.test_users.factories import factory_user
 
 
 class TestPagination:
@@ -208,6 +216,38 @@ class TestPagination:
         }
 
 
+@pytest.mark.parametrize(
+    "sort",
+    [
+        "created_at",
+        "-created_at",
+        "-vote_score",
+        "-cmm_count",
+        "-key_factor_votes_score",
+    ],
+)
+def test_comments_list_accepts_supported_sort(sort, user1, anon_client):
+    post = factory_post(author=user1)
+    factory_comment(author=user1, on_post=post)
+
+    response = anon_client.get(f"/api/comments/?post={post.pk}&sort={sort}")
+
+    assert response.status_code == 200
+    assert len(response.data["results"]) == 1
+
+
+@pytest.mark.parametrize(
+    "sort", ["author__email", "-author__last_login", "author__password", "nope"]
+)
+def test_comments_list_rejects_other_sort_fields(sort, user1, anon_client):
+    post = factory_post(author=user1)
+    factory_comment(author=user1, on_post=post)
+
+    response = anon_client.get(f"/api/comments/?post={post.pk}&sort={sort}")
+
+    assert response.status_code == 400
+
+
 def test_get_comments_feed_permissions(user1, user2):
     private_post = factory_post(
         author=user2,
@@ -268,6 +308,40 @@ def test_upvote_own_comment(user1, user2, user2_client, user1_client):
     assert response.status_code == 200
 
 
+class TestCommentTogglePin:
+    def test_project_admin_pins_public_comment(self, user1, user2, user2_client):
+        project = factory_project(override_permissions={user2.id: "admin"})
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(author=user1, on_post=post, text_original="Public")
+
+        response = user2_client.post(
+            f"/api/comments/{comment.pk}/toggle-pin/", {"pin": True}, format="json"
+        )
+
+        assert response.status_code == 200
+        assert response.data["text"] == "Public"
+        comment.refresh_from_db()
+        assert comment.is_pinned
+
+    def test_project_admin_cannot_read_private_comment_of_another_user(
+        self, user1, user2, user2_client
+    ):
+        project = factory_project(override_permissions={user2.id: "admin"})
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(
+            author=user1, on_post=post, text_original="Private note", is_private=True
+        )
+
+        response = user2_client.post(
+            f"/api/comments/{comment.pk}/toggle-pin/", {"pin": True}, format="json"
+        )
+
+        assert response.status_code == 403
+        assert "Private note" not in str(response.data)
+        comment.refresh_from_db()
+        assert not comment.is_pinned
+
+
 class TestCommentDelete:
     def test_author_can_delete_own_comment(self, user1, user1_client):
         post = factory_post(author=user1)
@@ -320,12 +394,79 @@ class TestCommentDelete:
         assert comment.is_soft_deleted is False
 
 
+class TestCommentReport:
+    @pytest.fixture()
+    def comment(self, user1):
+        return factory_comment(author=user1, on_post=factory_post(author=user1))
+
+    @pytest.mark.parametrize(
+        "reason,expected_label",
+        [
+            ("spam", "Spam"),
+            ("violation", "Community guidelines violation"),
+            ("ai_generated", "AI-generated content"),
+        ],
+    )
+    def test_report_reasons(
+        self, mocker, comment, user2_client, reason, expected_label
+    ):
+        send_email = mocker.patch(
+            "notifications.services.send_notification_email_with_template"
+        )
+
+        response = user2_client.post(
+            reverse("comment-report", kwargs={"pk": comment.pk}), {"reason": reason}
+        )
+
+        assert response.status_code == 204
+        send_email.assert_called_once()
+        params = send_email.call_args.kwargs["context"]["params"]
+        assert params["reason"] == expected_label
+
+    def test_invalid_reason(self, mocker, comment, user2_client):
+        send_email = mocker.patch(
+            "notifications.services.send_notification_email_with_template"
+        )
+
+        response = user2_client.post(
+            reverse("comment-report", kwargs={"pk": comment.pk}),
+            {"reason": "not_a_reason"},
+        )
+
+        assert response.status_code == 400
+        send_email.assert_not_called()
+
+
 class TestCommentCreation:
     url = reverse("comment-create")
 
     @pytest.fixture()
     def post(self, user1, question_binary):
         return factory_post(author=user1, question=question_binary)
+
+    def test_hidden_post_and_parent_look_missing(self, user1, user2, user1_client):
+        hidden_post = factory_post(
+            author=user2,
+            default_project=factory_project(
+                type=Project.ProjectTypes.TOURNAMENT, default_permission=None
+            ),
+        )
+        hidden_comment = factory_comment(author=user2, on_post=hidden_post)
+        visible_post = factory_post(author=user1)
+
+        for field, hidden_id, extra in [
+            ("on_post", hidden_post.pk, {}),
+            ("parent", hidden_comment.pk, {"on_post": visible_post.pk}),
+        ]:
+            bodies = []
+            for value in (hidden_id, hidden_id + 1000):
+                response = user1_client.post(
+                    self.url, {"text": "hi", **extra, field: value}, format="json"
+                )
+                assert response.status_code == 400
+                bodies.append(response.content.decode().replace(str(value), "<id>"))
+
+            assert bodies[0] == bodies[1], field
 
     def test_no_text_failure(self, post, user1_client, user1, user2):
         response = user1_client.post(self.url, {"on_post": post.pk})
@@ -1041,3 +1182,253 @@ class TestUnreadThreadPrioritization:
         # All roots accounted for, no duplicates
         all_paged = page1_root_ids | page2_root_ids | page3_root_ids
         assert all_paged == unread_root_ids | read_root_ids
+
+
+class TestPublishProjectBotComments:
+    @pytest.fixture
+    def staff_client(self, create_client_for_user):
+        return create_client_for_user(factory_user(username="staff", is_staff=True))
+
+    def make_post(self, project: Project, cp_reveal_time):
+        question = create_question(
+            question_type=Question.QuestionType.BINARY, cp_reveal_time=cp_reveal_time
+        )
+        return factory_post(question=question, default_project=project)
+
+    def test_publishes_bot_private_comments_with_revealed_cp(
+        self, transactional_db, staff_client, user1, await_queue
+    ):
+        project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
+        other_project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
+        bot = factory_user(username="bot", is_bot=True)
+        past = timezone.now() - timedelta(days=1)
+        future = timezone.now() + timedelta(days=1)
+        revealed_post = self.make_post(project, past)
+
+        bot_comment = factory_comment(
+            author=bot, on_post=revealed_post, is_private=True
+        )
+        human_comment = factory_comment(
+            author=user1, on_post=revealed_post, is_private=True
+        )
+        unrevealed_comment = factory_comment(
+            author=bot, on_post=self.make_post(project, future), is_private=True
+        )
+        other_project_comment = factory_comment(
+            author=bot, on_post=self.make_post(other_project, past), is_private=True
+        )
+
+        response = staff_client.post(
+            reverse(
+                "comment-publish-project-bot-comments",
+                kwargs={"project_id": project.id},
+            )
+        )
+
+        assert response.status_code == 202
+        assert response.data == {"published_count": 1}
+
+        await_queue()
+
+        revealed_post.refresh_from_db()
+        assert revealed_post.comment_count == 1
+        for comment in (
+            bot_comment,
+            human_comment,
+            unrevealed_comment,
+            other_project_comment,
+        ):
+            comment.refresh_from_db()
+        assert not bot_comment.is_private
+        assert human_comment.is_private
+        assert unrevealed_comment.is_private
+        assert other_project_comment.is_private
+
+    def test_requires_staff(self, user1_client):
+        project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
+
+        response = user1_client.post(
+            reverse(
+                "comment-publish-project-bot-comments",
+                kwargs={"project_id": project.id},
+            )
+        )
+
+        assert response.status_code == 403
+
+
+class TestCommentActionsRespectCommentVisibility:
+    """
+    Votes, changed-my-mind, reports and key-factor actions follow the comment's
+    own visibility: a private comment is visible to its author only.
+    """
+
+    @pytest.fixture()
+    def post(self, user1):
+        return factory_post(author=user1)
+
+    @pytest.fixture()
+    def send_email(self, mocker):
+        return mocker.patch(
+            "notifications.services.send_notification_email_with_template"
+        )
+
+    actions = {
+        "comment-vote": {"vote": 1},
+        "comment-toggle-cmm": {"enabled": True},
+        "comment-report": {"reason": "spam"},
+        "key-factor-vote": {"vote": 1},
+        "key-factor-report": {"reason": "spam"},
+    }
+
+    def _act(self, client, action: str, comment: Comment):
+        if action in ("key-factor-vote", "key-factor-report"):
+            target = factory_key_factor(
+                comment=comment, driver=KeyFactorDriver.objects.create(text="Driver")
+            )
+        else:
+            target = comment
+
+        return client.post(
+            reverse(action, kwargs={"pk": target.pk}),
+            self.actions[action],
+            format="json",
+        )
+
+    @pytest.mark.parametrize("action", actions)
+    def test_rejects_inaccessible_post(self, action, user1, user2_client, send_email):
+        post = factory_post(
+            author=user1, default_project=factory_project(default_permission=None)
+        )
+        comment = factory_comment(author=user1, on_post=post, is_private=False)
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code == 403
+        send_email.assert_not_called()
+
+    def test_comment_author_loses_access_with_project_membership(
+        self, user1, user2, user2_client
+    ):
+        project = factory_project(
+            default_permission=None,
+            override_permissions={user2.id: ObjectPermission.FORECASTER},
+        )
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(author=user2, on_post=post, is_private=True)
+        project.override_permissions.remove(user2)
+
+        response = self._act(user2_client, "key-factor-vote", comment)
+
+        assert response.status_code == 403
+        assert not KeyFactorVote.objects.filter(key_factor__comment=comment).exists()
+
+    @pytest.mark.parametrize("action", actions)
+    def test_rejects_other_users_private_comment(
+        self, action, user1, post, user2_client, send_email
+    ):
+        comment = factory_comment(
+            author=user1, on_post=post, text_original="Private note", is_private=True
+        )
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code == 403
+        assert "Private note" not in str(response.data)
+        comment.refresh_from_db()
+        assert comment.vote_score == 0
+        assert comment.cmm_count == 0
+        assert not KeyFactorVote.objects.filter(key_factor__comment=comment).exists()
+        send_email.assert_not_called()
+
+    @pytest.mark.parametrize("action", actions)
+    def test_rejects_deleted_comment(
+        self, action, user1, post, user2_client, send_email
+    ):
+        comment = factory_comment(
+            author=user1, on_post=post, text_original="Deleted", is_soft_deleted=True
+        )
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code == 403
+        send_email.assert_not_called()
+
+    @pytest.mark.parametrize("action", actions)
+    def test_allows_public_comment(self, action, user1, post, user2_client, send_email):
+        comment = factory_comment(author=user1, on_post=post, text_original="Public")
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code in (200, 204)
+
+    def test_author_can_vote_on_key_factor_of_own_private_comment(
+        self, user1, post, user1_client
+    ):
+        comment = factory_comment(author=user1, on_post=post, is_private=True)
+
+        response = self._act(user1_client, "key-factor-vote", comment)
+
+        assert response.status_code == 200
+
+    def test_cannot_reply_to_other_users_private_comment(
+        self, user1, user2, post, user1_client, user2_client
+    ):
+        comment = factory_comment(author=user1, on_post=post, is_private=True)
+        url = reverse("comment-create")
+        data = {"on_post": post.pk, "parent": comment.pk, "text": "Reply"}
+
+        response = user2_client.post(url, data, format="json")
+        assert response.status_code == 400
+        assert not Comment.objects.filter(parent=comment).exists()
+
+        response = user1_client.post(url, data, format="json")
+        assert response.status_code == 201
+
+    @pytest.mark.parametrize("is_private", [False, True])
+    def test_cannot_reply_to_deleted_comment(
+        self, is_private, user1, user2, post, user2_client
+    ):
+        parent = factory_comment(
+            author=user2 if is_private else user1,
+            on_post=post,
+            is_private=is_private,
+            is_soft_deleted=True,
+        )
+        response = user2_client.post(
+            reverse("comment-create"),
+            {"on_post": post.pk, "parent": parent.pk, "text": "Reply"},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert "parent" in response.data
+        assert not Comment.objects.filter(parent=parent).exists()
+
+    def test_report_email_leaves_out_private_and_deleted_text(
+        self, user1, user2, post, send_email
+    ):
+        for kwargs in ({"is_private": True}, {"is_soft_deleted": True}):
+            send_email.reset_mock()
+            comment = factory_comment(
+                author=user1, on_post=post, text_original="Secret words", **kwargs
+            )
+
+            send_comment_report_notification_to_staff(comment, "spam", user2)
+
+            subject = send_email.call_args.args[1]
+            params = send_email.call_args.kwargs["context"]["params"]
+            assert "Secret" not in subject
+            assert "Secret" not in params["preview_text"]
+
+    def test_feed_search_skips_deleted_comments(self, user1, post):
+        visible = factory_comment(author=user1, on_post=post, text_original="Kiwi")
+        factory_comment(
+            author=user1, on_post=post, text_original="Kiwi", is_soft_deleted=True
+        )
+
+        results = get_comments_feed(
+            Comment.objects.all(), user=user1, search="kiwi", include_deleted=True
+        )
+
+        assert [c.pk for c in results] == [visible.pk]

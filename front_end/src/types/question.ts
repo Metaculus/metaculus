@@ -74,14 +74,14 @@ export type Scaling = {
 export enum AggregationMethod {
   recency_weighted = "recency_weighted",
   unweighted = "unweighted",
-  single_aggregation = "single_aggregation",
+  reputation_weighted = "reputation_weighted",
   metaculus_prediction = "metaculus_prediction",
 }
 
 export enum DownloadAggregationMethod {
   recency_weighted = AggregationMethod.recency_weighted,
   unweighted = AggregationMethod.unweighted,
-  single_aggregation = AggregationMethod.single_aggregation,
+  reputation_weighted = AggregationMethod.reputation_weighted,
   metaculus_prediction = AggregationMethod.metaculus_prediction,
   geometric_mean = "geometric_mean",
 }
@@ -239,14 +239,14 @@ export type AggregateForecastHistory =
 export type NumericAggregations = {
   recency_weighted: NumericAggregateForecastHistory;
   unweighted: NumericAggregateForecastHistory;
-  single_aggregation: NumericAggregateForecastHistory;
+  reputation_weighted: NumericAggregateForecastHistory;
   metaculus_prediction: NumericAggregateForecastHistory;
 };
 
 export type MultipleChoiceAggregations = {
   recency_weighted: MultipleChoiceAggregateForecastHistory;
   unweighted: MultipleChoiceAggregateForecastHistory;
-  single_aggregation: MultipleChoiceAggregateForecastHistory;
+  reputation_weighted: MultipleChoiceAggregateForecastHistory;
   metaculus_prediction: MultipleChoiceAggregateForecastHistory;
 };
 
@@ -259,6 +259,11 @@ export type CPMovement = {
   period?: string;
 };
 
+export type ResolutionBounds = {
+  lower: string;
+  upper: string;
+};
+
 export type GraphingQuestionProps = {
   scaling: Scaling;
   resolution?: Resolution | null;
@@ -267,6 +272,8 @@ export type GraphingQuestionProps = {
   open_lower_bound?: boolean;
   open_upper_bound?: boolean;
   inbound_outcome_count?: number | null;
+  resolution_lower_bound?: string | null;
+  resolution_upper_bound?: string | null;
 };
 
 export type Question = {
@@ -298,6 +305,9 @@ export type Question = {
   inbound_outcome_count: number | null;
   // Other
   resolution: Resolution | null;
+  // Numeric and date only: when set, scored on the probability between these
+  resolution_lower_bound?: string | null;
+  resolution_upper_bound?: string | null;
   include_bots_in_aggregates: boolean;
   question_weight: number;
   default_score_type: ScoreType;

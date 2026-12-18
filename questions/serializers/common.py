@@ -20,10 +20,16 @@ from questions.models import (
 )
 from questions.serializers.aggregate_forecasts import serialize_question_aggregations
 from questions.services.multiple_choice_handlers import get_all_options_from_history
-from questions.types import OptionsHistoryType, QuestionMovement
+from questions.types import (
+    SHADOW_AGGREGATION_METHODS,
+    OptionsHistoryType,
+    QuestionMovement,
+)
 from users.models import User
+from utils.middlewares import shows_shadow_aggregations
 from utils.the_math.formulas import (
     get_scaled_quartiles_from_cdf,
+    string_location_to_scaled_location,
     unscaled_location_to_scaled_location,
 )
 from utils.the_math.measures import (
@@ -69,6 +75,8 @@ class QuestionSerializer(serializers.ModelSerializer):
             "status",
             "possibilities",
             "resolution",
+            "resolution_lower_bound",
+            "resolution_upper_bound",
             "include_bots_in_aggregates",
             "question_weight",
             "default_score_type",
@@ -157,7 +165,6 @@ class QuestionWriteSerializer(serializers.ModelSerializer):
             "description",
             "type",
             "possibilities",
-            "resolution",
             "include_bots_in_aggregates",
             "default_score_type",
             "default_aggregation_method",
@@ -352,9 +359,7 @@ class GroupOfQuestionsUpdateSerializer(GroupOfQuestionsWriteSerializer):
 class ForecastSerializer(serializers.ModelSerializer):
     quartiles = serializers.SerializerMethodField()
     scaling = serializers.SerializerMethodField()
-    options = serializers.ListField(
-        child=serializers.CharField(), source="question.options"
-    )
+    options = serializers.SerializerMethodField()
     question_type = serializers.CharField(source="question.type")
     question_unit = serializers.CharField(source="question.unit")
 
@@ -371,6 +376,14 @@ class ForecastSerializer(serializers.ModelSerializer):
             "question_type",
             "question_unit",
         )
+
+    def get_options(self, forecast: Forecast) -> list[str] | None:
+        # Multiple choice PMFs are indexed against every option the question has
+        # ever had, not just the current ones, so labels must match that list.
+        question = forecast.question
+        if question.options_history:
+            return get_all_options_from_history(question.options_history)
+        return question.options
 
     def get_quartiles(self, forecast: Forecast):
         question = forecast.question
@@ -406,6 +419,7 @@ class MyForecastSerializer(serializers.ModelSerializer):
             "centers",
             "interval_upper_bounds",
             "distribution_input",
+            "resilience",
         )
 
     def get_start_time(self, forecast: Forecast):
@@ -451,6 +465,10 @@ class ForecastWriteSerializer(serializers.ModelSerializer):
 
     distribution_input = serializers.JSONField(allow_null=True, required=False)
 
+    resilience = serializers.FloatField(
+        min_value=0.0, max_value=1.0, allow_null=True, required=False
+    )
+
     class Meta:
         model = Forecast
         fields = (
@@ -461,6 +479,7 @@ class ForecastWriteSerializer(serializers.ModelSerializer):
             "percentiles",
             "distribution_input",
             "end_time",
+            "resilience",
         )
 
     def binary_validation(self, probability_yes):
@@ -593,7 +612,16 @@ class ForecastWriteSerializer(serializers.ModelSerializer):
         question_id = data.get("question")
         if not question_id:
             raise serializers.ValidationError("question is required")
-        question = Question.objects.filter(id=question_id).first()
+
+        questions = Question.objects.filter(id=question_id)
+        # With a user in context, questions they can't view are treated exactly
+        # like missing ones, so their ids, types and options can't be probed
+        if "user" in self.context:
+            questions = questions.filter(
+                post__in=Post.objects.filter_permission(user=self.context["user"])
+            )
+
+        question = questions.first()
         if not question:
             raise serializers.ValidationError(
                 f"question with id {question_id} does not exist. "
@@ -682,6 +710,11 @@ def serialize_question(
         question, aggregate_forecasts, full_forecast_values, minimize
     )
     serialized_data["average_coverage"] = question_average_coverage
+    # Staff who asked to see shadow aggregations see them in place of the default
+    if shows_shadow_aggregations(current_user):
+        for method in SHADOW_AGGREGATION_METHODS:
+            if serialized_data["aggregations"].get(method, {}).get("history"):
+                serialized_data["default_aggregation_method"] = method
 
     if question_movement:
         if default_agg := serialized_data["aggregations"].get(
@@ -924,6 +957,60 @@ def validate_question_resolution(question: Question, resolution: str) -> str:
             f"Received {resolution}"
         )
     return str(resolution)
+
+
+def validate_question_resolution_bounds(
+    question: Question,
+    resolution: str,
+    lower_bound: str | None,
+    upper_bound: str | None,
+) -> tuple[str | None, str | None]:
+    """
+    `resolution` must already be validated. Returns the normalized bounds, or
+    (None, None) when neither is given.
+    """
+    if lower_bound in (None, "") and upper_bound in (None, ""):
+        return None, None
+    if lower_bound in (None, "") or upper_bound in (None, ""):
+        raise ValidationError("Provide both resolution bounds or neither.")
+    if question.type not in [
+        Question.QuestionType.NUMERIC,
+        Question.QuestionType.DATE,
+    ]:
+        raise ValidationError(
+            "Resolution bounds are only supported for numeric and date questions."
+        )
+    if resolution in UnsuccessfulResolutionType or resolution in [
+        "below_lower_bound",
+        "above_upper_bound",
+    ]:
+        raise ValidationError("Resolution bounds require a known resolution value.")
+
+    if question.type == Question.QuestionType.NUMERIC:
+        field = serializers.FloatField()
+    else:
+        field = serializers.DateTimeField()
+    lower_bound = str(field.run_validation(lower_bound))
+    upper_bound = str(field.run_validation(upper_bound))
+
+    value = string_location_to_scaled_location(resolution, question)
+    lower = string_location_to_scaled_location(lower_bound, question)
+    upper = string_location_to_scaled_location(upper_bound, question)
+    if not (question.range_min <= value <= question.range_max):
+        raise ValidationError(
+            "Resolution bounds require a resolution within the question's range."
+        )
+    if not (question.range_min <= lower and upper <= question.range_max):
+        raise ValidationError(
+            "Resolution bounds must be within the question's range "
+            f"[{question.range_min}, {question.range_max}]."
+        )
+    if not (lower <= value <= upper) or lower == upper:
+        raise ValidationError(
+            "Resolution bounds must satisfy lower <= resolution <= upper, "
+            "with lower < upper."
+        )
+    return lower_bound, upper_bound
 
 
 class OldForecastWriteSerializer(serializers.Serializer):

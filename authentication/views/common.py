@@ -6,7 +6,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status, serializers
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import (
+    api_view,
+    authentication_classes,
+    permission_classes,
+)
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
@@ -15,6 +19,7 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 from authentication.backends import AuthLoginBackend
 from authentication.jwt_session import (
+    credential_lock,
     refresh_tokens_with_grace_period,
     revoke_session,
     SessionAccessToken,
@@ -33,11 +38,13 @@ from authentication.services.common import (
     SignupInviteService,
     get_tokens_for_user,
 )
-from projects.models import ProjectUserPermission
-from projects.permissions import ObjectPermission
 from users.models import User
 from users.serializers import UserPrivateSerializer, validate_username
 from users.services.common import register_user_to_campaign, change_user_password
+from users.services.email_change import (
+    check_email_change_rollback,
+    rollback_email_change,
+)
 from utils.cloudflare import validate_turnstile_from_request
 
 logger = logging.getLogger(__name__)
@@ -82,7 +89,6 @@ def signup_api_view(request):
     username = serializer.validated_data["username"]
     password = serializer.validated_data["password"]
 
-    project = serializer.validated_data.get("add_to_project", None)
     campaign_key = serializer.validated_data.get("campaign_key", None)
     campaign_data = serializer.validated_data.get("campaign_data", None)
     redirect_url = serializer.validated_data.get("redirect_url", None)
@@ -101,9 +107,6 @@ def signup_api_view(request):
         # Activate user
         is_active = True
 
-    if project is not None and project.default_permission is None:
-        raise ValidationError("Cannot add user to a private project")
-
     with transaction.atomic():
         user = User.objects.create_user(
             username=username,
@@ -115,11 +118,6 @@ def signup_api_view(request):
             app_theme=app_theme,
             newsletter_optin=newsletter_optin,
         )
-
-        if campaign_key is None and project is not None:
-            ProjectUserPermission.objects.create(
-                user=user, project=project, permission=ObjectPermission.FORECASTER
-            )
 
         is_active = user.is_active
         tokens = None
@@ -133,7 +131,7 @@ def signup_api_view(request):
         send_activation_email(user, redirect_url)
 
     if campaign_key is not None:
-        register_user_to_campaign(user, campaign_key, campaign_data, project)
+        register_user_to_campaign(user, campaign_key, campaign_data)
 
     return Response(
         {
@@ -283,8 +281,9 @@ def api_key_api_view(request):
 @api_view(["POST"])
 def api_key_rotate_api_view(request):
     """Create or rotate the API key for the authenticated user."""
-    ApiKey.objects.filter(user=request.user).delete()
-    api_key = ApiKey.objects.create(user=request.user)
+    with credential_lock(request.user):
+        ApiKey.objects.filter(user=request.user).delete()
+        api_key = ApiKey.objects.create(user=request.user)
 
     return Response({"key": api_key.key}, status=status.HTTP_201_CREATED)
 
@@ -330,3 +329,20 @@ def logout_api_view(request):
                 revoke_session(session_id)
 
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["GET", "POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def email_change_rollback_api_view(request):
+    if request.method == "GET":
+        target = check_email_change_rollback(request.query_params.get("token", ""))
+        return Response({"old_email": target.old_email, "new_email": target.new_email})
+
+    token = serializers.CharField().run_validation(request.data.get("token"))
+    password = serializers.CharField().run_validation(request.data.get("password"))
+    user = rollback_email_change(token, password)
+
+    return Response(
+        {"tokens": get_tokens_for_user(user), "user": UserPrivateSerializer(user).data}
+    )

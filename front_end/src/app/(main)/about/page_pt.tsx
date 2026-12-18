@@ -710,10 +710,10 @@ export default function AboutPage() {
                 />
               </div>
               <h3 className="mb-1 mt-6 text-xl font-bold leading-tight text-blue-900 dark:text-blue-100">
-                Molly HickmanTradução
+                Molly Hickman
               </h3>
               <p className="my-1 text-base leading-tight text-blue-700 dark:text-blue-500">
-                Gerente de Produtos Técnicos
+                Gerente Sênior, Parcerias de Previsão
               </p>
             </button>
             <button className="group flex flex-col items-center justify-start rounded-lg px-5 py-4 hover:bg-gray-0 hover:shadow-lg focus-visible:bg-gray-0 active:shadow-md hover:dark:bg-gray-900 focus-visible:dark:bg-gray-900">

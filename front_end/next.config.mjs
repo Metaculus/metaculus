@@ -1,9 +1,10 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 
 import { buildMarkdownRewrites } from "./src/agent_markdown/routes.mjs";
 
 const withNextIntl = createNextIntlPlugin();
+const integrationBuild = process.env.PLAYWRIGHT_BUILD === "1";
 
 const AWS_STORAGE_BUCKET_NAME = process.env.AWS_STORAGE_BUCKET_NAME;
 const AWS_S3_CUSTOM_DOMAIN = process.env.AWS_S3_CUSTOM_DOMAIN;
@@ -11,7 +12,9 @@ const AWS_S3_CUSTOM_DOMAIN = process.env.AWS_S3_CUSTOM_DOMAIN;
 /** @type {import("next").NextConfig} */
 const nextConfig = {
   trailingSlash: true,
-  productionBrowserSourceMaps: true,
+  productionBrowserSourceMaps: !integrationBuild,
+  // Frontend Checks runs next typegen and tsc in parallel with the integration job.
+  typescript: { ignoreBuildErrors: integrationBuild },
   env: {
     // Do not add anything here. Buildtime environment variables are deprecated
   },
@@ -20,7 +23,7 @@ const nextConfig = {
       dynamic: 30,
       static: 180,
     },
-    serverSourceMaps: true,
+    serverSourceMaps: !integrationBuild,
     serverActions: {
       bodySizeLimit: "3mb", // match GIF size limit on the server
     },
@@ -71,8 +74,23 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: "/aib/minibench/",
+        destination: "/futureeval/minibench/",
+        permanent: true,
+      },
+      {
+        source: "/aib/contest-rules/",
+        destination: "/notebooks/28751/futureeval-competition-rules/",
+        permanent: true,
+      },
+      {
         source: "/pro-forecasters",
         destination: "/services/pro-forecasters/",
+        permanent: true,
+      },
+      {
+        source: "/security.txt",
+        destination: "/.well-known/security.txt",
         permanent: true,
       },
     ];

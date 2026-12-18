@@ -9,11 +9,14 @@ from freezegun import freeze_time
 from rest_framework.reverse import reverse
 
 from posts.models import Post
+from projects.models import Project
 from questions.models import Forecast, Question, UserForecastNotification
+from questions.serializers.common import QuestionSerializer
 from questions.types import OptionsHistoryType
 from questions.tasks import check_and_schedule_forecast_widrawal_due_notifications
 from tests.unit.test_posts.conftest import *  # noqa
 from tests.unit.test_posts.factories import factory_post
+from tests.unit.test_projects.factories import factory_project
 from tests.unit.test_questions.conftest import *  # noqa
 from tests.unit.test_questions.factories import create_question
 from tests.unit.test_users.factories import factory_user
@@ -415,6 +418,69 @@ class TestQuestionForecast:
         assert response.status_code == status_code
 
 
+class TestForecastHiddenQuestions:
+    url = reverse("create-forecast")
+
+    @pytest.mark.parametrize(
+        "props",
+        [
+            {"probability_yes": 0.5},
+            # Would reveal the question type and options if validated as visible
+            {"probability_yes_per_category": {"x": 0.5, "y": 0.5}},
+            {"probability_yes_per_category": {"a": 0.25, "b": 0.75}},
+        ],
+    )
+    def test_hidden_question_looks_missing(self, user1_client, props):
+        hidden = create_question(
+            question_type=Question.QuestionType.MULTIPLE_CHOICE,
+            options=["a", "b"],
+            options_history=[("0001-01-01T00:00:00", ["a", "b"])],
+            open_time=datetime(2000, 1, 1, tzinfo=dt_timezone.utc),
+            scheduled_close_time=datetime(3000, 1, 1, tzinfo=dt_timezone.utc),
+        )
+        factory_post(
+            question=hidden,
+            default_project=factory_project(
+                type=Project.ProjectTypes.TOURNAMENT, default_permission=None
+            ),
+        )
+        missing_id = hidden.id + 1000
+
+        bodies = []
+        for question_id in (hidden.id, missing_id):
+            response = user1_client.post(
+                self.url,
+                data=json.dumps([{"question": question_id, **props}]),
+                content_type="application/json",
+            )
+            assert response.status_code == 400
+            bodies.append(response.content.decode().replace(str(question_id), "<id>"))
+
+        assert bodies[0] == bodies[1]
+        assert not Forecast.objects.filter(question=hidden).exists()
+
+    def test_withdraw_hidden_question_looks_missing(self, user1_client):
+        hidden = create_question(question_type=Question.QuestionType.BINARY)
+        factory_post(
+            question=hidden,
+            default_project=factory_project(
+                type=Project.ProjectTypes.TOURNAMENT, default_permission=None
+            ),
+        )
+
+        bodies = []
+        for question_id in (hidden.id, hidden.id + 1000):
+            response = user1_client.post(
+                reverse("create-withdraw"),
+                data=json.dumps([{"question": question_id}]),
+                content_type="application/json",
+            )
+            assert response.status_code == 400
+            bodies.append(response.content.decode().replace(str(question_id), "<id>"))
+
+        assert bodies[0] == bodies[1]
+
+
 class TestApiForecastingRestriction:
     forecast_url = reverse("create-forecast")
     withdraw_url = reverse("create-withdraw")
@@ -684,6 +750,148 @@ class TestQuestionResolve:
             content_type="application/json",
         )
         assert response.status_code == status_code
+
+    NUMERIC = {
+        "type": Question.QuestionType.NUMERIC,
+        "range_min": 0,
+        "range_max": 100,
+        "open_lower_bound": False,
+        "open_upper_bound": False,
+    }
+
+    @pytest.mark.parametrize(
+        "status_code, q_props, resolution, lower, upper",
+        [
+            (200, NUMERIC, "5", "4.5", "5.5"),
+            (200, NUMERIC, "0", "0", "0.5"),  # bounds may sit on the range ends
+            (200, NUMERIC, "100", "99.5", "100"),
+            (400, NUMERIC, "0", "-0.5", "0.5"),  # bounds outside the range
+            (400, NUMERIC, "100", "99.5", "100.5"),
+            (  # open bounds don't widen the allowed range
+                400,
+                {**NUMERIC, "open_upper_bound": True},
+                "100",
+                "99.5",
+                "100.5",
+            ),
+            (200, NUMERIC, "5", "5", "6"),  # resolution may sit on a bound
+            (400, NUMERIC, "5", "4.5", None),  # only one bound
+            (400, NUMERIC, "5", "5.5", "6.5"),  # resolution outside the bounds
+            (400, NUMERIC, "5", "5", "5"),  # zero width
+            (400, NUMERIC, "0", "-1", "0"),  # no overlap with the range
+            (400, NUMERIC, "5", "abc", "6"),
+            (400, NUMERIC, "annulled", "4.5", "5.5"),
+            (
+                400,
+                {**NUMERIC, "open_upper_bound": True},
+                "above_upper_bound",
+                "100",
+                "101",
+            ),
+            (  # outside the range, through an open bound
+                400,
+                {**NUMERIC, "open_upper_bound": True},
+                "105",
+                "104.5",
+                "105.5",
+            ),
+            (
+                400,
+                {**NUMERIC, "type": Question.QuestionType.DISCRETE},
+                "5",
+                "4.5",
+                "5.5",
+            ),
+            (
+                200,
+                {
+                    "type": Question.QuestionType.DATE,
+                    "range_min": datetime(
+                        2020, 1, 1, tzinfo=dt_timezone.utc
+                    ).timestamp(),
+                    "range_max": datetime(
+                        2025, 1, 1, tzinfo=dt_timezone.utc
+                    ).timestamp(),
+                    "open_lower_bound": False,
+                    "open_upper_bound": False,
+                },
+                "2021-03-15T00:00:00Z",
+                "2021-03-01T00:00:00Z",
+                "2021-04-01T00:00:00Z",
+            ),
+        ],
+    )
+    def test_resolve_with_bounds(
+        self,
+        post_numeric_public,
+        user_admin_client,
+        status_code,
+        q_props,
+        resolution,
+        lower,
+        upper,
+    ):
+        question = post_numeric_public.question
+        for key, value in q_props.items():
+            setattr(question, key, value)
+        question.save()
+        url = reverse("question-resolve", args=[question.id])
+        payload = {
+            "resolution": resolution,
+            "actual_resolve_time": datetime.max.strftime("%Y-%m-%dT%H:%M:%S"),
+            "resolution_lower_bound": lower,
+            "resolution_upper_bound": upper,
+        }
+        response = user_admin_client.post(
+            url, data=json.dumps(payload), content_type="application/json"
+        )
+        assert response.status_code == status_code
+        question.refresh_from_db()
+        if status_code == 200:
+            assert question.resolution_lower_bound is not None
+            assert question.resolution_upper_bound is not None
+        else:
+            assert question.resolution is None
+            assert question.resolution_lower_bound is None
+
+    def test_bounds_in_api_and_cleared_on_unresolve(
+        self, post_numeric_public, user_admin_client
+    ):
+        question = post_numeric_public.question
+        for key, value in self.NUMERIC.items():
+            setattr(question, key, value)
+        question.save()
+        response = user_admin_client.post(
+            reverse("question-resolve", args=[question.id]),
+            data=json.dumps(
+                {
+                    "resolution": "5",
+                    "actual_resolve_time": datetime.max.strftime("%Y-%m-%dT%H:%M:%S"),
+                    "resolution_lower_bound": "4.5",
+                    "resolution_upper_bound": "5.5",
+                }
+            ),
+            content_type="application/json",
+        )
+        assert response.status_code == 200
+        question.refresh_from_db()
+        assert question.resolution == "5.0"
+        assert question.resolution_lower_bound == "4.5"
+        assert question.resolution_upper_bound == "5.5"
+
+        data = QuestionSerializer(question).data
+        assert data["resolution"] == "5.0"
+        assert data["resolution_lower_bound"] == "4.5"
+        assert data["resolution_upper_bound"] == "5.5"
+
+        response = user_admin_client.post(
+            reverse("question-unresolve", args=[question.id])
+        )
+        assert response.status_code == 200
+        question.refresh_from_db()
+        assert question.resolution is None
+        assert question.resolution_lower_bound is None
+        assert question.resolution_upper_bound is None
 
 
 class TestQuestionForecastAutoWithdrawal:

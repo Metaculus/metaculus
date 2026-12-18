@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Prefetch, Q
 from django.views.decorators.cache import cache_page
 import numpy as np
 from rest_framework import status, serializers
@@ -15,6 +15,7 @@ from projects.models import Project
 from projects.permissions import ObjectPermission
 from projects.services.common import get_site_main_project
 from projects.views import get_projects_qs, get_project_permission_for_user
+from questions.types import SHADOW_AGGREGATION_METHODS
 from scoring.constants import LeaderboardScoreTypes
 from scoring.models import (
     Leaderboard,
@@ -30,7 +31,23 @@ from scoring.serializers import (
 )
 from scoring.utils import get_contributions, update_project_leaderboard
 from users.models import User
+from users.serializers import BaseUserSerializer
 from scoring.utils import get_cached_metaculus_stats
+
+
+def prefetch_public_user() -> Prefetch:
+    return Prefetch("user", queryset=User.objects.only(*BaseUserSerializer.Meta.fields))
+
+
+def show_shadow_entries_to_staff(entries, user) -> None:
+    """Staff see shadow aggregation (reputation_weighted) entries like the CP:
+    visible but unranked. They're stored EXCLUDE so nobody else does. Temporary,
+    like the staff shadow aggregation view; remove with it."""
+    if not (user and user.is_staff):
+        return
+    for entry in entries:
+        if entry.aggregation_method in SHADOW_AGGREGATION_METHODS:
+            entry.exclusion_status = ExclusionStatuses.EXCLUDE_AND_SHOW
 
 
 @api_view(["GET"])
@@ -70,7 +87,9 @@ def global_leaderboard_view(
     leaderboard_data = LeaderboardSerializer(leaderboard).data
 
     user = request.user
-    entries = leaderboard.entries.select_related("user").order_by("rank", "-score")
+    entries = leaderboard.entries.prefetch_related(prefetch_public_user()).order_by(
+        "rank", "-score"
+    )
     if leaderboard.score_type != LeaderboardScoreTypes.MANUAL:
         entries = entries.filter(
             Q(medal__isnull=False)
@@ -86,6 +105,12 @@ def global_leaderboard_view(
                 )
             )
             | (Q(user_id=user.id) if user.is_authenticated else Q())
+            # staff also get shadow aggregation entries, wherever they rank
+            | (
+                Q(aggregation_method__in=SHADOW_AGGREGATION_METHODS)
+                if user.is_staff
+                else Q()
+            )
         )
 
     if not user.is_staff:
@@ -93,6 +118,8 @@ def global_leaderboard_view(
             exclusion_status__lte=ExclusionStatuses.EXCLUDE_AND_SHOW_IN_ADVANCED
         )
 
+    entries = list(entries)
+    show_shadow_entries_to_staff(entries, user)
     leaderboard_data["entries"] = LeaderboardEntrySerializer(entries, many=True).data
     # add user entry
     for entry in entries:
@@ -152,7 +179,7 @@ def project_leaderboard_view(
         entries = (
             LeaderboardEntry.objects.filter(leaderboard__in=leaderboards)
             .order_by("rank", "-score")
-            .select_related("user")
+            .prefetch_related(prefetch_public_user())
         )
     else:
         entries = LeaderboardEntry.objects.none()
@@ -162,6 +189,8 @@ def project_leaderboard_view(
         | (Q(user_id=user.id) if user else Q())
     )
 
+    entries = list(entries)
+    show_shadow_entries_to_staff(entries, user)
     entries_map = defaultdict(list)
     user_entry_map = dict()
     for entry in entries:
@@ -193,7 +222,7 @@ def update_project_leaderboard_api_view(request: Request, project_id: int):
         allow_null=True, required=False
     ).run_validation(request.data.get("leaderboard_id"))
     leaderboard = (
-        get_object_or_404(Leaderboard.objects.all(), pk=leaderboard_id)
+        get_object_or_404(Leaderboard.objects.filter(project=obj), pk=leaderboard_id)
         if leaderboard_id
         else None
     )
@@ -263,11 +292,15 @@ def user_medals(
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    entries_with_medals = LeaderboardEntry.objects.filter(
-        user_id=user_id,
-        medal__isnull=False,
-        leaderboard__project__default_permission=ObjectPermission.FORECASTER,
-    ).select_related("leaderboard__project", "user")
+    entries_with_medals = (
+        LeaderboardEntry.objects.filter(
+            user_id=user_id,
+            medal__isnull=False,
+            leaderboard__project__default_permission=ObjectPermission.FORECASTER,
+        )
+        .select_related("leaderboard__project")
+        .prefetch_related(prefetch_public_user())
+    )
 
     # Fetch counts of non-excluded entries for each leaderboard and create a mapping
     leaderboard_entries_mapping = {

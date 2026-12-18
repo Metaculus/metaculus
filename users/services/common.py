@@ -3,8 +3,6 @@ from datetime import timedelta
 import requests
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
-from django.contrib.auth.tokens import PasswordResetTokenGenerator
-from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 from django.db import transaction, IntegrityError
 from django.db.models import Case, IntegerField, Q, QuerySet, When
 from django.shortcuts import get_object_or_404
@@ -12,10 +10,11 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from social_django.models import UserSocialAuth
 
-from authentication.jwt_session import revoke_all_user_tokens
+from authentication.jwt_session import credential_lock, revoke_all_user_tokens
 from authentication.models import ApiKey
-from comments.models import Comment
+from comments.models import Comment, KeyFactor
 from comments.services.common import soft_delete_comment
+from comments.services.key_factors.deletion import delete_key_factors
 from notifications.constants import MailingTags
 from posts.models import Post
 from posts.services.common import get_post_permission_for_user
@@ -23,13 +22,15 @@ from posts.services.subscriptions import (
     disable_global_cp_reminders,
     enable_global_cp_reminders,
 )
-from projects.models import Project, ProjectUserPermission
+from projects.models import ProjectUserPermission
 from projects.permissions import ObjectPermission
 from users.models import User, UserCampaignRegistration
 from users.serializers import UserPrivateSerializer
+from users.services.spam_detection import (
+    send_bot_deactivation_email,
+    send_deactivation_email,
+)
 from utils.cache import cached_singleton
-from utils.email import send_account_email_with_template
-from utils.frontend import build_frontend_email_change_url
 
 
 @cached_singleton(timeout=60 * 60)
@@ -182,11 +183,11 @@ def change_user_password(user: User, new_password: str) -> None:
     Change user's password and revoke all existing tokens.
     """
     validate_password(new_password, user=user)
-
     user.set_password(new_password)
-    user.save()
 
-    revoke_all_user_tokens(user)
+    with credential_lock(user):
+        user.save(update_fields=["password"])
+        revoke_all_user_tokens(user)
 
 
 def user_unsubscribe_tags(user: User, tags: list[str]) -> None:
@@ -204,99 +205,11 @@ def user_unsubscribe_tags(user: User, tags: list[str]) -> None:
     user.unsubscribed_mailing_tags = tags
 
 
-class EmailChangeTokenGenerator(PasswordResetTokenGenerator):
-    """
-    Token generator for email change that:
-    1. Stores the new email in the token (Django's generator can't do this)
-    2. Inherits invalidation behavior from PasswordResetTokenGenerator
-       (invalidates on password change, email change, login)
-    """
-
-    key_salt = "users.services.common.EmailChangeTokenGenerator"
-
-    def __init__(self):
-        super().__init__()
-        self.signer = TimestampSigner()
-
-    def make_token(self, user: User, new_email: str) -> str:
-        """Generate a token that includes the new email."""
-        # Use Django's token as the validation component
-        validation_token = super().make_token(user)
-        # Combine with new_email in a signed payload
-        payload = f"{user.id}:{new_email}:{validation_token}"
-        return self.signer.sign(payload)
-
-    def check_token(self, user: User, token: str, max_age: int = 3600) -> str | None:
-        """
-        Validate token and return new_email if valid, None otherwise.
-        """
-        try:
-            payload = self.signer.unsign(token, max_age=max_age)
-            user_id, new_email, validation_token = payload.split(":", 2)
-
-            if int(user_id) != user.pk:
-                return None
-
-            # Use Django's validation (checks password, last_login, email)
-            if not super().check_token(user, validation_token):
-                return None
-
-            return new_email
-        except (BadSignature, SignatureExpired, ValueError):
-            return None
-
-
-def generate_email_change_token(user: User, new_email: str):
-    if User.objects.filter(email__iexact=new_email).exists():
-        raise ValidationError("The email is already in use")
-
-    return EmailChangeTokenGenerator().make_token(user, new_email)
-
-
-def change_email_from_token(user: User, token: str):
-    new_email = EmailChangeTokenGenerator().check_token(user, token)
-    if new_email is None:
-        raise ValidationError("Invalid or expired token")
-
-    if User.objects.filter(email__iexact=new_email).exists():
-        raise ValidationError("The email is already in use")
-
-    user.email = new_email
-    user.save()
-
-    revoke_all_user_tokens(user)
-
-
-def send_email_change_confirmation_email(user: User, new_email: str):
-    confirmation_token = generate_email_change_token(user, new_email)
-    reset_link = build_frontend_email_change_url(confirmation_token)
-
-    send_account_email_with_template(
-        user.email,
-        "Metaculus Account Email Change",
-        "emails/change_email_confirm.html",
-        context={
-            "username": user.username,
-            "new_email": new_email,
-            "reset_link": reset_link,
-        },
-    )
-
-
-def register_user_to_campaign(
-    user: User, campaign_key: str, campaign_data: dict, project: Project
-):
+def register_user_to_campaign(user: User, campaign_key: str, campaign_data: dict):
     try:
         UserCampaignRegistration.objects.create(
             user=user, key=campaign_key, details=campaign_data
         )
-        if project is not None:
-            if project.default_permission is None:
-                raise ValidationError("Cannot add user to a private project")
-
-            ProjectUserPermission.objects.create(
-                user=user, project=project, permission=ObjectPermission.FORECASTER
-            )
 
         if settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR is not None:
             [key, url] = settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR.split(
@@ -340,6 +253,25 @@ def mark_user_as_spam(user: User) -> None:
 
 
 @transaction.atomic
+def deactivate_spam_profile(profile: User, rejected_data: dict) -> None:
+    """
+    Deactivates a profile whose update was rejected as spam, keeping the rejected
+    bio and website so staff can review the flag.
+    """
+    profile.bio = rejected_data.get("bio", profile.bio)
+    profile.website = rejected_data.get("website", profile.website)
+    mark_user_as_spam(profile)
+
+    owner = profile.bot_owner
+    if owner:
+        transaction.on_commit(
+            lambda: send_bot_deactivation_email(owner.email, profile.username)
+        )
+    else:
+        transaction.on_commit(lambda: send_deactivation_email(profile.email))
+
+
+@transaction.atomic
 def clean_user_data_delete(user: User) -> None:
     # Update User object
     user.is_active = False
@@ -370,7 +302,9 @@ def clean_user_data_delete(user: User) -> None:
     user.save()
 
     # Comments
-    user.comment_set.filter(is_private=True).delete()
+    private_comments = user.comment_set.filter(is_private=True)
+    delete_key_factors(KeyFactor.objects.filter(comment__in=private_comments))
+    private_comments.delete()
     # don't touch public comments
 
     # Token
@@ -380,6 +314,9 @@ def clean_user_data_delete(user: User) -> None:
     UserSocialAuth.objects.filter(user=user).delete()
 
     def hard_delete_post(post: Post):
+        delete_key_factors(
+            KeyFactor.objects.filter(Q(comment__on_post=post) | Q(question__post=post))
+        )
         if question := post.question:
             question.delete()
         if group_of_questions := post.group_of_questions:

@@ -183,7 +183,9 @@ def notify_post_cp_change(post: Post):
                 question=question,
                 method=question.default_aggregation_method,
                 start_time__gte=question.cp_reveal_time or question.created_at,
-            ).order_by("start_time")
+            )
+            .defer("forecast_values", "histogram", "means")
+            .order_by("start_time")
         )
         for question in questions
     }

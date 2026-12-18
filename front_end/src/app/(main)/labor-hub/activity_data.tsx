@@ -373,4 +373,70 @@ export const RAW_ACTIVITY_MONITOR_DATA: RawActivityMonitorEntry[] = [
       </>
     ),
   },
+  {
+    date: "2026-09-30",
+    type: "news",
+    content: (
+      <>
+        California passes a series of AI laws affecting workers. -{" "}
+        <a
+          href="https://www.gov.ca.gov/2026/09/30/californias-nation-leading-ai-framework-just-got-stronger-governor-newsom-signs-more-first-in-the-nation-worker-protections-and-more/"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          Office of Governor Gavin Newsom
+        </a>
+      </>
+    ),
+  },
+  {
+    date: "2026-11-16",
+    type: "news",
+    content: (
+      <>
+        California sues OpenAI over the Hugging Face security incident. -{" "}
+        <a
+          href="https://oag.ca.gov/news/press-releases/it%E2%80%99s-golden-state-not-wild-west-attorney-general-bonta-sues-openai-over"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          California Attorney General
+        </a>
+      </>
+    ),
+  },
+  {
+    date: "2026-11-18",
+    type: "news",
+    content: (
+      <>
+        Google releases Gemini 4 Neon, targeting coding agents, knowledge work,
+        and scientific workflows. -{" "}
+        <a
+          href="https://deepmind.google/models/model-cards/gemini-4-neon/"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          Google DeepMind
+        </a>
+      </>
+    ),
+  },
+  {
+    date: "2026-11-21",
+    type: "news",
+    content: (
+      <>
+        A researcher at Anthropic claims to have solved the Riemann hypothesis,
+        confirmed by independent mathematicians. -{" "}
+        <a
+          href="https://www.theguardian.com/technology/2026/nov/21/anthropic-riemann-hypothesis-solved-claude-ai"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          The Guardian
+        </a>
+      </>
+    ),
+  },
 ];

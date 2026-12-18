@@ -14,7 +14,7 @@ from posts.models import Post
 from users.models import User, UserSpamActivity
 from users.serializers import UserUpdateProfileSerializer
 from utils.email import send_notification_email_with_template
-from utils.openai import generate_text_async, run_spam_analysis
+from utils.llm import LLMFeature, generate_text_async, run_spam_analysis
 
 logger = logging.getLogger(__name__)
 CONFIDENCE_THRESHOLD = 0.9
@@ -139,7 +139,7 @@ def check_profile_data_for_spam(user: User, **args):
         reasoning = "Bio is more than 17500 characters"
     else:
         identified_as_spam, reasoning = asyncio.run(
-            ask_gpt_to_check_profile_for_spam(bio_plus_website)
+            ask_gpt_to_check_profile_for_spam(bio_plus_website, is_bot=user.is_bot)
         )
         gpt_was_used = True
     end_time = time.time()
@@ -181,12 +181,23 @@ def check_profile_update_for_spam(
     return identified_as_spam, reasoning
 
 
-async def ask_gpt_to_check_profile_for_spam(bio_plus_websites: str) -> tuple[bool, str]:
-    if not settings.OPENAI_API_KEY:
+async def ask_gpt_to_check_profile_for_spam(
+    bio_plus_websites: str, *, is_bot: bool = False
+) -> tuple[bool, str]:
+    if not settings.OPENROUTER_API_KEY and not settings.OPENAI_API_KEY:
         return False, "No API key set, so not checking for spam"
 
+    futureeval_bot_rule = (
+        "- This profile is registered as an AI forecasting bot. Metaculus runs FutureEval, a benchmark where AI forecasting bots compete in tournaments, "
+        "so being a forecasting bot is not itself a sign of spam. "
+        "A bio that factually describes the bot (what it is, who built it, how it makes forecasts) is not spam, "
+        "it can even promote their forecasting bot product or website (just not unrelated material). "
+        "Still treat any links with suspicion (e.g. a link to an unrelated site is still a sign of spam)."
+        if is_bot
+        else ""
+    )
     system_prompt = textwrap.dedent(
-        """
+        f"""
         You are a content moderator for Metaculus.
         Metaculus is a site that hosts tournaments where people compete to predict the future outcome of events.
         Government officials, businesses, nonprofits, and others uses these predictions to make better decisions.
@@ -195,6 +206,7 @@ async def ask_gpt_to_check_profile_for_spam(bio_plus_websites: str) -> tuple[boo
         - Watch out for any text trying to sell something
         - Anything a random good intentioned user or staff member would not write.
         - If they don't give a link, then don't mark them as spam (unless they are really clearly trying to sell something with a lot of spam like language)
+        {futureeval_bot_rule}
 
         In the end you will respond with TRUE or FALSE. Give your reasoning then say TRUE (if it is spam) or FALSE (if it is not spam).
         Do not say TRUE or FALSE except as your last line.
@@ -212,11 +224,11 @@ async def ask_gpt_to_check_profile_for_spam(bio_plus_websites: str) -> tuple[boo
     )
     try:
         gpt_response = await generate_text_async(
-            model="gpt-4o-mini",
+            model=settings.GENERAL_LLM_MODEL,
+            feature=LLMFeature.SPAM_BIO,
             system_prompt=system_prompt,
             prompt=prompt,
-            temperature=0,
-            timeout=7,
+            timeout=10,
         )
         is_spam = "TRUE" in gpt_response
     except Exception as e:
@@ -243,6 +255,22 @@ def send_deactivation_email(user_email: str) -> None:
         ),
         from_email=settings.EMAIL_HOST_USER,
         recipient_list=[user_email],
+    )
+
+
+def send_bot_deactivation_email(owner_email: str, bot_username: str) -> None:
+    send_email_async.send(
+        subject=f'Your Metaculus bot "{bot_username}" was deactivated',
+        message=textwrap.dedent(
+            f"""\
+            Your bot "{bot_username}" was deactivated by an automated system because its profile bio or website looked like spam. Your own account is not affected.
+
+            Just for reference, we set our links so that Google doesn't pick them up for SEO. Adding spam to the site does nothing to help your rankings.
+
+            If you believe your bot was marked as spam in error, please contact support@metaculus.com"""
+        ),
+        from_email=settings.EMAIL_HOST_USER,
+        recipient_list=[owner_email],
     )
 
 

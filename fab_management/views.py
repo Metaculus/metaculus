@@ -3,9 +3,9 @@ import traceback
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render
-from django.utils import timezone
 
-from comments.models import Comment
+from comments.services.common import get_publishable_bot_private_comments
+from comments.tasks import job_publish_bot_private_comments
 from projects.models import Project
 
 from .utils import submit_questions
@@ -59,16 +59,11 @@ def fab_management_view(request):
                     )
                 case "publish_comments":
                     tournament = Project.objects.get(pk=tournament_id)
-                    now = timezone.now()
-                    count = Comment.objects.filter(
-                        on_post__default_project=tournament,
-                        author__is_bot=True,
-                        on_post__question__cp_reveal_time__lt=now,
-                        is_private=True,
-                    ).update(is_private=False)
+                    count = get_publishable_bot_private_comments(tournament).count()
+                    job_publish_bot_private_comments.send(tournament.id)
                     messages.info(
                         request,
-                        f"Published {count} bot (🤖) private notes from questions with CP visible",
+                        f"Publishing {count} bot (🤖) private notes from questions with CP visible in the background",
                     )
 
         except Exception as e:

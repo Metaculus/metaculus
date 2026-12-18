@@ -18,6 +18,7 @@ from questions.models import Question
 from users.models import User
 from utils.cache import cache_per_object, cached_singleton
 from utils.dtypes import generate_map_from_list
+from utils.translation import defer_unused_translations
 
 
 def get_projects_qs(
@@ -123,9 +124,11 @@ def get_projects_for_posts(
     # Fetching projects available for the given user
     available_projects_map = {
         obj.id: obj
-        for obj in Project.objects.filter(id__in=[x.project_id for x in post_projects])
-        .filter_permission(user=user)
-        .select_related("primary_leaderboard")
+        for obj in defer_unused_translations(
+            Project.objects.filter(id__in=[x.project_id for x in post_projects])
+            .filter_permission(user=user)
+            .select_related("primary_leaderboard")
+        )
     }
 
     post_projects_map = defaultdict(list)
@@ -206,7 +209,12 @@ def get_questions_by_project(
     }
 
 
-def _calculate_timeline_data(project: Project, questions: Iterable[Question]) -> dict:
+def _calculate_timeline_data(
+    questions: Iterable[Question],
+    *,
+    close_date: datetime | None,
+    forecasting_end_date: datetime | None,
+) -> dict:
     all_questions_resolved = True
     all_questions_closed = True
 
@@ -214,8 +222,8 @@ def _calculate_timeline_data(project: Project, questions: Iterable[Question]) ->
     actual_resolve_times = []
     scheduled_resolve_times = []
 
-    project_close_date = project.close_date or make_aware(datetime.max)
-    project_forecasting_end_date = project.forecasting_end_date or project_close_date
+    project_close_date = close_date or make_aware(datetime.max)
+    project_forecasting_end_date = forecasting_end_date or project_close_date
 
     for question in questions:
         if all_questions_resolved:
@@ -258,25 +266,16 @@ def _calculate_timeline_data(project: Project, questions: Iterable[Question]) ->
     }
 
 
-def get_project_timeline_data(project: Project):
-    questions = Question.objects.filter(
-        post_id__in=list(
-            Post.objects.filter_projects(project)
-            .filter(curation_status=Post.CurationStatus.APPROVED)
-            .values_list("id", flat=True)
-        )
-    )
-
-    return _calculate_timeline_data(project, questions)
-
-
 @cache_per_object(timeout=60 * 15)
 def get_timeline_data_for_projects(project_ids: list[int]) -> dict[int, dict]:
-    projects = Project.objects.in_bulk(project_ids)
+    project_dates = Project.objects.filter(id__in=project_ids).values_list(
+        "id", "close_date", "forecasting_end_date"
+    )
 
     question_qs = Question.objects.only(
         "id",
         "post_id",
+        "open_time",  # read by Question.get_spot_scoring_time()
         "cp_reveal_time",
         "spot_scoring_time",
         "actual_resolve_time",
@@ -289,8 +288,12 @@ def get_timeline_data_for_projects(project_ids: list[int]) -> dict[int, dict]:
     )
 
     return {
-        pid: _calculate_timeline_data(project, questions_by_project.get(pid, []))
-        for pid, project in projects.items()
+        pid: _calculate_timeline_data(
+            questions_by_project.get(pid, []),
+            close_date=close_date,
+            forecasting_end_date=forecasting_end_date,
+        )
+        for pid, close_date, forecasting_end_date in project_dates
     }
 
 

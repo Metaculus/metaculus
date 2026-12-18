@@ -1,5 +1,5 @@
-FROM node:24-bookworm-slim AS node
-FROM oven/bun:1.3 AS bun
+FROM node:24.24.0-bookworm-slim AS node
+FROM oven/bun:1.4.5 AS bun
 
 FROM python:3.12-slim-bookworm AS base
 
@@ -7,7 +7,7 @@ FROM python:3.12-slim-bookworm AS base
 COPY --from=node /usr/local/bin/node /usr/local/bin/
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/
 
-ARG NGINX_MIN_VERSION=1.30.1
+ARG NGINX_MIN_VERSION=1.30.7
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -35,6 +35,7 @@ FROM base AS frontend_deps
 WORKDIR /app/front_end
 
 COPY front_end/package.json front_end/bun.lock ./
+COPY front_end/patches ./patches
 ENV NODE_ENV=production
 RUN bun install --frozen-lockfile
 

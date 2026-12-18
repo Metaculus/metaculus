@@ -24,6 +24,7 @@ from comments.serializers.common import (
     serialize_comments_of_the_week_many,
 )
 from comments.services.common import (
+    check_can_act_on_comment,
     get_comment_permission_for_user,
     set_comment_excluded_from_week_top,
     create_comment,
@@ -34,11 +35,15 @@ from comments.services.common import (
     update_comment,
     vote_comment,
     toggle_cmm,
+    get_publishable_bot_private_comments,
 )
 from comments.services.feed import get_comments_feed
 from comments.services.text_archive import get_full_text
+from comments.tasks import job_publish_bot_private_comments
 from notifications.services import send_comment_report_notification_to_staff
+from posts.models import Post
 from posts.services.common import get_post_permission_for_user
+from projects.models import Project
 from projects.permissions import ObjectPermission
 from users.models import User
 from utils.paginator import LimitOffsetPagination, CountlessLimitOffsetPagination
@@ -104,7 +109,7 @@ def comments_list_api_view(request: Request):
         if use_root_comments_pagination
         else CountlessLimitOffsetPagination()
     )
-    paginated_comments = paginator.paginate_queryset(comments, request)
+    paginated_comments = paginator.paginate_queryset(comments.only("pk"), request)
 
     data = serialize_comment_many(
         paginated_comments, request.user, with_key_factors=True, request=request
@@ -129,7 +134,8 @@ def comment_delete_api_view(request: Request, pk: int):
 @transaction.atomic
 def comment_create_api_view(request: Request):
     user: User = request.user
-    serializer = CommentWriteSerializer(data=request.data)
+    # Posts and parent comments the user can't view fail like missing ones
+    serializer = CommentWriteSerializer(data=request.data, context={"user": user})
     serializer.is_valid(raise_exception=True)
 
     new_comment = perform_create_comment(user=user, **serializer.validated_data)
@@ -182,8 +188,7 @@ def comment_vote_api_view(request: Request, pk: int):
     comment = get_object_or_404(Comment, pk=pk)
     user: User = request.user
 
-    permission = get_post_permission_for_user(comment.on_post, user=user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, user)
 
     if comment.author_id == user.id:
         raise ValidationError("You can not vote your own comment.")
@@ -203,8 +208,7 @@ def comment_toggle_cmm_view(request, pk=int):
     enabled = request.data.get("enabled", False)
     comment = get_object_or_404(Comment, pk=pk)
 
-    permission = get_post_permission_for_user(comment.on_post, user=request.user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, request.user)
 
     result = toggle_cmm(comment, request.user, enabled)
 
@@ -220,10 +224,8 @@ def comment_toggle_cmm_view(request, pk=int):
 @api_view(["POST"])
 def comment_report_api_view(request, pk=int):
     comment = get_object_or_404(Comment, pk=pk)
-    post = comment.on_post
 
-    permission = get_post_permission_for_user(post, user=request.user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, request.user)
 
     reason = serializers.ChoiceField(choices=CommentReportType.choices).run_validation(
         request.data.get("reason")
@@ -331,6 +333,11 @@ def comment_toggle_pin_view(request: Request, pk: int):
     permission = get_post_permission_for_user(comment.on_post, user=request.user)
     ObjectPermission.can_pin_comment(permission, raise_exception=True)
 
+    # The response carries the comment text, and a private comment is only
+    # visible to its author, whatever their role on the post
+    comment_permission = get_comment_permission_for_user(comment, user=request.user)
+    ObjectPermission.can_view(comment_permission, raise_exception=True)
+
     if pin:
         pin_comment(comment)
     else:
@@ -351,6 +358,11 @@ def comments_of_week_view(request: Request):
     # Admins can see all top (max 18) candidates for the weekly top comments
     top_comments_of_week_entries = CommentsOfTheWeekEntry.objects.filter(
         week_start_date=week_start_date,
+        comment__is_private=False,
+        comment__is_soft_deleted=False,
+        comment__on_post__in=Post.objects.filter_permission(
+            user=user if user.is_authenticated else None
+        ),
     ).order_by("-score", "comment__created_at")
 
     # Users only see the top 6 comments which are not excluded
@@ -372,3 +384,17 @@ def comment_set_excluded_from_week_top_view(request: Request, pk: int):
 
     set_comment_excluded_from_week_top(comment, excluded=excluded)
     return Response(status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def publish_project_bot_comments_api_view(request: Request, project_id: int):
+    project = get_object_or_404(Project, pk=project_id)
+    # A bulk publish can outlast the request timeout, so it runs in the
+    # background; the count is how many comments it is about to publish.
+    published_count = get_publishable_bot_private_comments(project).count()
+    job_publish_bot_private_comments.send(project.id)
+
+    return Response(
+        {"published_count": published_count}, status=status.HTTP_202_ACCEPTED
+    )

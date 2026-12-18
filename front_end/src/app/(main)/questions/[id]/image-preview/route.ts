@@ -22,10 +22,19 @@ export async function GET(
 
   const width = 1200;
   const height = 630;
-  const theme = request.nextUrl.searchParams.get("theme") ?? "dark";
+  // Both values end up in the URL the screenshot service opens, so neither is
+  // taken from the request as-is
+  const theme =
+    request.nextUrl.searchParams.get("theme") === "light" ? "light" : "dark";
   const { PUBLIC_APP_URL } = getPublicSettings();
 
-  const imageUrl = `${PUBLIC_APP_URL}/questions/embed/${id}/?${ENFORCED_THEME_PARAM}=${theme}&${HIDE_ZOOM_PICKER}=true&non-interactive=true&og=1`;
+  const embedParams = new URLSearchParams({
+    [ENFORCED_THEME_PARAM]: theme,
+    [HIDE_ZOOM_PICKER]: "true",
+    "non-interactive": "true",
+    og: "1",
+  });
+  const imageUrl = `${PUBLIC_APP_URL}/questions/embed/${post.id}/?${embedParams}`;
 
   const payload = {
     url: imageUrl,

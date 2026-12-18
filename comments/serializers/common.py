@@ -1,5 +1,6 @@
 from typing import Iterable
 
+from django.db.models import Q
 from django.db.models.query import QuerySet
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -17,7 +18,22 @@ from users.models import User
 from users.serializers import BaseUserSerializer
 from utils.dtypes import flatten, generate_map_from_list
 from utils.frontend import build_frontend_url
+from utils.translation import defer_unused_translations
 from .key_factors import serialize_key_factors_many, KeyFactorWriteSerializer
+
+
+# `sort` goes straight into order_by(), which follows any relation path it is given
+COMMENT_SORT_FIELDS = (
+    "created_at",
+    "vote_score",
+    "cmm_count",
+    "key_factor_votes_score",
+)
+COMMENT_SORT_CHOICES = [
+    *COMMENT_SORT_FIELDS,
+    *(f"-{field}" for field in COMMENT_SORT_FIELDS),
+    "relevance",
+]
 
 
 class CommentFilterSerializer(serializers.Serializer):
@@ -25,7 +41,9 @@ class CommentFilterSerializer(serializers.Serializer):
     post = serializers.IntegerField(required=False, allow_null=True)
     author = serializers.IntegerField(required=False, allow_null=True)
     author_is_staff = serializers.BooleanField(required=False, allow_null=True)
-    sort = serializers.CharField(required=False, allow_null=True)
+    sort = serializers.ChoiceField(
+        choices=COMMENT_SORT_CHOICES, required=False, allow_null=True
+    )
     focus_comment_id = serializers.IntegerField(required=False, allow_null=True)
     focus_thread_only = serializers.BooleanField(required=False, default=False)
     is_private = serializers.BooleanField(required=False, allow_null=True)
@@ -186,17 +204,46 @@ class CommentWriteSerializer(serializers.ModelSerializer):
             "key_factors",
         )
 
+    def get_visible_posts(self) -> QuerySet[Post]:
+        """
+        With a user in context, posts they can't view are treated exactly like
+        missing ones, so their ids can't be probed.
+        """
+
+        if "user" in self.context:
+            return Post.objects.filter_permission(user=self.context["user"])
+
+        return Post.objects.all()
+
     def validate_on_post(self, value):
-        try:
-            return Post.objects.get(pk=value)
-        except Post.DoesNotExist:
+        post = self.get_visible_posts().filter(pk=value).first()
+
+        if not post:
             raise ValidationError("Post does not exist")
+
+        return post
 
     def validate_parent(self, value):
         if not value:
             return value
 
-        return Comment.objects.get(pk=value)
+        # Gated replies are first validated while signed out.
+        visible = Q(is_private=False)
+        user = self.context.get("user")
+        if user:
+            visible |= Q(author_id=user.id)
+
+        parent = Comment.objects.filter(
+            visible,
+            pk=value,
+            on_post__in=self.get_visible_posts(),
+            is_soft_deleted=False,
+        ).first()
+
+        if not parent:
+            raise ValidationError("Comment does not exist")
+
+        return parent
 
     def validate(self, attrs: dict) -> dict:
         text = attrs.get("text")
@@ -258,7 +305,9 @@ def serialize_comment_many(
 
     # Get original ordering of the comments
     ids = [p.pk for p in comments]
-    qs = Comment.objects.filter(pk__in=[c.pk for c in comments])
+    qs = defer_unused_translations(
+        Comment.objects.filter(pk__in=[c.pk for c in comments]), "on_post"
+    )
 
     qs = qs.select_related(
         "included_forecast__question", "author", "on_post"
@@ -283,7 +332,9 @@ def serialize_comment_many(
     if with_key_factors:
         comment_key_factors_map = generate_map_from_list(
             serialize_key_factors_many(
-                flatten([c.key_factors.all() for c in objects]),
+                flatten(
+                    [c.key_factors.all() for c in objects if not c.is_soft_deleted]
+                ),
                 current_user=current_user,
             ),
             key=lambda x: x["comment_id"],

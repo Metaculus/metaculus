@@ -88,6 +88,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "utils.middlewares.HealthCheckMiddleware",
+    "utils.db_egress.DbEgressSamplingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -102,6 +103,7 @@ MIDDLEWARE = [
     "utils.middlewares.middleware_alpha_access_check",
     "utils.middlewares.AuthenticationRequiredMiddleware",
     "utils.middlewares.IsStaffQueryParamRequiredMiddleware",
+    "utils.middlewares.ShadowAggregationsMiddleware",
 ]
 
 if DEBUG:
@@ -140,7 +142,11 @@ WSGI_APPLICATION = "metaculus_web.wsgi.application"
 
 DATABASES = {
     "default": {
-        **dj_database_url.config(conn_max_age=600, default="postgres:///metaculus"),
+        **dj_database_url.config(
+            conn_max_age=600,
+            default="postgres:///metaculus",
+            engine="utils.db_backend",
+        ),
     },
 }
 
@@ -241,6 +247,15 @@ AUTH_SIGNUP_SIMPLIFIED_TOKEN = os.environ.get("AUTH_SIGNUP_SIMPLIFIED_TOKEN")
 # Email-link auth (gated CTA flow): max age of emailed sign-in links AND the
 # Redis TTL of pending gated actions, in seconds.
 AUTH_EMAIL_LINK_TIMEOUT = int(os.environ.get("AUTH_EMAIL_LINK_TIMEOUT", 60 * 60 * 24))
+
+# Max age of the email-change confirmation link, seconds
+AUTH_EMAIL_CHANGE_TIMEOUT = int(
+    os.environ.get("AUTH_EMAIL_CHANGE_TIMEOUT", 60 * 60 * 24)
+)
+# Max age of the email-change rollback link and length of the change lock, seconds
+AUTH_EMAIL_CHANGE_ROLLBACK_TIMEOUT = int(
+    os.environ.get("AUTH_EMAIL_CHANGE_ROLLBACK_TIMEOUT", 60 * 60 * 24 * 7)
+)
 
 PUBLIC_AUTHENTICATION_REQUIRED = (
     os.environ.get("PUBLIC_AUTHENTICATION_REQUIRED", "false").lower() == "true"
@@ -407,11 +422,8 @@ STORAGES = {
 }
 MAX_UPLOAD_SIZE = 3 * 1024 * 1024  # 3 mb
 
-ITN_DB_MACHINE_SSH_ADDR = os.environ.get("ITN_DB_MACHINE_SSH_ADDR")
-ITN_DB_MACHINE_SSH_USER = os.environ.get("ITN_DB_MACHINE_SSH_USER")
-ITN_DB_MACHINE_SSH_KEY = os.environ.get("ITN_DB_MACHINE_SSH_KEY")
-ITN_DB_USER = os.environ.get("ITN_DB_USER")
-ITN_DB_PASSWORD = os.environ.get("ITN_DB_PASSWORD")
+ITN_API_URL = os.environ.get("ITN_API_URL")
+ITN_API_KEY = os.environ.get("ITN_API_KEY")
 
 AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME")
 AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID")
@@ -444,10 +456,18 @@ TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY")
 # If none -> not restricted
 ALPHA_ACCESS_TOKEN = os.environ.get("ALPHA_ACCESS_TOKEN")
 
-# OpenAI configuration
+# LLM calls go through OpenRouter if its key is set, else to OpenAI directly; see docs/llm-usage.md
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-# use a default value, otherwise openai lib will use the value from the default OPENAI_API_KEY variable
-OPENAI_API_KEY_FACTORS = os.environ.get("OPENAI_API_KEY_FACTORS", "nokey")
+
+
+def _llm_model(model: str) -> str:
+    return model if OPENROUTER_API_KEY else model.removeprefix("openai/")
+
+
+GENERAL_LLM_MODEL = _llm_model("openai/gpt-6-luna")
+# Stored Post/ITNArticle embedding vectors depend on it; changing requires re-embedding
+LLM_EMBEDDING_MODEL = _llm_model("openai/text-embedding-3-large")
 
 # Serper Google API key
 SERPER_API_KEY = os.environ.get("SERPER_API_KEY")
@@ -504,6 +524,9 @@ SHELL_PLUS_IMPORTS = [
     "import numpy as np",
     "from datetime import datetime, timedelta, timezone as dt_timezone",
 ]
+
+# Fraction of requests logging DB wire bytes per query shape, see utils/db_egress.py
+DB_EGRESS_SAMPLE_RATE = float(os.environ.get("DB_EGRESS_SAMPLE_RATE", 0))
 
 # Sentry config
 SENTRY_DNS = os.environ.get("SENTRY_DNS")
@@ -629,4 +652,20 @@ CHECK_FOR_SPAM_IN_COMMENTS_AND_POSTS = (
 
 WEEKLY_TOP_COMMENTS_SEND_EMAILS = (
     os.environ.get("WEEKLY_TOP_COMMENTS_SEND_EMAILS", "false").lower() == "true"
+)
+
+FUTUREEVAL_COMMENT_REMINDERS_SEND_EMAILS = (
+    os.environ.get("FUTUREEVAL_COMMENT_REMINDERS_SEND_EMAILS", "false").lower()
+    == "true"
+)
+
+# Kill switch for building aggregations that shadow the default one (see
+# questions.types.SHADOW_AGGREGATION_METHODS) without being shown to users
+SHADOW_AGGREGATIONS_ENABLED = (
+    os.environ.get("SHADOW_AGGREGATIONS_ENABLED", "false").lower() == "true"
+)
+
+# Caches aggregate forecast rows in the default cache
+AGGREGATE_CACHE_ENABLED = (
+    os.environ.get("AGGREGATE_CACHE_ENABLED", "true").lower() == "true"
 )

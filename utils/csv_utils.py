@@ -1,12 +1,12 @@
 import csv
 import datetime
-import hashlib
 import io
 import zipfile
 
 import numpy as np
 from django.db.models import Q, QuerySet
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from coherence.models import AggregateCoherenceLink
 from comments.models import Comment, KeyFactor
@@ -20,13 +20,34 @@ from questions.models import (
 from questions.services.multiple_choice_handlers import get_all_options_from_history
 from questions.types import AggregationMethod
 from scoring.models import ArchivedScore, Score
+from scoring.score_math import (
+    ResolutionRange,
+    get_resolution_range,
+    resolution_probability,
+)
+from scoring.reputations import REPUTATION_FORMULAS, reputations_at_forecast_time
 from users.models import User
-from utils.the_math.aggregations import get_aggregation_history
+from utils.the_math.aggregations import (
+    ReputationWeightedAggregation,
+    get_aggregation_history,
+)
 from utils.the_math.formulas import (
     string_location_to_bucket_index,
     unscaled_location_to_scaled_location,
 )
 from utils.the_math.measures import percent_point_function
+
+
+def anonymize_user_id(user_id: int) -> str:
+    """
+    Stable reference to a user for anonymized exports. Keyed with the secret
+    key: user ids are small public integers, so a plain hash of one can be
+    reversed by hashing every id.
+    """
+
+    return salted_hmac(
+        "utils.csv_utils.anonymize_user_id", str(user_id), algorithm="sha256"
+    ).hexdigest()
 
 
 def export_all_data_for_questions(
@@ -73,11 +94,7 @@ def export_all_data_for_questions(
                 only_include_user_ids=only_include_user_ids,
                 minimize=minimize,
                 include_stats=True,
-                include_bots=(
-                    include_bots
-                    if include_bots is not None
-                    else question.include_bots_in_aggregates
-                ),
+                include_bots=include_bots,
                 histogram=True,
                 include_future=False,
             )
@@ -167,11 +184,16 @@ def export_data_for_questions(
             )
         )
     ):
+        stored_aggregates = AggregateForecast.objects.filter(
+            Q() if include_future else Q(start_time__lte=timezone.now()),
+            question__in=questions_with_revealed_cp,
+        )
+        if aggregation_methods:
+            stored_aggregates = stored_aggregates.filter(method__in=aggregation_methods)
+        if not is_staff:
+            stored_aggregates = stored_aggregates.exclude_shadow_aggregations()
         aggregate_forecasts: list[AggregateForecast] = list(
-            AggregateForecast.objects.filter(
-                Q() if include_future else Q(start_time__lte=timezone.now()),
-                question__in=questions_with_revealed_cp,
-            ).order_by("question_id", "start_time")
+            stored_aggregates.order_by("question_id", "start_time")
         )
         if not include_future:
             # remove end_time from any live aggregate forecasts
@@ -190,11 +212,7 @@ def export_data_for_questions(
                 only_include_user_ids=only_include_user_ids,
                 minimize=minimize,
                 include_stats=True,
-                include_bots=(
-                    include_bots
-                    if include_bots is not None
-                    else question.include_bots_in_aggregates
-                ),
+                include_bots=include_bots,
                 histogram=True,
                 include_future=include_future,
                 joined_before=joined_before_date,
@@ -241,10 +259,8 @@ def export_data_for_questions(
     if include_key_factors and question_ids:
         key_factors = (
             KeyFactor.objects.filter_active()
-            .filter(
-                comment__on_post__questions__id__in=question_ids,
-                comment__is_soft_deleted=False,
-            )
+            .filter_public_comments()
+            .filter(comment__on_post__questions__id__in=question_ids)
             .select_related(
                 "driver",
                 "base_rate",
@@ -255,12 +271,46 @@ def export_data_for_questions(
             )
             .order_by("created_at")
         )
-        aggregate_question_links = AggregateCoherenceLink.objects.filter(
-            Q(question1_id__in=question_ids) | Q(question2_id__in=question_ids)
-        ).select_related("question1__post", "question2__post")
+        # The other side of a link may be a question the user can't view
+        aggregate_question_links = (
+            AggregateCoherenceLink.objects.filter(
+                Q(question1_id__in=question_ids) | Q(question2_id__in=question_ids)
+            )
+            .filter_permission(user=user)
+            .select_related("question1__post", "question2__post")
+        )
     else:
         key_factors = None
         aggregate_question_links = None
+
+    # Staff downloading reputation_weighted with user forecasts also get each
+    # forecast's reputation, enough to rebuild the aggregate from the data
+    forecast_reputations = None
+    if (
+        is_staff
+        and include_user_data
+        and AggregationMethod.REPUTATION_WEIGHTED in (aggregation_methods or [])
+    ):
+        # evaluated once, so both see the same forecasts
+        user_forecasts = list(user_forecasts)
+        # Forecasts the exported aggregate leaves out get no reputation. This
+        # mirrors get_aggregation_history's filtering: explicit user ids are
+        # taken as given, otherwise bots count unless include_bots is False.
+        ignored = Q(pk__in=[])
+        if not only_include_user_ids:
+            ignored = Q(exclude_from_aggregations=True) | Q(
+                is_bot=True, is_primary_bot=False
+            )
+            if include_bots is False:
+                ignored |= Q(is_bot=True)
+        ignored_authors = set(
+            User.objects.filter(
+                ignored, id__in={forecast.author_id for forecast in user_forecasts}
+            ).values_list("id", flat=True)
+        )
+        forecast_reputations = reputations_at_forecast_time(
+            [f for f in user_forecasts if f.author_id not in ignored_authors]
+        )
 
     return generate_data(
         questions=questions,
@@ -271,6 +321,7 @@ def export_data_for_questions(
         key_factors=key_factors,
         aggregate_question_links=aggregate_question_links,
         anonymized=anonymized,
+        forecast_reputations=forecast_reputations,
     )
 
 
@@ -292,6 +343,53 @@ def export_data_for_user(user=User):
     )
 
 
+_REPUTATION_PARAMS = ReputationWeightedAggregation.weighting_classes[0][1]
+REPUTATION_COLUMNS_README = (
+    "**`Reputation Value`** - user forecasts that count toward `reputation_weighted` only (empty for forecasts the exported `reputation_weighted` aggregate leaves out, e.g. users excluded from aggregations, non-primary bots, or bots when they were excluded): the forecaster's stored reputation (average peer score, shrunk toward 0) when the forecast was made. 0 if they had none.\n"
+    + "**`Reputation Contribution`** - user forecasts only: the coverage (sum of per-question coverage) behind `Reputation Value`.\n"
+    + "**`Reputation`** - user forecasts only: the reputation the `reputation_weighted` aggregation weights the forecast by, "
+    + f"max({_REPUTATION_PARAMS['reputation_formula']}(value, contribution; rho={_REPUTATION_PARAMS['rho']}, gamma={_REPUTATION_PARAMS['gamma']}), e={_REPUTATION_PARAMS['e']}). "
+    + "A forecast keeps it for its whole life. At each time step, its weight is "
+    + f"(decay^a * Reputation^(1-a))^b with a={_REPUTATION_PARAMS['a']}, b={_REPUTATION_PARAMS['b']}, where decay is 1 before the question's `Spot Scoring Time` (in `question_data.csv`) "
+    + "and exp(-(time step - Start Time) / (Scheduled Close Time - Open Time)) from then on. The aggregate is the weighted mean of the active forecasts "
+    + "(unweighted if every weight is 0) of the forecasts with a `Reputation`.\n"
+)
+
+
+def _reputation_columns(
+    stored: tuple[float, float] | None,
+) -> list[float | None]:
+    """Reputation Value, Reputation Contribution and Reputation, empty for a
+    forecast reputation_weighted ignores"""
+    if stored is None:
+        return [None, None, None]
+    value, contribution = stored
+    reputation = REPUTATION_FORMULAS[_REPUTATION_PARAMS["reputation_formula"]](
+        np.array([value]),
+        np.array([contribution]),
+        _REPUTATION_PARAMS["rho"],
+        _REPUTATION_PARAMS["gamma"],
+    )[0]
+    return [value, contribution, float(max(reputation, _REPUTATION_PARAMS["e"]))]
+
+
+def _get_resolution_range(
+    question: Question, cache: dict[int, ResolutionRange | None]
+) -> ResolutionRange | None:
+    if question.id not in cache:
+        cache[question.id] = get_resolution_range(question)
+    return cache[question.id]
+
+
+def _pdf_at_resolution(
+    pmf: list[float], resolution_index: int, question: Question
+) -> float | None:
+    """Density at the resolution value, whether or not it's scored as a range"""
+    if question.type not in QUESTION_CONTINUOUS_TYPES:
+        return None
+    return resolution_probability(pmf, resolution_index) * (len(pmf) - 2)
+
+
 def generate_data(
     questions: QuerySet[Question],
     user_forecasts: QuerySet[Forecast] | list[Forecast] | None = None,
@@ -305,6 +403,7 @@ def generate_data(
         QuerySet[AggregateCoherenceLink] | list[AggregateCoherenceLink] | None
     ) = None,
     anonymized: bool = False,
+    forecast_reputations: dict[int, tuple[float, float]] | None = None,
 ) -> bytes:
     # generate a zip file with up to 6 csv files:
     #     question_data - Always
@@ -314,12 +413,21 @@ def generate_data(
     #     key_factor_data - Only if key_factors given
     #     question_link_data - Only if aggregate_question_links given
     #     README.md - Always
-    username_dict = dict(User.objects.values_list("id", "username"))
-    is_bot_dict = dict(User.objects.values_list("id", "is_bot"))
+    resolution_ranges: dict[int, ResolutionRange | None] = {}
+
     questions = questions.select_related("post", "post__default_project")
     question_ids = questions.values_list("id", flat=True)
     if not question_ids:
         return
+    user_ids = (
+        {forecast.author_id for forecast in user_forecasts or []}
+        | {comment.author_id for comment in comments or []}
+        | {score.user_id for score in scores or [] if score.user_id}
+        | {kf.comment.author_id for kf in key_factors or []}
+    )
+    users = User.objects.filter(id__in=user_ids).values_list("id", "username", "is_bot")
+    username_dict = {user_id: username for user_id, username, _ in users}
+    is_bot_dict = {user_id: is_bot for user_id, _, is_bot in users}
     # README md file
     readme_output = io.StringIO()
     readme_output.write(
@@ -386,9 +494,16 @@ def generate_data(
         + "**`Scheduled Close Time`** - the time when forecasting ends.\n"
         + "**`Actual Close Time`** - the earlier of the scheduled close time and the time when the resolution became known.\n"
         + "**`Resolution`** - the resolution for the question.\n"
+        + "**`Resolution Lower Bound`** - for a numeric or date question scored as a range, the lower end of that range. The question is scored on the probability between the two bounds rather than at the Resolution.\n"
+        + "**`Resolution Upper Bound`** - the upper end of that range.\n"
         + "**`Resolution Known Time`** - the time when the resolution became known.\n"
         + "**`Include Bots in Aggregates`** - whether bots are included in the aggregations by default.\n"
         + "**`Question Weight`** - the weight of the question in the leaderboard.\n"
+        + (
+            "**`Spot Scoring Time`** - the question's spot scoring time. `reputation_weighted` only time-decays forecasts from then on (see `Reputation` in `forecast_data.csv`).\n"
+            if forecast_reputations is not None
+            else ""
+        )
     )
     question_output = io.StringIO()
     question_writer = csv.writer(question_output)
@@ -419,9 +534,12 @@ def generate_data(
             "Scheduled Close Time",
             "Actual Close Time",
             "Resolution",
+            "Resolution Lower Bound",
+            "Resolution Upper Bound",
             "Resolution Known Time",
             "Include Bots in Aggregates",
             "Question Weight",
+            *(["Spot Scoring Time"] if forecast_reputations is not None else []),
         ]
     )
     for question in questions:
@@ -485,9 +603,16 @@ def generate_data(
                 question.scheduled_close_time,
                 question.actual_close_time,
                 question.resolution,
+                question.resolution_lower_bound,
+                question.resolution_upper_bound,
                 question.actual_resolve_time,
                 question.include_bots_in_aggregates,
                 question.question_weight,
+                *(
+                    [question.get_spot_scoring_time()]
+                    if forecast_reputations is not None
+                    else []
+                ),
             ]
         )
     # forecast_data csv file
@@ -523,8 +648,8 @@ def generate_data(
         + "**`Median`** - the median of forecast for a continuous question.\n"
         + "**`75th Percentile`** - the 75th percentile of forecast for a continuous question.\n"
         + "**`95th Percentile`** - the 95th percentile of forecast for a continuous question.\n"
-        + "**`Probability of Resolution`** - the actual probability assigned to the Resolution of the question, if resolved. This is the value used in scoring. Cross reference 'Resolution' in `question_data.csv`.\n"
-        + "**`PDF at Resolution`** - the height of the PDF (probability density function) value at the resolution for a continuous question. This is the value that will show on the continuous range in the prediction interface.\n"
+        + "**`Probability of Resolution`** - the actual probability assigned to the Resolution of the question, if resolved. This is the value used in scoring. Cross reference 'Resolution' in `question_data.csv`. For a question scored as a range, this is the probability between the Resolution Lower Bound and Resolution Upper Bound.\n"
+        + "**`PDF at Resolution`** - the height of the PDF (probability density function) value at the resolution for a continuous question. This is the value that will show on the continuous range in the prediction interface. It is taken at the Resolution even for a question scored as a range.\n"
     )
     forecast_output = io.StringIO()
     forecast_writer = csv.writer(forecast_output)
@@ -553,11 +678,18 @@ def generate_data(
             "PDF at Resolution",
         ]
     )
+    if forecast_reputations is not None:
+        readme_output.write(REPUTATION_COLUMNS_README)
+        headers.extend(["Reputation Value", "Reputation Contribution", "Reputation"])
     forecast_writer.writerow(headers)
+    questions_by_id = {question.id: question for question in questions}
     for forecast in user_forecasts or []:
+        forecast.question = (
+            questions_by_id.get(forecast.question_id) or forecast.question
+        )
         row = [forecast.question_id]
         if anonymized:
-            row.append(hashlib.sha256(str(forecast.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(forecast.author_id))
         else:
             row.extend([forecast.author_id, username_dict[forecast.author_id]])
         row.extend(
@@ -593,23 +725,26 @@ def generate_data(
             forecast.question.resolution, forecast.question
         )
         if resolution_index is None:
-            row.append(None)
+            row.extend([None, None])
         else:
             pmf = forecast.get_pmf()
-            forecast_at_resolution = (
-                pmf[resolution_index]
-                if not np.isnan(pmf[resolution_index])
-                else pmf[-1]
+            row.append(
+                resolution_probability(
+                    pmf,
+                    resolution_index,
+                    _get_resolution_range(forecast.question, resolution_ranges),
+                )
             )
-            row.append(forecast_at_resolution)
-            if forecast.question.type in QUESTION_CONTINUOUS_TYPES:
-                # Also append PDF value
-                row.append(forecast_at_resolution * (len(pmf) - 2))
-            else:
-                row.append(None)
+            row.append(_pdf_at_resolution(pmf, resolution_index, forecast.question))
+        if forecast_reputations is not None:
+            row.extend(_reputation_columns(forecast_reputations.get(forecast.id)))
 
         forecast_writer.writerow(row)
     for aggregate_forecast in aggregate_forecasts or []:
+        aggregate_forecast.question = (
+            questions_by_id.get(aggregate_forecast.question_id)
+            or aggregate_forecast.question
+        )
         if aggregate_forecast.method == "geometric_mean":
             probability_yes = None
             probability_yes_per_category = aggregate_forecast.forecast_values
@@ -667,18 +802,35 @@ def generate_data(
         if resolution_index is None:
             row.append(None)
         else:
-            pmf = aggregate_forecast.get_pmf()
-            forecast_at_resolution = (
-                pmf[resolution_index]
-                if not np.isnan(pmf[resolution_index])
-                else pmf[-1]
+            pmf = (
+                # get_aggregation_history stores the bucket-wise geometric mean
+                # PMF itself, which get_pmf would read as a CDF
+                [
+                    float("nan") if v is None else v
+                    for v in aggregate_forecast.forecast_values
+                ]
+                if aggregate_forecast.method == "geometric_mean"
+                else aggregate_forecast.get_pmf()
             )
-            row.append(forecast_at_resolution)
-            if aggregate_forecast.question.type in QUESTION_CONTINUOUS_TYPES:
-                # Also append PDF value
-                row.append(forecast_at_resolution * (len(pmf) - 2))
-            else:
-                row.append(None)
+            # set on geometric means by get_aggregation_history
+            range_probability = getattr(aggregate_forecast, "range_probability", None)
+            row.append(
+                range_probability
+                if range_probability is not None
+                else resolution_probability(
+                    pmf,
+                    resolution_index,
+                    _get_resolution_range(
+                        aggregate_forecast.question, resolution_ranges
+                    ),
+                )
+            )
+            row.append(
+                _pdf_at_resolution(pmf, resolution_index, aggregate_forecast.question)
+            )
+        if forecast_reputations is not None:
+            # user forecasts only
+            row.extend([None] * (len(headers) - len(row)))
         forecast_writer.writerow(row)
 
     # comment_data csv file
@@ -725,7 +877,7 @@ def generate_data(
     for comment in comments or []:
         row = [comment.on_post_id]
         if anonymized:
-            row.append(hashlib.sha256(str(comment.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(comment.author_id))
         else:
             row.extend([comment.author_id, username_dict[comment.author_id]])
         row.extend(
@@ -781,7 +933,7 @@ def generate_data(
         row = [score.question_id]
         if anonymized:
             row.append(
-                hashlib.sha256(str(score.user_id).encode()).hexdigest()
+                anonymize_user_id(score.user_id)
                 if score.user_id
                 else score.aggregation_method
             )
@@ -907,7 +1059,7 @@ def generate_data(
             kf.votes_score,
         ]
         if anonymized:
-            row.append(hashlib.sha256(str(kf.comment.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(kf.comment.author_id))
         else:
             row.extend([kf.comment.author_id, username_dict.get(kf.comment.author_id)])
 

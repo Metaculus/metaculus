@@ -1,25 +1,43 @@
+from datetime import timedelta
+
 import pytest  # noqa
+from django.utils import timezone
+from django.utils.translation import override
 from freezegun import freeze_time
 from rest_framework.exceptions import ValidationError
 
-from comments.models import KeyFactorVote, KeyFactorDriver, KeyFactorBaseRate
+from comments.models import (
+    Comment,
+    CommentDiff,
+    KeyFactorVote,
+    KeyFactorDriver,
+    KeyFactorBaseRate,
+)
 from rest_framework.exceptions import PermissionDenied
 
-from comments.services.common import create_comment, soft_delete_comment
+from comments.services.common import (
+    create_comment,
+    publish_bot_private_comments,
+    soft_delete_comment,
+    update_comment,
+)
 from comments.services.key_factors.common import (
     key_factor_vote,
     create_key_factors,
     calculate_freshness_votes_decay,
     calculate_freshness_base_rate,
 )
+from comments.services.feed import get_comments_feed
 from comments.services.notifications import notify_mentioned_users
 from posts.models import Post, PostUserSnapshot
+from projects.models import Project
 from projects.permissions import ObjectPermission
+from questions.models import Question
 from tests.unit.test_comments.factories import factory_comment, factory_key_factor
 from tests.unit.test_posts.factories import factory_post
 from tests.unit.test_projects.factories import factory_project
 from tests.unit.test_questions.conftest import *  # noqa
-from tests.unit.test_questions.factories import factory_forecast
+from tests.unit.test_questions.factories import create_question, factory_forecast
 from tests.unit.test_users.factories import factory_user
 from tests.unit.utils import datetime_aware
 
@@ -400,3 +418,107 @@ def test_bot_with_allow_public_comments_can_post_public(post):
         user=bot, on_post=post, text="Public comment", is_private=False
     )
     assert comment.is_private is False
+
+
+FAKE_OPENROUTER_KEY = "sk-or-v1-" + "0123456789abcdef" * 4
+
+
+@pytest.mark.parametrize("is_bot", [True, False], ids=["bot", "human"])
+def test_create_comment__rejects_text_with_credential(post, is_bot):
+    author = factory_user(is_bot=is_bot, allow_public_comments=True)
+    text = f"*LLMs*: {{'default': {{'api_key': '{FAKE_OPENROUTER_KEY}'}}}}"
+
+    with pytest.raises(ValidationError) as error:
+        create_comment(user=author, on_post=post, text=text, is_private=True)
+
+    assert error.value.get_codes() == ["CREDENTIAL_DETECTED"]
+    detail = str(error.value.detail)
+    assert "OpenRouter" in detail
+    assert "forecasting-tools to 0.3.2 or later" in detail
+    assert "https://github.com/Metaculus/forecasting-tools/pull/353" in detail
+    assert FAKE_OPENROUTER_KEY not in detail
+    assert not Comment.objects.filter(author=author).exists()
+
+
+def test_update_comment__rejects_text_with_credential(post, user1):
+    comment = create_comment(user=user1, on_post=post, text="Old text")
+
+    with pytest.raises(ValidationError) as error:
+        update_comment(comment, text=f"New text {FAKE_OPENROUTER_KEY}")
+
+    assert error.value.get_codes() == ["CREDENTIAL_DETECTED"]
+    assert "forecasting-tools" not in str(error.value.detail)
+    comment.refresh_from_db()
+    assert comment.text == "Old text"
+    assert not CommentDiff.objects.filter(comment=comment).exists()
+
+
+@pytest.mark.parametrize(
+    "is_bot, is_private",
+    [(True, False), (False, True)],
+    ids=["public_bot_comment", "private_human_comment"],
+)
+@pytest.mark.parametrize(
+    "create_language, edit_language",
+    [("en", "original"), ("original", "en")],
+)
+def test_update_comment__edit_shown_in_every_language(
+    post, is_bot, is_private, create_language, edit_language
+):
+    author = factory_user(is_bot=is_bot, allow_public_comments=True)
+    with override(create_language):
+        comment = create_comment(
+            user=author, on_post=post, text="Old text", is_private=is_private
+        )
+
+    with override(edit_language):
+        update_comment(comment, text="New text")
+
+    comment.refresh_from_db()
+    texts_by_language = {}
+    for language in ("original", "en", "es"):
+        with override(language):
+            texts_by_language[language] = comment.text
+
+    assert texts_by_language == {
+        "original": "New text",
+        "en": "New text",
+        "es": "New text",
+    }
+
+
+def test_comments_feed_search_leaves_search_vector_unloaded(user1, post):
+    match = factory_comment(
+        author=user1, on_post=post, text_original="Inflation will rise"
+    )
+    factory_comment(author=user1, on_post=post, text_original="Unrelated")
+
+    found = list(
+        get_comments_feed(Comment.objects.all(), search="inflation", sort="relevance")
+    )
+
+    assert found == [match]
+    assert "text_original_search_vector" in found[0].get_deferred_fields()
+
+
+def test_publish_bot_private_comments_refreshes_stale_comment_counts():
+    project = factory_project(type=Project.ProjectTypes.QUESTION_SERIES)
+    question = create_question(
+        question_type=Question.QuestionType.BINARY,
+        cp_reveal_time=timezone.now() - timedelta(days=1),
+    )
+    post = factory_post(question=question, default_project=project)
+    bot = factory_user(username="bot", is_bot=True)
+    factory_comment(author=bot, on_post=post, is_private=True)
+    factory_comment(author=bot, on_post=post, is_private=False)
+    Post.objects.filter(pk=post.pk).update(comment_count=0)
+
+    assert publish_bot_private_comments(project) == 1
+    post.refresh_from_db()
+    assert post.comment_count == 2
+
+    Post.objects.filter(pk=post.pk).update(comment_count=0)
+
+    assert publish_bot_private_comments(project) == 0
+    post.refresh_from_db()
+    assert post.comment_count == 2

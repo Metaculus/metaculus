@@ -1,9 +1,11 @@
 import io
 import zipfile
 
+import pytest
 from rest_framework import status
 from rest_framework.reverse import reverse
 
+from misc.models import UserDataAccess
 from posts.models import Post
 from projects.models import Project
 from questions.models import Question
@@ -18,8 +20,10 @@ from utils.serializers import DataGetRequestSerializer
 
 
 class TestDataGetRequestSerializerAggregationMethods:
-    def _validated(self, data: dict) -> dict:
-        serializer = DataGetRequestSerializer(data=data, context={"user": None})
+    def _validated(self, data: dict, **context) -> dict:
+        serializer = DataGetRequestSerializer(
+            data=data, context={"user": None, **context}
+        )
         assert serializer.is_valid(), serializer.errors
         return serializer.validated_data
 
@@ -34,18 +38,19 @@ class TestDataGetRequestSerializerAggregationMethods:
             {
                 "aggregation_methods": "all",
                 "joined_before_date": datetime_aware(2024, 1, 1).isoformat(),
-            }
+            },
+            is_staff=True,
         )["aggregation_methods"]
 
         assert "joined_before_date" in methods
         assert "recency_weighted" in methods
 
-    def test_all_drops_single_aggregation_for_non_staff(self):
+    def test_all_drops_reputation_weighted_for_non_staff(self):
         methods = self._validated({"aggregation_methods": "all"})["aggregation_methods"]
 
-        assert AggregationMethod.SINGLE_AGGREGATION not in methods
+        assert AggregationMethod.REPUTATION_WEIGHTED not in methods
 
-    def test_all_keeps_single_aggregation_for_staff(self, user_admin: User):
+    def test_all_keeps_reputation_weighted_for_staff(self, user_admin: User):
         user_admin.is_staff = True
         serializer = DataGetRequestSerializer(
             data={"aggregation_methods": "all"}, context={"user": user_admin}
@@ -54,14 +59,14 @@ class TestDataGetRequestSerializerAggregationMethods:
 
         methods = serializer.validated_data["aggregation_methods"]
 
-        assert AggregationMethod.SINGLE_AGGREGATION in methods
+        assert AggregationMethod.REPUTATION_WEIGHTED in methods
 
-    def test_non_staff_single_aggregation_alone_leaves_no_methods(self):
+    def test_non_staff_reputation_weighted_alone_leaves_no_methods(self):
         # Filtering the staff-only method empties the list, which the
         # "methods must be set" rule then rejects
         serializer = DataGetRequestSerializer(
             data={
-                "aggregation_methods": AggregationMethod.SINGLE_AGGREGATION,
+                "aggregation_methods": AggregationMethod.REPUTATION_WEIGHTED,
                 "include_bots": True,
             },
             context={"user": None},
@@ -128,7 +133,25 @@ class TestAggregationExplorer:
 
         assert response.status_code == status.HTTP_200_OK
 
-    def test_joined_before_date_with_date_is_accepted(
+    def test_joined_before_date_with_date_is_accepted_for_staff(
+        self, user1, user1_client, question_binary: Question
+    ):
+        user1.is_staff = True
+        user1.save()
+        post = self._post_for(question_binary)
+
+        response = user1_client.get(
+            self.url,
+            {
+                "post_id": post.id,
+                "aggregation_methods": "joined_before_date",
+                "joined_before_date": datetime_aware(2024, 1, 1).isoformat(),
+            },
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
+    def test_joined_before_date_with_date_is_rejected_for_non_staff(
         self, user1_client, question_binary: Question
     ):
         post = self._post_for(question_binary)
@@ -142,7 +165,7 @@ class TestAggregationExplorer:
             },
         )
 
-        assert response.status_code == status.HTTP_200_OK
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 
 class TestDownloadData:
@@ -159,6 +182,85 @@ class TestDownloadData:
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+class TestUserIdsNeedDeanonymizedAccess:
+    """
+    Choosing users by id reveals whose data comes back, so a grant that only
+    covers anonymized user data must not allow it.
+    """
+
+    @pytest.fixture
+    def post(self, question_binary: Question):
+        post = factory_post(question=question_binary)
+        question_binary.open_time = datetime_aware(2024, 1, 1)
+        question_binary.save()
+        return post
+
+    def explore(self, client, post, user):
+        return client.get(
+            reverse("aggregation_explorer"),
+            {
+                "post_id": post.id,
+                "aggregation_methods": "unweighted",
+                "user_ids": [user.id],
+            },
+        )
+
+    def download(self, client, post, user):
+        return client.get(
+            reverse("download_data"),
+            {
+                "post_id": post.id,
+                "aggregation_methods": "unweighted",
+                "user_ids": [user.id],
+            },
+        )
+
+    @pytest.mark.parametrize("request_data", ["explore", "download"])
+    def test_anonymized_only_grant_is_rejected(
+        self, request_data, post, user1, user1_client, user2
+    ):
+        UserDataAccess.objects.create(user=user1, view_user_data=True)
+
+        response = getattr(self, request_data)(user1_client, post, user2)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "user_ids" in response.data
+
+    @pytest.mark.parametrize("request_data", ["explore", "download"])
+    def test_deanonymized_grant_is_accepted(
+        self, request_data, post, user1, user1_client, user2
+    ):
+        UserDataAccess.objects.create(
+            user=user1, view_user_data=True, view_deanonymized_data=True
+        )
+
+        response = getattr(self, request_data)(user1_client, post, user2)
+
+        assert response.status_code == status.HTTP_200_OK
+
+    @pytest.mark.parametrize("request_data", ["explore", "download"])
+    def test_deanonymized_project_grant_covers_secondary_membership(
+        self, request_data, post, user1, user1_client, user2
+    ):
+        project = factory_project()
+        UserDataAccess.objects.create(user=user1, view_user_data=True)
+        UserDataAccess.objects.create(
+            user=user1,
+            project=project,
+            view_user_data=True,
+            view_deanonymized_data=True,
+        )
+        request = getattr(self, request_data)
+
+        response = request(user1_client, post, user2)
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "user_ids" in response.data
+
+        post.projects.add(project)
+        response = request(user1_client, post, user2)
+        assert response.status_code == status.HTTP_200_OK
 
 
 def exported_question_ids(response) -> list[int]:
