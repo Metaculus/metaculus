@@ -165,7 +165,6 @@ class QuestionWriteSerializer(serializers.ModelSerializer):
             "description",
             "type",
             "possibilities",
-            "resolution",
             "include_bots_in_aggregates",
             "default_score_type",
             "default_aggregation_method",
