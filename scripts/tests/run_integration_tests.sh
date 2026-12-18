@@ -5,8 +5,6 @@ set -o pipefail
 export DATABASE_URL="postgres://postgres:postgres@localhost:${INTEGRATION_DB_PORT:-5432}/test_metaculus"
 export DJANGO_SETTINGS_MODULE=tests.integration.settings
 
-# The dump contains existing IDs but does not advance their sequences.
-uv run ./manage.py sqlsequencereset posts questions comments | psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL"
 uv run ./manage.py collectstatic --noinput
 
 cleanup() {

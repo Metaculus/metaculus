@@ -115,6 +115,7 @@ jobs:
       - name: Build frontend and prepare integration data in parallel
         # A cache hit only restores intermediates. PRs still need a fresh build.
         if: github.event_name == 'pull_request' || steps.next-cache.outputs.cache-hit != 'true'
+        shell: bash
         run: |
           (cd front_end && PLAYWRIGHT_BUILD=1 NODE_OPTIONS=--max-old-space-size=8192 bun run build) &
           build_pid=$!
@@ -131,6 +132,9 @@ jobs:
             bun add -g mjml@5.4.0
             uv run ./manage.py mjml_compose
             uv run ./manage.py migrate
+
+            # Repair imported IDs once, while this job owns the fresh database.
+            uv run ./manage.py sqlsequencereset posts questions comments | psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL"
           fi
           wait "$build_pid"
       - name: Save Next.js build cache for future PRs
