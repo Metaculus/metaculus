@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Resvg } from "@resvg/resvg-js";
+import { renderAsync } from "@resvg/resvg-js";
 import type { ReactElement } from "react";
 import satori from "satori";
 
@@ -40,9 +40,12 @@ export async function renderOgPng(
     fonts: await getOgFonts(),
     loadAdditionalAsset: loadDynamicAsset,
   });
-  return new Resvg(svg, { fitTo: { mode: "width", value: width } })
-    .render()
-    .asPng();
+  // Rasterizes on the libuv thread pool: the sync Resvg.render() blocks every
+  // other request on this server for ~65ms per card.
+  const image = await renderAsync(svg, {
+    fitTo: { mode: "width", value: width },
+  });
+  return image.asPng();
 }
 
 /** Renders before responding, so a failure is a catchable error. */
