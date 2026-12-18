@@ -767,21 +767,25 @@ def send_comment_report_notification_to_staff(
         ObjectPermission.CURATOR
     ).filter(is_active=True)
 
+    # Curators can't read private or deleted comments, so their text stays out
+    if comment.is_private or comment.is_soft_deleted:
+        subject_preview = preview_text = _("[text not included]")
+    else:
+        subject_preview = generate_comment_preview_text(comment.text, max_chars=40)
+        preview_text = generate_email_comment_preview_text(comment.text, max_chars=300)[
+            0
+        ]
+
     return send_notification_email_with_template(
         [x.email for x in recipients],
-        _(
-            f"Comment report: {comment.author.username} - "
-            f"{generate_comment_preview_text(comment.text, max_chars=40)}"
-        ),
+        _(f"Comment report: {comment.author.username} - {subject_preview}"),
         "emails/comment_report.html",
         context={
             "email_subject_display": _("Comment report"),
             "params": {
                 "post_title": comment.on_post.title,
                 "comment": comment,
-                "preview_text": generate_email_comment_preview_text(
-                    comment.text, max_chars=300
-                )[0],
+                "preview_text": preview_text,
                 "comment_url": build_post_comment_url(comment.on_post, comment.id),
                 "reporter": reporter,
                 "reason": CommentReportType(reason).label,

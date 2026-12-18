@@ -96,18 +96,16 @@ def reject_text_with_credentials(user: User, text: str | None) -> None:
 
 def get_comment_permission_for_user(
     comment: Comment, user: User = None
-) -> ObjectPermission:
-    """
-    A small wrapper to get the permission of post
-    """
+) -> ObjectPermission | None:
+    """Resolve comment permissions within the user's access to the post."""
 
     permissions = None
     if comment.on_post:
-        permissions = (
-            Post.objects.filter(pk=comment.on_post.pk)
-            .annotate_user_permission(user=user)[0]
-            .user_permission
-        )
+        permissions = get_post_permission_for_user(comment.on_post, user=user)
+        # Comment ownership must not restore access to a post the author lost.
+        if not ObjectPermission.can_view(permissions):
+            return None
+
     if comment.on_project:
         permissions = (
             Project.objects.filter(pk=comment.on_project.pk)
@@ -120,12 +118,26 @@ def get_comment_permission_for_user(
     ):
         permissions = ObjectPermission.VIEWER
 
-    if user.id == comment.author.id:
+    if user and user.id == comment.author_id:
         permissions = ObjectPermission.CREATOR
     if comment.is_private and permissions != ObjectPermission.CREATOR:
         permissions = None
 
     return permissions
+
+
+def check_can_act_on_comment(comment: Comment, user: User):
+    """
+    Votes, reports and changed-my-mind act on the comment itself, so they need
+    the comment's own visibility, not just the post's: a private comment is
+    visible to its author only.
+    """
+
+    permission = get_comment_permission_for_user(comment, user=user)
+    ObjectPermission.can_view(permission, raise_exception=True)
+
+    if comment.is_soft_deleted:
+        raise PermissionDenied("This comment has been deleted.")
 
 
 def create_comment(

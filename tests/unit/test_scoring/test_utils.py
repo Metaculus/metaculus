@@ -427,6 +427,35 @@ def test_comment_insight_contributions_skip_deleted_and_private_comments():
 
 
 @pytest.mark.django_db
+def test_comment_insight_contributions_require_positive_net_votes():
+    project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+    leaderboard = Leaderboard(
+        project=project, score_type=LeaderboardScoreTypes.COMMENT_INSIGHT
+    )
+    post = factory_post(default_project=project)
+    author, voter = factory_user(), factory_user()
+    downvoted = factory_comment(author=author, on_post=post)
+    mixed_votes = factory_comment(author=author, on_post=post)
+    for comment in (downvoted, mixed_votes):
+        CommentVote.objects.create(
+            user=voter, comment=comment, direction=CommentVote.VoteDirection.DOWN
+        )
+
+    assert get_contribution_comment_insight(author, leaderboard) == []
+
+    CommentVote.objects.create(
+        user=factory_user(), comment=mixed_votes, direction=CommentVote.VoteDirection.UP
+    )
+    assert get_contribution_comment_insight(author, leaderboard) == []
+
+    CommentVote.objects.create(
+        user=factory_user(), comment=mixed_votes, direction=CommentVote.VoteDirection.UP
+    )
+    contributions = get_contribution_comment_insight(author, leaderboard)
+    assert [(c.comment, c.score) for c in contributions] == [(mixed_votes, 1)]
+
+
+@pytest.mark.django_db
 def test_generate_comment_insight_leaderboard_entries():
     now = timezone.now()
     project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
