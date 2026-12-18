@@ -267,12 +267,10 @@ def register_campaign(request):
     serializer = UserCampaignRegistrationSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
-    project = serializer.validated_data.get("add_to_project", None)
-    campaign_data = serializer.validated_data["details"]
-    campaign_key = serializer.validated_data["key"]
-
     register_user_to_campaign(
-        user, campaign_key=campaign_key, campaign_data=campaign_data, project=project
+        user,
+        campaign_key=serializer.validated_data["key"],
+        campaign_data=serializer.validated_data["details"],
     )
 
     return Response(status=status.HTTP_200_OK)

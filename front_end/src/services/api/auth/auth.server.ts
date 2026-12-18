@@ -17,7 +17,6 @@ export type SignUpProps = {
   email: string;
   username: string;
   password: string;
-  add_to_project?: number;
   campaign_key?: string;
   campaign_data?: object;
   redirect_url?: string;

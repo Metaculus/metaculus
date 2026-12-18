@@ -21,12 +21,28 @@ from utils.translation import defer_unused_translations
 from .key_factors import serialize_key_factors_many, KeyFactorWriteSerializer
 
 
+# `sort` goes straight into order_by(), which follows any relation path it is given
+COMMENT_SORT_FIELDS = (
+    "created_at",
+    "vote_score",
+    "cmm_count",
+    "key_factor_votes_score",
+)
+COMMENT_SORT_CHOICES = [
+    *COMMENT_SORT_FIELDS,
+    *(f"-{field}" for field in COMMENT_SORT_FIELDS),
+    "relevance",
+]
+
+
 class CommentFilterSerializer(serializers.Serializer):
     parent_isnull = serializers.BooleanField(required=False, allow_null=True)
     post = serializers.IntegerField(required=False, allow_null=True)
     author = serializers.IntegerField(required=False, allow_null=True)
     author_is_staff = serializers.BooleanField(required=False, allow_null=True)
-    sort = serializers.CharField(required=False, allow_null=True)
+    sort = serializers.ChoiceField(
+        choices=COMMENT_SORT_CHOICES, required=False, allow_null=True
+    )
     focus_comment_id = serializers.IntegerField(required=False, allow_null=True)
     focus_thread_only = serializers.BooleanField(required=False, default=False)
     is_private = serializers.BooleanField(required=False, allow_null=True)

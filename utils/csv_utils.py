@@ -1,12 +1,12 @@
 import csv
 import datetime
-import hashlib
 import io
 import zipfile
 
 import numpy as np
 from django.db.models import Q, QuerySet
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from coherence.models import AggregateCoherenceLink
 from comments.models import Comment, KeyFactor
@@ -36,6 +36,18 @@ from utils.the_math.formulas import (
     unscaled_location_to_scaled_location,
 )
 from utils.the_math.measures import percent_point_function
+
+
+def anonymize_user_id(user_id: int) -> str:
+    """
+    Stable reference to a user for anonymized exports. Keyed with the secret
+    key: user ids are small public integers, so a plain hash of one can be
+    reversed by hashing every id.
+    """
+
+    return salted_hmac(
+        "utils.csv_utils.anonymize_user_id", str(user_id), algorithm="sha256"
+    ).hexdigest()
 
 
 def export_all_data_for_questions(
@@ -677,7 +689,7 @@ def generate_data(
         )
         row = [forecast.question_id]
         if anonymized:
-            row.append(hashlib.sha256(str(forecast.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(forecast.author_id))
         else:
             row.extend([forecast.author_id, username_dict[forecast.author_id]])
         row.extend(
@@ -865,7 +877,7 @@ def generate_data(
     for comment in comments or []:
         row = [comment.on_post_id]
         if anonymized:
-            row.append(hashlib.sha256(str(comment.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(comment.author_id))
         else:
             row.extend([comment.author_id, username_dict[comment.author_id]])
         row.extend(
@@ -921,7 +933,7 @@ def generate_data(
         row = [score.question_id]
         if anonymized:
             row.append(
-                hashlib.sha256(str(score.user_id).encode()).hexdigest()
+                anonymize_user_id(score.user_id)
                 if score.user_id
                 else score.aggregation_method
             )
@@ -1047,7 +1059,7 @@ def generate_data(
             kf.votes_score,
         ]
         if anonymized:
-            row.append(hashlib.sha256(str(kf.comment.author_id).encode()).hexdigest())
+            row.append(anonymize_user_id(kf.comment.author_id))
         else:
             row.extend([kf.comment.author_id, username_dict.get(kf.comment.author_id)])
 
