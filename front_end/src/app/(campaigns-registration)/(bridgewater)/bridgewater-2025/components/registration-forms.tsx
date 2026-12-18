@@ -28,7 +28,7 @@ import { usePublicSettings } from "@/contexts/public_settings_context";
 import useAppTheme from "@/hooks/use_app_theme";
 import { useServerAction } from "@/hooks/use_server_action";
 import { ErrorResponse } from "@/types/fetch";
-import { sendAnalyticsEvent } from "@/utils/analytics";
+import { sendAnalyticsEvent, trackAccountSignup } from "@/utils/analytics";
 
 export interface CampaignRegistrationProps {
   campaignKey: string;
@@ -276,6 +276,9 @@ export const RegistrationAndSignupForm: FC<
         }
       }
     } else {
+      if (response?.user) {
+        trackAccountSignup();
+      }
       sendAnalyticsEvent(
         watch("undergrad") ? "bw_register_under" : "bw_register_non_under"
       );

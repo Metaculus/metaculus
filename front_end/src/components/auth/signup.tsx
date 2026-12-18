@@ -27,7 +27,7 @@ import useAppTheme from "@/hooks/use_app_theme";
 import { useServerAction } from "@/hooks/use_server_action";
 import { AppTheme } from "@/types/theme";
 import { CurrentUser } from "@/types/users";
-import { sendAnalyticsEvent } from "@/utils/analytics";
+import { sendAnalyticsEvent, trackAccountSignup } from "@/utils/analytics";
 
 import usePostLoginActionHandler from "./hooks/usePostLoginActionHandler";
 
@@ -105,6 +105,9 @@ export const SignupForm: FC<{
     if (response?.errors) {
       turnstileRef.current?.reset();
     } else {
+      if (response?.user) {
+        trackAccountSignup();
+      }
       sendAnalyticsEvent("register", {
         event_category: new URLSearchParams(window.location.search).toString(),
         signupPath: redirectLocation,

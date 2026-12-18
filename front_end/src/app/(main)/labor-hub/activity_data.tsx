@@ -406,6 +406,23 @@ export const RAW_ACTIVITY_MONITOR_DATA: RawActivityMonitorEntry[] = [
     ),
   },
   {
+    date: "2026-11-18",
+    type: "news",
+    content: (
+      <>
+        Google releases Gemini 4 Neon, targeting coding agents, knowledge work,
+        and scientific workflows. -{" "}
+        <a
+          href="https://deepmind.google/models/model-cards/gemini-4-neon/"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          Google DeepMind
+        </a>
+      </>
+    ),
+  },
+  {
     date: "2026-11-21",
     type: "news",
     content: (
