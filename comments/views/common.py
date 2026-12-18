@@ -24,6 +24,7 @@ from comments.serializers.common import (
     serialize_comments_of_the_week_many,
 )
 from comments.services.common import (
+    check_can_act_on_comment,
     get_comment_permission_for_user,
     set_comment_excluded_from_week_top,
     create_comment,
@@ -187,8 +188,7 @@ def comment_vote_api_view(request: Request, pk: int):
     comment = get_object_or_404(Comment, pk=pk)
     user: User = request.user
 
-    permission = get_post_permission_for_user(comment.on_post, user=user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, user)
 
     if comment.author_id == user.id:
         raise ValidationError("You can not vote your own comment.")
@@ -208,8 +208,7 @@ def comment_toggle_cmm_view(request, pk=int):
     enabled = request.data.get("enabled", False)
     comment = get_object_or_404(Comment, pk=pk)
 
-    permission = get_post_permission_for_user(comment.on_post, user=request.user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, request.user)
 
     result = toggle_cmm(comment, request.user, enabled)
 
@@ -225,10 +224,8 @@ def comment_toggle_cmm_view(request, pk=int):
 @api_view(["POST"])
 def comment_report_api_view(request, pk=int):
     comment = get_object_or_404(Comment, pk=pk)
-    post = comment.on_post
 
-    permission = get_post_permission_for_user(post, user=request.user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, request.user)
 
     reason = serializers.ChoiceField(choices=CommentReportType.choices).run_validation(
         request.data.get("reason")
@@ -335,6 +332,11 @@ def comment_toggle_pin_view(request: Request, pk: int):
 
     permission = get_post_permission_for_user(comment.on_post, user=request.user)
     ObjectPermission.can_pin_comment(permission, raise_exception=True)
+
+    # The response carries the comment text, and a private comment is only
+    # visible to its author, whatever their role on the post
+    comment_permission = get_comment_permission_for_user(comment, user=request.user)
+    ObjectPermission.can_view(comment_permission, raise_exception=True)
 
     if pin:
         pin_comment(comment)

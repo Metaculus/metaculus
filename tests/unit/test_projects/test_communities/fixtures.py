@@ -8,7 +8,7 @@ from tests.unit.test_projects.factories import factory_project
 def community_public():
     return factory_project(
         type=Project.ProjectTypes.COMMUNITY,
-        name="Metaculus Community",
+        name_original="Metaculus Community",
         slug="community_public",
     )
 

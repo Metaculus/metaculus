@@ -35,7 +35,16 @@ class TestProjectCreate:
                 "leaderboard_score_type": "spot_peer_tournament",
                 **extra_data,
             },
+            format="json",
         )
+
+    @pytest.mark.parametrize("permission", ["admin", "curator", ""])
+    def test_rejects_unsafe_default_permission(self, staff_client, permission):
+        response = self.create_project(staff_client, default_permission=permission)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "default_permission" in response.data
+        assert not Project.objects.filter(slug="minibench").exists()
 
     def test_sets_leaderboard_bot_exclusion_status(self, staff_client):
         response = self.create_project(
@@ -72,6 +81,135 @@ class TestProjectCreate:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert not Project.objects.filter(slug="minibench").exists()
+
+
+class TestProjectUpdate:
+    @pytest.fixture
+    def community(self, user1):
+        project = factory_project(
+            type=Project.ProjectTypes.COMMUNITY,
+            visibility=Project.Visibility.NOT_IN_MAIN_FEED,
+            created_by=user1,
+        )
+        assert (
+            get_project_permission_for_user(project, user=user1)
+            == ObjectPermission.ADMIN
+        )
+
+        return project
+
+    def update(self, client: APIClient, project: Project, data: dict):
+        return client.patch(
+            reverse("project-update", kwargs={"project_id": project.id}),
+            data,
+            format="json",
+        )
+
+    @pytest.mark.parametrize("permission", ["admin", "curator", ""])
+    def test_personal_project_owner_cannot_grant_privileged_defaults(
+        self, user1_client, user1, user2, permission
+    ):
+        project = factory_project(
+            type=Project.ProjectTypes.PERSONAL_PROJECT,
+            created_by=user1,
+            default_permission=None,
+        )
+        response = self.update(
+            user1_client, project, {"default_permission": permission}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "default_permission" in response.data
+        project.refresh_from_db()
+        assert project.default_permission is None
+        assert get_project_permission_for_user(project, user2) is None
+
+    @pytest.mark.parametrize("permission", ["viewer", "forecaster", None])
+    def test_project_admin_can_set_safe_defaults(
+        self, user1_client, community, permission
+    ):
+        response = self.update(
+            user1_client, community, {"default_permission": permission}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        community.refresh_from_db()
+        assert community.default_permission == permission
+
+    def test_project_admin_can_update_own_project(self, user1_client, community):
+        response = self.update(
+            user1_client,
+            community,
+            {
+                "name": "Renamed",
+                "visibility": Project.Visibility.UNLISTED,
+                # Unchanged values are accepted, so a client can send
+                # the whole object back
+                "type": Project.ProjectTypes.COMMUNITY,
+                "show_on_homepage": False,
+            },
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        community.refresh_from_db()
+        assert community.name == "Renamed"
+        assert community.visibility == Project.Visibility.UNLISTED
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [
+            ("type", Project.ProjectTypes.SITE_MAIN),
+            ("default_permission", ObjectPermission.ADMIN),
+            ("default_permission", ObjectPermission.CURATOR),
+            ("visibility", Project.Visibility.NORMAL),
+            ("show_on_homepage", True),
+            ("show_on_services_page", True),
+            ("order", 5),
+            ("prize_pool", "100000"),
+            ("bot_leaderboard_status", Project.BotLeaderboardStatus.INCLUDE),
+        ],
+    )
+    def test_project_admin_cannot_change_site_level_fields(
+        self, user1_client, community, field, value
+    ):
+        before = getattr(community, field)
+        assert before != value
+
+        response = self.update(
+            user1_client, community, {"name": "Renamed", field: value}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert field in response.data
+        community.refresh_from_db()
+        assert getattr(community, field) == before
+        assert community.name != "Renamed"
+
+    def test_staff_project_admin_can_change_site_level_fields(
+        self, create_client_for_user
+    ):
+        staff = factory_user(username="staff", is_staff=True)
+        project = factory_project(
+            type=Project.ProjectTypes.TOURNAMENT,
+            visibility=Project.Visibility.NOT_IN_MAIN_FEED,
+            override_permissions={staff.id: ObjectPermission.ADMIN},
+        )
+
+        response = self.update(
+            create_client_for_user(staff),
+            project,
+            {"visibility": Project.Visibility.NORMAL, "show_on_homepage": True},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        project.refresh_from_db()
+        assert project.visibility == Project.Visibility.NORMAL
+        assert project.show_on_homepage
+
+    def test_non_admin_cannot_update(self, user2_client, community):
+        response = self.update(user2_client, community, {"name": "Renamed"})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
 class TestInviteUsersToPrivateProject:

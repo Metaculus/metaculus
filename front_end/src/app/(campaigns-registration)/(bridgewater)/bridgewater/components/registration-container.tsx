@@ -101,7 +101,6 @@ const RegistrationContainer: FC<RegistrationContainerProps> = ({
               <RegistrationForm
                 onSuccess={handleRegistrationSuccess}
                 campaignKey={CAMPAIGN_KEY}
-                addToProject={undefined}
               />
             </div>
           </div>

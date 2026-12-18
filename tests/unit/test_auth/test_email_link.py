@@ -1,6 +1,7 @@
 import datetime
 import re
 
+import pytest
 from django.contrib.auth.tokens import default_token_generator
 from django.utils import timezone
 from rest_framework.reverse import reverse
@@ -13,7 +14,9 @@ from authentication.services.gated_actions import (
     pop_pending_action,
     set_pending_action,
 )
+from comments.models import Comment
 from posts.models import Vote
+from tests.unit.test_comments.factories import factory_comment
 from tests.unit.test_posts.factories import factory_post
 from users.models import User
 
@@ -189,6 +192,47 @@ class TestEmailLinkVerify:
         assert user.is_active
         assert user.last_login
         assert Vote.objects.filter(user=user, post=post, direction=1).exists()
+
+    def test_public_reply_applied_after_sign_in(
+        self, anon_client, user1, user2, mocker
+    ):
+        mocker.patch("authentication.views.email_link.send_email_link_auth_email")
+        post = factory_post(author=user1)
+        parent = factory_comment(author=user1, on_post=post, is_private=False)
+        payload = {"on_post": post.pk, "parent": parent.pk, "text": "Reply"}
+
+        response = self._request_link(
+            anon_client, user2.email, {"type": "create_comment", "payload": payload}
+        )
+        assert response.status_code == 204
+
+        token = email_link_token_generator.make_token(user2)
+        response = anon_client.post(
+            self.url, {"user_id": user2.id, "token": token}, format="json"
+        )
+        assert response.status_code == 200
+        assert Comment.objects.filter(
+            author=user2, parent=parent, text="Reply"
+        ).exists()
+
+    @pytest.mark.parametrize("flags", [{"is_private": True}, {"is_soft_deleted": True}])
+    def test_signed_out_reply_requires_visible_parent(
+        self, flags, anon_client, user1, mocker
+    ):
+        send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+        post = factory_post(author=user1)
+        parent = factory_comment(author=user1, on_post=post, **flags)
+        payload = {"on_post": post.pk, "parent": parent.pk, "text": "Reply"}
+
+        response = self._request_link(
+            anon_client, user1.email, {"type": "create_comment", "payload": payload}
+        )
+
+        assert response.status_code == 400
+        assert "parent" in response.data
+        send.assert_not_called()
 
     def test_existing_active_user_signs_in(self, anon_client, user1, mocker):
         mocker.patch("authentication.views.email_link.send_email_link_auth_email")

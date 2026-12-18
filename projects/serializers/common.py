@@ -3,11 +3,17 @@ from collections import defaultdict
 from typing import Any, Callable, Iterable
 
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from posts.models import Post
-from projects.models import Project, ProjectUserPermission, ProjectIndex
+from projects.models import (
+    PROJECT_DEFAULT_PERMISSIONS,
+    Project,
+    ProjectUserPermission,
+    ProjectIndex,
+)
 from projects.serializers.communities import CommunitySerializer
 from projects.services.cache import get_projects_questions_count_cached
 from projects.services.common import get_timeline_data_for_projects
@@ -18,6 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    default_permission = serializers.ChoiceField(
+        choices=PROJECT_DEFAULT_PERMISSIONS, allow_null=True, required=False
+    )
+
     class Meta:
         model = Project
         fields = (
@@ -50,6 +60,45 @@ class ProjectSerializer(serializers.ModelSerializer):
             "edited_at",
             "id",
         )
+
+
+class ProjectUpdateSerializer(ProjectSerializer):
+    # Fields that change how the project is treated across the site,
+    # which a project's own admin must not decide
+    STAFF_ONLY_FIELDS = (
+        "type",
+        "order",
+        "prize_pool",
+        "bot_leaderboard_status",
+        "show_on_homepage",
+        "show_on_services_page",
+    )
+
+    def validate(self, attrs: dict):
+        if self.context["user"].is_staff:
+            return attrs
+
+        errors = {
+            field: _("Only staff can change this field")
+            for field in self.STAFF_ONLY_FIELDS
+            if field in attrs and attrs[field] != getattr(self.instance, field)
+        }
+
+        # Same rule as communities: normal visibility puts the project's
+        # posts into the main feed
+        visibility = attrs.get("visibility", self.instance.visibility)
+        if (
+            visibility != self.instance.visibility
+            and visibility == Project.Visibility.NORMAL
+        ):
+            errors["visibility"] = _(
+                "Only staff can make a project part of the main feed"
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+        return attrs
 
 
 class LeaderboardTagSerializer(serializers.ModelSerializer):
