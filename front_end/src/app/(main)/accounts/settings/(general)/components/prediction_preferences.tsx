@@ -7,6 +7,7 @@ import { FC, useState } from "react";
 
 import { updateProfileAction } from "@/app/(main)/accounts/profile/actions";
 import PreferencesSection from "@/app/(main)/accounts/settings/components/preferences_section";
+import { ResilienceInfoTooltip } from "@/components/forecast_maker/resilience_input";
 import RichText from "@/components/rich_text";
 import Checkbox from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/form_field";
@@ -38,6 +39,14 @@ const PredictionPreferences: FC<Props> = ({ user }) => {
     }
   );
 
+  const [updateShowResilience, isPendingUpdateResilience] = useServerAction(
+    async (show_resilience_input: boolean) => {
+      await updateProfileAction({
+        show_resilience_input,
+      });
+    }
+  );
+
   const [updateExpirationPercent, isPendingUpdateExpirationPercent] =
     useServerAction(async (prediction_expiration_percent: number | null) => {
       await updateProfileAction({
@@ -63,6 +72,21 @@ const PredictionPreferences: FC<Props> = ({ user }) => {
           label={t("showCommunityPredictionByDefault")}
         />
         {isPendingUpdateCP && <LoadingSpinner size="1x" />}
+      </div>
+
+      <div className="flex items-center">
+        <Checkbox
+          checked={user.show_resilience_input}
+          onChange={(checked) => {
+            void updateShowResilience(checked);
+          }}
+          className="flex items-center p-1"
+          inputClassName="text-gray-900 dark:text-gray-900-dark"
+          readOnly={isPendingUpdateResilience}
+          label={t("showResilienceInput")}
+        />
+        <ResilienceInfoTooltip />
+        {isPendingUpdateResilience && <LoadingSpinner size="1x" />}
       </div>
 
       <div className="flex flex-col gap-2">

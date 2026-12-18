@@ -73,6 +73,13 @@ import {
 import { validateUserQuantileData } from "../helpers";
 import PredictButton from "../predict_button";
 import ForecastMakerGroupControls from "./forecast_maker_group_menu";
+import {
+  getInitialResilienceState,
+  getReaffirmResilience,
+  getResiliencePayload,
+  ResilienceState,
+  useIsResilienceInputEnabled,
+} from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -100,6 +107,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
   const subQuestionId = Number(params.get(SLUG_POST_SUB_QUESTION_ID));
   const { id: postId, user_permission: permission } = post;
   const { user } = useAuth();
+  const isResilienceEnabled = useIsResilienceInputEnabled();
   const prevForecastValuesMap = useMemo(
     () =>
       questions.reduce<
@@ -342,6 +350,9 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
                 prevOption.question
               ),
               isDirty: false,
+              resilience: getInitialResilienceState(
+                prevOption.question.my_forecasts?.latest?.resilience
+              ),
             };
           }
 
@@ -350,6 +361,25 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       );
     },
     [prevForecastValuesMap]
+  );
+
+  const handleResilienceChange = useCallback(
+    (optionId: number, resilience: ResilienceState) => {
+      setGroupOptions((prev) =>
+        prev.map((option) =>
+          option.id === optionId
+            ? {
+                ...option,
+                resilience,
+                // a resilience-only change resubmits an existing forecast;
+                // without one it would submit the untouched default
+                isDirty: option.isDirty || option.hasUserForecast,
+              }
+            : option
+        )
+      );
+    },
+    []
   );
 
   const handleSingleQuestionSubmit = useCallback(
@@ -400,6 +430,10 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
                     optionToSubmit.userQuantileForecast
                   ),
                 },
+          resilience: getResiliencePayload(
+            optionToSubmit.resilience,
+            isResilienceEnabled
+          ),
         },
       ]);
 
@@ -416,7 +450,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       setIsSubmitting(false);
       return response;
     },
-    [postId, onPredictionSubmit, groupOptions]
+    [postId, onPredictionSubmit, groupOptions, isResilienceEnabled]
   );
 
   const handlePredictSubmit = useCallback(async () => {
@@ -456,9 +490,11 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
           userQuantileForecast,
           forecastInputMode,
           forecastExpiration,
+          resilience,
         }) => {
           return {
             questionId: question.id,
+            resilience: getResiliencePayload(resilience, isResilienceEnabled),
             forecastEndTime: forecastExpirationToDate(
               forecastExpiration,
               getExpirationBaseDate(question)
@@ -509,7 +545,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     );
     onPredictionSubmit?.();
     setIsSubmitting(false);
-  }, [postId, questionsToSubmit, t, onPredictionSubmit]);
+  }, [postId, questionsToSubmit, t, onPredictionSubmit, isResilienceEnabled]);
 
   const predictedQuestions = useMemo(() => {
     return questions
@@ -616,6 +652,10 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
               probabilityYes: null,
             },
             distributionInput: latest.distribution_input,
+            resilience: getReaffirmResilience(
+              latest.resilience,
+              isResilienceEnabled
+            ),
           };
         }
       )
@@ -628,7 +668,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     }
     setIsSubmitting(false);
     onPredictionSubmit?.();
-  }, [postId, predictedQuestions, onPredictionSubmit]);
+  }, [postId, predictedQuestions, onPredictionSubmit, isResilienceEnabled]);
 
   return (
     <>
@@ -647,6 +687,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
         handleForecastInputModeChange={handleForecastInputModeChange}
         handleCopy={handleCopy}
         handleForecastExpiration={handleForecastExpiration}
+        handleResilienceChange={handleResilienceChange}
         permission={permission}
       />
       <ForecastPredictionMessage
@@ -766,6 +807,7 @@ function generateGroupOptions({
         : null,
       resolution: q.resolution,
       isDirty: false,
+      resilience: getInitialResilienceState(last?.resilience),
       hasUserForecast: !isNil(prevForecast),
       wasWithdrawn,
       withdrawnEndTimeSec: last?.end_time ?? null,
@@ -820,6 +862,7 @@ function updateGroupOptions(groupOption: ContinuousGroupOption) {
     userQuantileForecast,
     userQuartiles,
     isDirty: false,
+    resilience: { ...groupOption.resilience, isDirty: false },
     hasUserForecast: true,
     wasWithdrawn: false,
     withdrawnEndTimeSec: null,

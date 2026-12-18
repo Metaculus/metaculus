@@ -75,6 +75,12 @@ import {
   validateUserQuantileData,
 } from "../helpers";
 import PredictButton from "../predict_button";
+import ResilienceInput, {
+  getInitialResilienceState,
+  getResiliencePayload,
+  ResilienceState,
+  useIsResilienceInputEnabled,
+} from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -151,6 +157,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
         quantileForecast: DistributionQuantileComponent;
         quantileValue: number | null;
         forecastInputMode: ContinuousForecastInputType;
+        resilience: ResilienceState;
       }
     >
   >(() =>
@@ -221,6 +228,26 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
   const isPickerDirty = useMemo(
     () => questionOptions.some((option) => option.isDirty),
     [questionOptions]
+  );
+  // each branch has its own resilience input; a resilience-only change
+  // resubmits that branch's forecast, so it only counts when there is one
+  const isResilienceEnabled = useIsResilienceInputEnabled();
+  const isResilienceDirty =
+    isResilienceEnabled &&
+    questionOptions.some(
+      (option) =>
+        option.resilience.isDirty &&
+        (option.value !== null || option.quantileValue !== null)
+    );
+  const handleResilienceChange = useCallback(
+    (optionId: number, resilience: ResilienceState) => {
+      setQuestionOptions((prev) =>
+        prev.map((option) =>
+          option.id === optionId ? { ...option, resilience } : option
+        )
+      );
+    },
+    []
   );
   const questionsToSubmit = useMemo(
     () =>
@@ -439,6 +466,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
             ),
             quantileForecast,
             isDirty: false,
+            resilience: getInitialResilienceState(latestYes?.resilience),
             forecastInputMode:
               prevYesForecastValue?.type ?? prevChoice.forecastInputMode,
           };
@@ -466,6 +494,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
             ),
             quantileForecast,
             isDirty: false,
+            resilience: getInitialResilienceState(latestNo?.resilience),
             forecastInputMode:
               prevNoForecastValue?.type ?? prevChoice.forecastInputMode,
           };
@@ -523,6 +552,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
           quantileForecast,
           forecastInputMode,
           forecastExpiration: questionForecastExpiration,
+          resilience: optionResilience,
         }) => ({
           questionId: question.id,
           forecastEndTime: forecastExpirationToDate(
@@ -545,6 +575,10 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
                 ? sliderForecast
                 : clearQuantileComponents(quantileForecast),
           } as DistributionSlider | DistributionQuantile,
+          resilience: getResiliencePayload(
+            optionResilience,
+            isResilienceEnabled
+          ),
         })
       )
     );
@@ -604,6 +638,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
                 ),
               }),
           isDirty: false,
+          resilience: { ...prevChoice.resilience, isDirty: false },
         };
       })
     );
@@ -711,15 +746,26 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
         : undefined;
 
   const predictButtonIsDirty =
-    activeOptionData?.forecastInputMode ===
+    (activeOptionData?.forecastInputMode ===
       ContinuousForecastInputType.Quantile && activeOptionData?.quantileForecast
       ? activeOptionData.quantileForecast.some((q) => q.isDirty)
-      : isPickerDirty;
+      : isPickerDirty) || isResilienceDirty;
 
   let SubmitControls: ReactNode = null;
   if (canPredict) {
     SubmitControls = (
       <>
+        {isResilienceEnabled && activeOptionData && (
+          <ResilienceInput
+            // the active branch's own resilience
+            key={activeOptionData.id}
+            state={activeOptionData.resilience}
+            onChange={(state) =>
+              handleResilienceChange(activeOptionData.id, state)
+            }
+            className="mx-auto mt-5 max-w-md px-4"
+          />
+        )}
         <div
           className={cn(
             "flex flex-wrap items-center justify-center gap-3 px-4",
@@ -762,7 +808,8 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
                     {t("addComponentButton")}
                   </Button>
                 )}
-              {(activeOptionData?.forecastInputMode ===
+              {isResilienceDirty ||
+              (activeOptionData?.forecastInputMode ===
                 ContinuousForecastInputType.Slider &&
                 isPickerDirty) ||
               (activeOptionData?.forecastInputMode ===
@@ -1032,6 +1079,7 @@ function getQuestionOptions(
         };
       })(),
       isDirty: false,
+      resilience: getInitialResilienceState(latestYes?.resilience),
       question: question_yes,
       forecastExpiration: buildDefaultForecastExpiration(
         question_yes,
@@ -1078,6 +1126,7 @@ function getQuestionOptions(
         };
       })(),
       isDirty: false,
+      resilience: getInitialResilienceState(latestNo?.resilience),
       question: question_no,
       forecastExpiration: buildDefaultForecastExpiration(
         question_no,

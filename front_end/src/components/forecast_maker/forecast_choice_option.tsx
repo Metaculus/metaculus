@@ -65,6 +65,8 @@ type Props<T> = {
   isAnimating?: boolean;
   onInteraction?: () => void;
   rowRef?: React.RefObject<HTMLTableRowElement | null>;
+  // extra full-width row under the option, e.g. its resilience input
+  footer?: ReactNode;
 };
 
 const ForecastChoiceOption = <T = string,>({
@@ -91,6 +93,7 @@ const ForecastChoiceOption = <T = string,>({
   isAnimating = false,
   onInteraction,
   rowRef,
+  footer,
 }: Props<T>) => {
   const t = useTranslations();
   const locale = useLocale();
@@ -346,6 +349,19 @@ const ForecastChoiceOption = <T = string,>({
           </div>
         </td>
       </tr>
+      {footer && (
+        <tr
+          className={cn({
+            "bg-orange-200 dark:bg-orange-200-dark": isRowDirty,
+            "bg-blue-200  dark:bg-blue-200-dark": highlightedOptionId === id,
+          })}
+          onClick={() => onOptionClick?.(id)}
+        >
+          <td className="px-3 pb-2" colSpan={4}>
+            {footer}
+          </td>
+        </tr>
+      )}
     </>
   );
 };

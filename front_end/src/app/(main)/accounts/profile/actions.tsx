@@ -111,6 +111,7 @@ export async function updateProfileAction(
       | "language"
       | "metaculus_news_subscription"
       | "automatically_follow_on_predict"
+      | "show_resilience_input"
       | "follow_notify_cp_change_threshold"
       | "follow_notify_comments_frequency"
       | "follow_notify_milestone_step"
