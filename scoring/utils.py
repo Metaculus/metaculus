@@ -1083,7 +1083,7 @@ def get_contribution_comment_insight(user: User, leaderboard: Leaderboard):
                 aggregate=Sum,
             )
         )
-        .exclude(annotated_vote_score=0)
+        .filter(annotated_vote_score__gt=0)
         .distinct("pk")
     )
 
