@@ -13,6 +13,7 @@ from django_select2.forms import ModelSelect2MultipleWidget
 from posts.models import Post
 from projects.services.subscriptions import notify_post_added_to_project
 from projects.models import (
+    PROJECT_DEFAULT_PERMISSIONS,
     Project,
     ProjectUserPermission,
     ProjectIndex,
@@ -360,6 +361,9 @@ class ProjectAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["default_permission"].choices = [("", "---------")] + [
+            (p.value, p.label) for p in PROJECT_DEFAULT_PERMISSIONS
+        ]
         if self.instance.pk:
             self.fields["primary_leaderboard"].queryset = Leaderboard.objects.filter(
                 project=self.instance
