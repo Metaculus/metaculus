@@ -335,7 +335,10 @@ class UserAdmin(admin.ModelAdmin):
         return format_html('<a href="{}">View Comments</a>', url)
 
     def view_forecasts(self, obj):
-        url = reverse("admin:questions_forecast_changelist") + f"?author={obj.id}"
+        url = (
+            reverse("admin:questions_forecast_changelist")
+            + f"?author={obj.id}&spam_authors=include"
+        )
         return format_html('<a href="{}">View Forecasts</a>', url)
 
     def bio_length(self, obj):
