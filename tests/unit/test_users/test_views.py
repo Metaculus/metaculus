@@ -323,6 +323,16 @@ class TestUserProfileUpdate:
         assert bot.username in message, "Email should name the deactivated bot"
         assert "Your own account is not affected" in message
 
+    def test_cannot_change_is_bot(self, user1: User, user1_client: APIClient) -> None:
+        response = user1_client.patch(
+            self.url, {"is_bot": True, "occupation": "Forecaster"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        user1.refresh_from_db()
+        assert user1.occupation == "Forecaster"
+        assert not user1.is_bot
+
 
 def mock_spam_detection_and_email(
     mocker: Mock, gpt_spam_check_returns_positive: bool
