@@ -63,12 +63,19 @@ type Props = {
   lanes: Lane[];
   activeIndex: number;
   onSelect: (index: number) => void;
+  onHover: (index: number) => void;
   onOpen: (questionId: string) => void;
 };
 
 // Every forecast in the area as a lane on an even timeline that fits the
 // card. A lane shows its forecast in the statement deck and opens it.
-const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
+const SwimlaneChart: FC<Props> = ({
+  lanes,
+  activeIndex,
+  onSelect,
+  onHover,
+  onOpen,
+}) => {
   const t = useTranslations();
   const plotRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLElement>(null);
@@ -253,7 +260,7 @@ const SwimlaneChart: FC<Props> = ({ lanes, activeIndex, onSelect, onOpen }) => {
               // Not pointerenter, which also fires when the page scrolls a
               // lane under a pointer that is at rest.
               onPointerMove={(event) => {
-                if (event.pointerType === "mouse" && !active) onSelect(i);
+                if (event.pointerType === "mouse" && !active) onHover(i);
               }}
               onFocus={() => {
                 if (!touchRef.current) onSelect(i);

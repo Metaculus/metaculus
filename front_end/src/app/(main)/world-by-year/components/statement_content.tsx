@@ -8,6 +8,7 @@ import cn from "@/utils/core/cn";
 import ForecastDistribution from "./forecast_distribution";
 import { OpenIcon } from "./icons";
 import KindChip from "./kind_chip";
+import { FOCUS_RING_CLASSNAME } from "./theme";
 import { WorldQuestion } from "../data/questions";
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
 const StatementContent: FC<Props> = ({ question, onOpen, swipe = false }) => {
   const t = useTranslations();
   const title = t(question.headlineKey);
+  const openLabel = t("worldByYearOpenForecastNamed", { title });
 
   return (
     <>
@@ -37,22 +39,23 @@ const StatementContent: FC<Props> = ({ question, onOpen, swipe = false }) => {
           // as tall as the chip.
           <button
             type="button"
-            aria-hidden="true"
-            tabIndex={-1}
+            aria-label={openLabel}
             onClick={() => onOpen(question.id)}
-            className="-my-2.5 -mr-2.5 ml-auto grid size-11 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-[var(--wby-fg)] outline-none"
+            className="group/open -my-2.5 -mr-2.5 ml-auto grid size-11 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-[var(--wby-fg)] outline-none"
           >
-            <span className="grid size-[26px] place-items-center rounded-full bg-[rgba(var(--wby-ink),.14)]">
+            <span className="grid size-[26px] place-items-center rounded-full bg-[rgba(var(--wby-ink),.14)] group-focus-visible/open:outline group-focus-visible/open:outline-2 group-focus-visible/open:outline-offset-2 group-focus-visible/open:outline-[var(--wby-year)]">
               <OpenIcon className="size-3" />
             </span>
           </button>
         ) : (
           <button
             type="button"
-            aria-hidden="true"
-            tabIndex={-1}
+            aria-label={openLabel}
             onClick={() => onOpen(question.id)}
-            className="ml-auto grid size-6 flex-none cursor-pointer place-items-center rounded-full border-0 bg-[rgba(var(--wby-ink),.16)] p-0 text-[var(--wby-fg)] outline-none transition-[background-color,transform] duration-150 ease-[cubic-bezier(.23,1,.32,1)] [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-px [@media(hover:hover)_and_(pointer:fine)]:hover:translate-x-px [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[rgba(var(--wby-ink),.26)]"
+            className={cn(
+              FOCUS_RING_CLASSNAME,
+              "ml-auto grid size-6 flex-none cursor-pointer place-items-center rounded-full border-0 bg-[rgba(var(--wby-ink),.16)] p-0 text-[var(--wby-fg)] transition-[background-color,transform] duration-150 ease-[cubic-bezier(.23,1,.32,1)] [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-px [@media(hover:hover)_and_(pointer:fine)]:hover:translate-x-px [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[rgba(var(--wby-ink),.26)]"
+            )}
           >
             <OpenIcon className="size-3" />
           </button>
@@ -68,8 +71,9 @@ const StatementContent: FC<Props> = ({ question, onOpen, swipe = false }) => {
       >
         <button
           type="button"
+          data-wby-primary
           onClick={() => onOpen(question.id)}
-          aria-label={t("worldByYearOpenForecastNamed", { title })}
+          aria-label={openLabel}
           className={cn(
             "block cursor-pointer appearance-none rounded border-0 bg-transparent p-0 text-left text-inherit underline decoration-transparent decoration-1 underline-offset-[.18em] outline-none transition-[text-decoration-color] duration-200 [font:inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--wby-year)]",
             // On a touch screen the hover would stick after the tap.

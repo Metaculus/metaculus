@@ -58,7 +58,6 @@ const HeroPages: FC<Props> = ({ onJump, className }) => {
       <div
         ref={deckRef}
         role="group"
-        aria-roledescription="carousel"
         aria-label={t("worldByYearMilestonesLabel", { count })}
         tabIndex={single ? undefined : 0}
         onScroll={onScroll}
@@ -75,7 +74,6 @@ const HeroPages: FC<Props> = ({ onJump, className }) => {
             key={question.id}
             data-wby-slide
             role="group"
-            aria-roledescription="slide"
             aria-label={t("worldByYearStatementOf", {
               index: String(i + 1),
               total: String(count),
@@ -88,6 +86,7 @@ const HeroPages: FC<Props> = ({ onJump, className }) => {
           >
             <button
               type="button"
+              data-wby-primary
               onClick={() => onJump(question)}
               className={cn(
                 GLASS_CARD_CLASSNAME,

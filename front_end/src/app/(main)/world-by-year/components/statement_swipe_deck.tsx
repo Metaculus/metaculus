@@ -113,7 +113,6 @@ const StatementSwipeDeck: FC<Props> = ({
     <div
       ref={deckRef}
       role="group"
-      aria-roledescription="carousel"
       aria-label={t("worldByYearStatementsLabel", { area: areaTitle })}
       tabIndex={single ? undefined : 0}
       onScroll={onScroll}
@@ -133,7 +132,6 @@ const StatementSwipeDeck: FC<Props> = ({
           key={question.id}
           data-wby-slide
           role="group"
-          aria-roledescription="slide"
           aria-label={t("worldByYearStatementOf", {
             index: String(i + 1),
             total: String(count),

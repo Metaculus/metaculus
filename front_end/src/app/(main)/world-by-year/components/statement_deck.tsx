@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { FC } from "react";
+import { FC, RefObject } from "react";
 
 import cn from "@/utils/core/cn";
 
@@ -13,6 +13,7 @@ type Props = {
   activeIndex: number;
   areaTitle: string;
   onOpen: (questionId: string) => void;
+  deckRef: RefObject<HTMLDivElement | null>;
 };
 
 // The statements share one grid cell, so the tallest sets the height and the
@@ -22,14 +23,15 @@ const StatementDeck: FC<Props> = ({
   activeIndex,
   areaTitle,
   onOpen,
+  deckRef,
 }) => {
   const t = useTranslations();
 
   return (
     <div className="relative z-[2] min-w-0">
       <div
+        ref={deckRef}
         role="group"
-        aria-roledescription="carousel"
         aria-label={t("worldByYearStatementsLabel", { area: areaTitle })}
         className="grid h-full"
       >

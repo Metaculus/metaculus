@@ -60,6 +60,7 @@ export function AreaSection({ area }: { area: WorldArea }) {
   const headRef = useRef<HTMLHeadingElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const deckRef = useRef<HTMLDivElement>(null);
   const glassRef = useRef<HTMLCanvasElement>(null);
   const bandRef = useRef<HTMLCanvasElement | null>(null);
   const paintCardsRef = useRef<(() => void) | null>(null);
@@ -86,6 +87,11 @@ export function AreaSection({ area }: { area: WorldArea }) {
 
   const select = (index: number) =>
     setActiveIndex(Math.max(0, Math.min(statements.length - 1, index)));
+  // Keep hover from making the focused statement inert.
+  const hoverSelect = (index: number) => {
+    if (deckRef.current?.contains(document.activeElement)) return;
+    select(index);
+  };
 
   const jumpIndex =
     jumpTarget?.area === area
@@ -206,11 +212,13 @@ export function AreaSection({ area }: { area: WorldArea }) {
                 activeIndex={activeIndex}
                 areaTitle={title}
                 onOpen={openQuestion}
+                deckRef={deckRef}
               />
               <SwimlaneChart
                 lanes={lanes}
                 activeIndex={activeIndex}
                 onSelect={select}
+                onHover={hoverSelect}
                 onOpen={openQuestion}
               />
             </div>

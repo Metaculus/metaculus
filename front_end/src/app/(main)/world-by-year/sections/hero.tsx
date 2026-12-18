@@ -10,12 +10,10 @@ import HeroTimeline from "../components/hero_timeline";
 import { useQuestionJump } from "../components/question_jump_provider";
 import { WORLD_BY_YEAR_THEME_CLASSNAME } from "../components/theme";
 
-// The hero changes to its phone layout where the rest of the page does, at
-// 720px and narrower. These three classes are the whole switch: only the
-// desktop hero fills the screen, and each layout hides on the other side.
+// Both layouts switch at the same breakpoint to cover fractional widths.
 const FILL_ON_DESKTOP_CLASSNAME =
   "min-[721px]:min-h-[calc(100svh-var(--top-chrome-height,3rem))]";
-const DESKTOP_ONLY_CLASSNAME = "max-[720px]:hidden";
+const DESKTOP_ONLY_CLASSNAME = "hidden min-[721px]:block";
 const PHONE_ONLY_CLASSNAME = "min-[721px]:hidden";
 
 export function HeroSection() {

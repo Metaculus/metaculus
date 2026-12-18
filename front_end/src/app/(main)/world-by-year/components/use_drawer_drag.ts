@@ -38,7 +38,9 @@ export const useDrawerDrag = ({ panelRef, onClose }: Options) => {
     } | null = null;
     let settleTimer: number | undefined;
     const onDown = (event: PointerEvent) => {
-      if (event.button || !window.matchMedia(DRAWER_QUERY).matches) return;
+      if (drag || event.button || !window.matchMedia(DRAWER_QUERY).matches) {
+        return;
+      }
       drag = {
         y: event.clientY,
         pointerId: event.pointerId,

@@ -13,8 +13,7 @@ import { prefersReducedMotion, swallowNextClick } from "../helpers/dom";
 
 const DRAG_START_PX = 4;
 const DRAG_STEP_PX = 40;
-// How long a released mouse drag is given to glide to its card where the
-// browser has no scrollend event.
+// Timeout for browsers without scrollend.
 const SETTLE_MS = 600;
 
 // What every swipe deck's scroller carries: it bleeds to the screen's edges,
@@ -43,7 +42,8 @@ type Options = {
 
 // A row of cards swiped sideways on the browser's own scroll snapping. Each
 // card is a child of the deck marked data-wby-slide, and snaps with
-// scroll-snap-stop: always so a hard fling still turns one card.
+// scroll-snap-stop: always so a hard fling still turns one card. The button
+// the arrow keys focus on each card is marked data-wby-primary.
 export const useSwipeDeck = ({
   count,
   initialIndex = 0,
@@ -52,29 +52,58 @@ export const useSwipeDeck = ({
   const deckRef = useRef<HTMLDivElement>(null);
   // The card the deck is on, as last reported or as last told.
   const indexRef = useRef(initialIndex);
+  // Rapid key presses advance from the requested card while scrolling catches up.
+  const targetRef = useRef<number | null>(null);
+  const targetTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const single = count === 1;
+
+  const clampIndex = useCallback(
+    (index: number) => Math.max(0, Math.min(count - 1, index)),
+    [count]
+  );
 
   const scrollToCard = useCallback(
     (index: number, smooth: boolean) => {
       const deck = deckRef.current;
       if (!deck) return;
       deck.scrollTo({
-        left: Math.max(0, Math.min(count - 1, index)) * stepOf(deck),
+        left: clampIndex(index) * stepOf(deck),
         behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto",
       });
     },
-    [count]
+    [clampIndex]
   );
+
+  const releaseTarget = useCallback(() => {
+    clearTimeout(targetTimerRef.current);
+    targetRef.current = null;
+  }, []);
 
   // A card chosen from outside is put in place at once.
   const showCard = useCallback(
     (index: number) => {
+      // An onIndexChange echoed by the parent must not interrupt the scroll.
       if (indexRef.current === index) return;
+      releaseTarget();
       indexRef.current = index;
       scrollToCard(index, false);
     },
-    [scrollToCard]
+    [scrollToCard, releaseTarget]
   );
+
+  useEffect(() => {
+    const deck = deckRef.current;
+    if (!deck) return;
+    deck.addEventListener("scrollend", releaseTarget);
+    deck.addEventListener("pointerdown", releaseTarget);
+    deck.addEventListener("wheel", releaseTarget, { passive: true });
+    return () => {
+      releaseTarget();
+      deck.removeEventListener("scrollend", releaseTarget);
+      deck.removeEventListener("pointerdown", releaseTarget);
+      deck.removeEventListener("wheel", releaseTarget);
+    };
+  }, [releaseTarget]);
 
   // The cards' width follows the window's, and with it where each one snaps.
   useLayoutEffect(() => {
@@ -97,7 +126,12 @@ export const useSwipeDeck = ({
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck || single) return;
-    let drag: { x: number; scrollLeft: number; index: number } | null = null;
+    let drag: {
+      pointerId: number;
+      x: number;
+      scrollLeft: number;
+      index: number;
+    } | null = null;
     let moved = false;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
     // Snapping stays off until the glide to the card is over, or the browser
@@ -108,8 +142,9 @@ export const useSwipeDeck = ({
       deck.removeAttribute("data-loose");
     };
     const onDown = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse" || event.button) return;
+      if (drag || event.pointerType !== "mouse" || event.button) return;
       drag = {
+        pointerId: event.pointerId,
         x: event.clientX,
         scrollLeft: deck.scrollLeft,
         index: indexRef.current,
@@ -117,7 +152,7 @@ export const useSwipeDeck = ({
       moved = false;
     };
     const onMove = (event: PointerEvent) => {
-      if (!drag) return;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       const dx = event.clientX - drag.x;
       if (!moved && Math.abs(dx) > DRAG_START_PX) {
         moved = true;
@@ -128,7 +163,7 @@ export const useSwipeDeck = ({
       if (moved) deck.scrollLeft = drag.scrollLeft - dx;
     };
     const onUp = (event: PointerEvent) => {
-      if (!drag) return;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       const dx = event.clientX - drag.x;
       const { index } = drag;
       drag = null;
@@ -161,14 +196,21 @@ export const useSwipeDeck = ({
     const deck = deckRef.current;
     const step = deck ? stepOf(deck) : 0;
     if (!deck || !step) return;
-    const index = Math.max(
-      0,
-      Math.min(count - 1, Math.round(deck.scrollLeft / step))
-    );
+    const index = clampIndex(Math.round(deck.scrollLeft / step));
     if (index !== indexRef.current) {
       indexRef.current = index;
       onIndexChange(index);
     }
+  };
+
+  const requestCard = (index: number) => {
+    if (index === (targetRef.current ?? indexRef.current)) return;
+    clearTimeout(targetTimerRef.current);
+    targetRef.current = index;
+    if (!("onscrollend" in window)) {
+      targetTimerRef.current = setTimeout(releaseTarget, SETTLE_MS);
+    }
+    scrollToCard(index, true);
   };
 
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
@@ -176,16 +218,22 @@ export const useSwipeDeck = ({
     const card = event.target.closest("[data-wby-slide]");
     if (!deck || !card) return;
     const index = Array.from(deck.children).indexOf(card);
-    if (index >= 0 && index !== indexRef.current) scrollToCard(index, true);
+    if (index >= 0) requestCard(index);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    scrollToCard(
-      indexRef.current + (event.key === "ArrowRight" ? 1 : -1),
-      true
+    const deck = deckRef.current;
+    if (!deck) return;
+    const index = clampIndex(
+      (targetRef.current ?? indexRef.current) +
+        (event.key === "ArrowRight" ? 1 : -1)
     );
+    requestCard(index);
+    deck.children[index]
+      ?.querySelector<HTMLElement>("[data-wby-primary]")
+      ?.focus({ preventScroll: true });
   };
 
   return { deckRef, showCard, onScroll, onFocus, onKeyDown };

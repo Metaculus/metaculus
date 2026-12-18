@@ -179,19 +179,30 @@ const DiveDeeperView: FC<ViewProps> = ({
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    let drag: { y: number; scrollTop: number; moved: boolean } | null = null;
+    let drag: {
+      pointerId: number;
+      y: number;
+      scrollTop: number;
+      moved: boolean;
+    } | null = null;
     const onDown = (event: PointerEvent) => {
       if (
+        drag ||
         event.pointerType !== "mouse" ||
         event.button ||
         list.scrollHeight <= list.clientHeight + 2
       ) {
         return;
       }
-      drag = { y: event.clientY, scrollTop: list.scrollTop, moved: false };
+      drag = {
+        pointerId: event.pointerId,
+        y: event.clientY,
+        scrollTop: list.scrollTop,
+        moved: false,
+      };
     };
     const onMove = (event: PointerEvent) => {
-      if (!drag) return;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       const dy = event.clientY - drag.y;
       if (!drag.moved && Math.abs(dy) > LIST_DRAG_START_PX) {
         drag.moved = true;
@@ -202,21 +213,23 @@ const DiveDeeperView: FC<ViewProps> = ({
         event.preventDefault();
       }
     };
-    const onUp = () => {
-      if (!drag) return;
+    const onEnd = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
       const { moved } = drag;
       drag = null;
       if (!moved) return;
       setGrabbing(false);
-      swallowNextClick(list);
+      if (event.type === "pointerup") swallowNextClick(list);
     };
     list.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
     return () => {
       list.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
     };
   }, []);
 
@@ -303,7 +316,7 @@ const DiveDeeperView: FC<ViewProps> = ({
       <div
         ref={stageRef}
         className={cn(
-          "wby-deep-stage grid min-w-0 self-stretch overflow-y-auto overscroll-contain max-[720px]:touch-pan-y",
+          "wby-deep-stage grid min-w-0 self-stretch overflow-y-auto overflow-x-hidden overscroll-contain max-[720px]:touch-pan-y",
           reading
             ? "items-start justify-items-center"
             : "place-items-center pb-2 max-[960px]:pb-5 max-[720px]:pb-1"

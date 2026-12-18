@@ -205,6 +205,18 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
       document.removeEventListener("pointerdown", onPointerDown, true);
   }, [tapped]);
 
+  useEffect(() => {
+    if (!floating) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setPick((prev) =>
+        prev?.shown ? { ...prev, shown: false, tapped: false } : prev
+      );
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [floating]);
+
   // Above the line the nearest capability, from the line down the nearest
   // adoption.
   const markAt = (event: ReactPointerEvent | ReactMouseEvent) => {
@@ -220,7 +232,8 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
   const onZonePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const pointer = pointerRef.current;
     pointer.type = event.pointerType || "mouse";
-    pointer.shownAtPress = floating && pick ? pick.id : null;
+    // A mouse preview must not count as the first tap.
+    pointer.shownAtPress = tapped && pick ? pick.id : null;
     if (pointer.type === "mouse") pointer.inside = true;
     const question = markAt(event);
     if (question) show(question, pointer.type !== "mouse");
@@ -235,8 +248,13 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
     if (question) show(question, !byMouse);
   };
 
-  const onZonePointerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onHoverLeave = (
+    event: ReactPointerEvent<HTMLElement>,
+    other: RefObject<HTMLElement | null>
+  ) => {
     if (event.pointerType !== "mouse") return;
+    const to = event.relatedTarget;
+    if (to instanceof Node && other.current?.contains(to)) return;
     pointerRef.current.inside = false;
     hide();
   };
@@ -529,7 +547,7 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
             aria-describedby={hintId}
             onPointerDown={onZonePointerDown}
             onPointerMove={onZonePointerMove}
-            onPointerLeave={onZonePointerLeave}
+            onPointerLeave={(event) => onHoverLeave(event, floatRef)}
             onClick={onZoneClick}
             onFocus={onZoneFocus}
             onBlur={onZoneBlur}
@@ -546,6 +564,7 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
           <div
             ref={floatRef}
             aria-hidden
+            onPointerLeave={(event) => onHoverLeave(event, zoneRef)}
             onClick={() => {
               if (!tapped || !picked) return;
               hide();
@@ -565,9 +584,22 @@ const HeroTimeline: FC<Props> = ({ heroRef, headRef, onJump, className }) => {
                   ? "[transition:transform_.18s_cubic-bezier(.23,1,.32,1),opacity_.12s_ease-out]"
                   : "[transition:opacity_.12s_ease-out]"
                 : "invisible opacity-0 [transition:opacity_.12s_ease-out,visibility_0s_.12s]",
-              tapped ? "cursor-pointer" : "pointer-events-none"
+              tapped && "cursor-pointer",
+              !floating && "pointer-events-none"
             )}
           >
+            {/* Bridges the gap to the band, so the mouse can cross it. */}
+            {!tapped && (
+              <span
+                style={{
+                  height: FLOAT_GAP + 1,
+                  ...(picked?.kind === "use"
+                    ? { bottom: "100%" }
+                    : { top: "100%" }),
+                }}
+                className="absolute inset-x-0"
+              />
+            )}
             <span className="grid w-full flex-1">
               {sorted.map((question) => (
                 <MilestoneFace
