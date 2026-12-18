@@ -34,14 +34,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const id = +params.id;
   // Same requests as the layout and overview page below,
   // so Next.js dedupes them within the render.
-  const [profileResult, medalsResult] = await Promise.allSettled([
+  const [profile, medals] = await Promise.all([
     ServerProfileApi.getProfileById(id, { includeStats: true }),
-    ServerLeaderboardApi.getUserMedals(id),
+    ServerLeaderboardApi.getUserMedals(id).catch(() => null),
   ]);
-  if (profileResult.status === "rejected") {
-    throw profileResult.reason;
-  }
-  const profile = profileResult.value;
 
   if (!profile) {
     return {};
@@ -51,8 +47,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   // Profiles of accounts with no medals are thin pages (and often spam),
   // so keep them out of search engine indexes. A failed medals request
   // leaves the profile indexable rather than de-indexing it.
-  const hasNoMedals =
-    medalsResult.status === "fulfilled" && medalsResult.value.length === 0;
+  const hasNoMedals = medals?.length === 0;
 
   return {
     title: `${profile.username}'s profile | Metaculus`,
