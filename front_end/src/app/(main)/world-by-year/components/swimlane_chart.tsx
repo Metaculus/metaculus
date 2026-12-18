@@ -83,7 +83,7 @@ const SwimlaneChart: FC<Props> = ({
   const laneRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const labelRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const textRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const touchRef = useRef(false);
+  const activeAtTouchRef = useRef<boolean | null>(null);
   const [today] = useState(todayToTheDay);
   const [sizes, setSizes] = useState<Sizes | null>(null);
   const [barYs, setBarYs] = useState<number[]>([]);
@@ -255,24 +255,32 @@ const SwimlaneChart: FC<Props> = ({
               type="button"
               aria-label={t("worldByYearOpenForecastNamed", { title: label })}
               onPointerDown={(event) => {
-                touchRef.current = event.pointerType !== "mouse";
+                activeAtTouchRef.current =
+                  event.pointerType === "mouse" ? null : active;
               }}
               // Not pointerenter, which also fires when the page scrolls a
               // lane under a pointer that is at rest.
               onPointerMove={(event) => {
                 if (event.pointerType === "mouse" && !active) onHover(i);
               }}
-              onFocus={() => {
-                if (!touchRef.current) onSelect(i);
+              onFocus={(event) => {
+                if (
+                  activeAtTouchRef.current === null ||
+                  event.currentTarget.matches(":focus-visible")
+                ) {
+                  onSelect(i);
+                }
               }}
               onKeyDown={() => {
-                touchRef.current = false;
+                activeAtTouchRef.current = null;
               }}
               onClick={(event) => {
                 onSelect(i);
                 // A finger shows the lane on the first tap and opens it on
                 // the second.
-                if (touchRef.current && event.detail > 0 && !active) return;
+                if (event.detail > 0 && activeAtTouchRef.current === false) {
+                  return;
+                }
                 onOpen(question.id);
               }}
               className={cn(

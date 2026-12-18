@@ -118,17 +118,24 @@ const DiveDeeperView: FC<ViewProps> = ({
     () => areaLanes(allQuestions, area).map((lane) => lane.question),
     [allQuestions, area]
   );
-  const { index, direction, step, select, stageRef, cardRef, onKeyDown } =
-    useForecastDetailNavigation({
-      count: questions.length,
-      initialIndex: Math.max(
-        0,
-        questions.findIndex((question) => question.id === questionId)
-      ),
-    });
+  const {
+    index,
+    direction,
+    step,
+    select,
+    stageRef,
+    cardRef,
+    listRef,
+    onKeyDown,
+  } = useForecastDetailNavigation({
+    count: questions.length,
+    initialIndex: Math.max(
+      0,
+      questions.findIndex((question) => question.id === questionId)
+    ),
+  });
   const { handleRef, headRef } = useDrawerDrag({ panelRef, onClose });
   const [grabbing, setGrabbing] = useState(false);
-  const listRef = useRef<HTMLDivElement>(null);
   const figuresRef = useRef<HTMLDivElement>(null);
 
   const question = questions[index] as WorldQuestion;
@@ -147,7 +154,7 @@ const DiveDeeperView: FC<ViewProps> = ({
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [index]);
+  }, [index, listRef]);
 
   // Each forecast opens at its top. Once its figures scroll out of the stage
   // the header shows the median in their place.
@@ -231,7 +238,7 @@ const DiveDeeperView: FC<ViewProps> = ({
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
     };
-  }, []);
+  }, [listRef]);
 
   const areaTitle = t(AREA_TITLE_KEYS[area]);
 

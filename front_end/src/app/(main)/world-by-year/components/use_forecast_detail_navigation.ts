@@ -16,6 +16,12 @@ const SWIPE_FADE_DISTANCE_PX = 700;
 
 type Direction = -1 | 0 | 1;
 
+type Navigation = {
+  index: number;
+  direction: Direction;
+  focusList: boolean;
+};
+
 type Options = {
   count: number;
   initialIndex: number;
@@ -25,31 +31,55 @@ export const useForecastDetailNavigation = ({
   count,
   initialIndex,
 }: Options) => {
-  const [index, setIndex] = useState(initialIndex);
+  const [navigation, setNavigation] = useState<Navigation>({
+    index: initialIndex,
+    direction: 0,
+    focusList: false,
+  });
+  const { index, direction } = navigation;
   const boundedIndex = Math.min(Math.max(0, index), Math.max(0, count - 1));
-  const [direction, setDirection] = useState<Direction>(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const swipeRef = useRef({ index, count });
 
   const step = useCallback(
-    (delta: -1 | 1) => {
-      setIndex((current) => Math.max(0, Math.min(count - 1, current + delta)));
-      setDirection(delta);
+    (delta: -1 | 1, focusList = false) => {
+      setNavigation(({ index }) => ({
+        index: Math.max(0, Math.min(count - 1, index + delta)),
+        direction: delta,
+        focusList,
+      }));
     },
     [count]
   );
   const stepRef = useRef(step);
 
   const select = (nextIndex: number) => {
-    setIndex(Math.max(0, Math.min(count - 1, nextIndex)));
-    setDirection(0);
+    setNavigation({
+      index: Math.max(0, Math.min(count - 1, nextIndex)),
+      direction: 0,
+      focusList: false,
+    });
   };
 
   useLayoutEffect(() => {
     swipeRef.current = { index: boundedIndex, count };
     stepRef.current = step;
   });
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (
+      !navigation.focusList ||
+      !list?.contains(list.ownerDocument.activeElement)
+    ) {
+      return;
+    }
+    list
+      .querySelector<HTMLElement>('[data-deep-item][aria-current="true"]')
+      ?.focus({ preventScroll: true });
+  }, [navigation]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -151,7 +181,10 @@ export const useForecastDetailNavigation = ({
     if (event.defaultPrevented) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
-      step(event.key === "ArrowRight" ? 1 : -1);
+      step(
+        event.key === "ArrowRight" ? 1 : -1,
+        listRef.current?.contains(event.target as Node) ?? false
+      );
     }
   };
 
@@ -162,6 +195,7 @@ export const useForecastDetailNavigation = ({
     select,
     stageRef,
     cardRef,
+    listRef,
     onKeyDown,
   };
 };

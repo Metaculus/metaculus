@@ -9,10 +9,12 @@ import {
 const COMMENT_LIMIT = 3;
 
 // The years the area card gives as "as early as" and "as late as", e.g.
-// "2029–34", "2031" or "2041–2050+".
+// "2029–34", "2031", "2041–2050+" or "2052+".
 export const forecastRange = (question: WorldQuestion) => {
   const from = Math.max(Math.floor(question.p10), Math.floor(todayToTheDay()));
-  if (isOpenEnded(question.p90)) return `${from}–${YEAR_MAX}+`;
+  if (isOpenEnded(question.p90)) {
+    return from >= YEAR_MAX ? `${from}+` : `${from}–${YEAR_MAX}+`;
+  }
   return yearRange(from, Math.max(from, Math.floor(question.p90)));
 };
 
