@@ -482,13 +482,12 @@ class Question(TimeStampedModel, TranslatedModel):  # type: ignore
         # to find the shortest interval that this question counts for
         shortest_window = (None, None)
         for gl_start, gl_end in gl_dates[::-1]:
-            if forecast_horizon_start < gl_start or gl_end < forecast_horizon_start:
+            if forecast_horizon_start < gl_start or gl_end <= forecast_horizon_start:
                 continue
             if forecast_horizon_end > gl_end + timedelta(days=3):
                 continue
-            if (
-                self.resolution_set_time or self.scheduled_resolve_time
-            ) > gl_end + timedelta(days=100):
+            resolve_time = self.resolution_set_time or self.scheduled_resolve_time
+            if resolve_time is not None and resolve_time > gl_end + timedelta(days=100):
                 # we allow for a 100 day buffer after the global leaderboard closes
                 # for questions to be resolved
                 continue
