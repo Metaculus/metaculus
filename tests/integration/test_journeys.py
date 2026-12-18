@@ -1,6 +1,6 @@
 from urllib.parse import urlencode
 
-from playwright.sync_api import expect
+from playwright.sync_api import Page, expect
 
 from tests.integration.auth import USERNAME, login
 
@@ -48,6 +48,7 @@ def test_submit_update_and_withdraw_prediction(authenticated_page, questions):
     predict = page.get_by_role("button", name="Predict", exact=True)
     withdraw = page.get_by_role("button", name="Withdraw", exact=True)
     for percent in (37, 68):
+        expect(slider).to_be_enabled()
         slider.click()
         probability = page.get_by_label("Enter probability")
         probability.fill(str(percent))
@@ -97,17 +98,24 @@ def test_post_and_edit_comment(authenticated_page, questions):
     expect(comment).to_have_count(0)
 
 
+def fill_markdown_field(page: Page, name: str, text: str):
+    # Editors load independently. Each one updates its own named form control.
+    field = page.locator(f'textarea[name="{name}"]')
+    editor = field.locator("..").get_by_role("textbox", name="editable markdown")
+    editor.click()
+    page.keyboard.insert_text(text)
+    expect(field).to_have_value(text)
+
+
 def test_create_binary_question_draft(authenticated_page, draft_title):
     page = authenticated_page
     page.goto("/questions/create/question/?type=binary")
+    background = "The test flight is scheduled for this year."
+    criteria = "Resolves Yes if the flight launches before the end of this year."
+    fill_markdown_field(page, "description", background)
+    fill_markdown_field(page, "resolution_criteria", criteria)
     page.locator("input[name=title]").fill(draft_title)
     page.locator("input[name=short_title]").fill("Test flight this year?")
-    editors = page.locator("[contenteditable=true]")
-    editors.nth(0).click()
-    page.keyboard.insert_text("The test flight is scheduled for this year.")
-    criteria = "Resolves Yes if the flight launches before the end of this year."
-    editors.nth(1).click()
-    page.keyboard.insert_text(criteria)
     page.get_by_role("button", name="create question").click()
     title = page.get_by_role("heading", name=draft_title)
     expect(title).to_be_visible()
@@ -117,4 +125,6 @@ def test_create_binary_question_draft(authenticated_page, draft_title):
         page.get_by_role("heading", name="Your submission is now a Draft.")
     ).to_be_visible()
     expect(page.get_by_text(criteria)).to_be_visible()
+    page.get_by_role("button", name="Background Info").click()
+    expect(page.get_by_text(background)).to_be_visible()
     expect(page.get_by_role("button", name="Submit for review")).to_be_enabled()

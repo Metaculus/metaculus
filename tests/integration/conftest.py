@@ -57,6 +57,8 @@ def auth_cookies(browser):
 @pytest.fixture
 def page(browser, request):
     context = browser.new_context(base_url=BASE_URL)
+    # Choose necessary cookies before the first render so the banner can't cover controls.
+    context.add_init_script("localStorage.setItem('analytic_cookies_consent', 'no')")
     context.tracing.start(screenshots=True, snapshots=True, sources=True)
     try:
         yield context.new_page()
