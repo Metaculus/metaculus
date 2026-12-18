@@ -41,17 +41,6 @@ describe("getTopForecasts", () => {
     expect(top.slice(0, 3).every((f) => f.regionLabel === "Maine")).toBe(true);
     expect(top[3]?.postId).toBe(maine.unemploymentPostId);
   });
-
-  it("merges a state's copy into its top forecasts", () => {
-    const maine = getStateBySlug("maine") as StateConfig;
-    const top = getTopForecasts({
-      ...maine,
-      topEditorial: { "nonfarm-employment": { informs: "Sample." } },
-    });
-
-    expect(top[1]).toMatchObject({ informs: "Sample." });
-    expect(top[0]?.informs).toBeUndefined();
-  });
 });
 
 describe("STATE_HISTORY", () => {

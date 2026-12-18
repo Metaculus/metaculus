@@ -9,11 +9,10 @@ import {
 } from "../data/key_factors";
 
 /*
- * Autocast's key factor chip, as its phone readout draws it: the pull gauge
- * in the chip's round end, then the claim. Sizes and colors are copied from
- * autocast-app (design-system.css, `.chip--factor.chip--whole` and "THE PULL
- * GAUGE"; PullGauge.tsx). The claim wraps rather than cuts, since nothing
- * here opens to show the rest.
+ * Autocast's bare phone chip: the pull gauge, then the claim, with nothing
+ * around them. Sizes and colors are copied from autocast-app (tokens.css,
+ * `.chip--bare` and "THE PULL GAUGE"; PullGauge.tsx). The claim wraps rather
+ * than cuts, and has no underline, since nothing here opens to show more.
  */
 
 /** The ring is 270 of 360 degrees (75 of a pathLength of 100); the arc fills a third of it per step of strength. */
@@ -58,7 +57,7 @@ function PullGauge({
   return (
     <span
       aria-hidden="true"
-      className="relative inline-grid size-[2em] flex-none place-items-center"
+      className="relative inline-grid size-[1.6em] flex-none translate-y-[0.04em] place-items-center"
     >
       {/* Turned so the ring's gap faces down. */}
       <svg
@@ -98,7 +97,7 @@ function PullGauge({
   );
 }
 
-export async function KeyFactorChips({
+export async function KeyFactorList({
   factors,
 }: {
   factors: StateKeyFactor[];
@@ -110,10 +109,10 @@ export async function KeyFactorChips({
       <h3 className="m-0 text-xs font-semibold uppercase tracking-[0.08em] text-blue-700 dark:text-blue-700-dark">
         {t("laborHubStateKeyFactors")}
       </h3>
-      <ul className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-3 p-0">
+      <ul className="m-0 flex list-none flex-wrap items-center gap-x-3.5 gap-y-2 p-0">
         {factors.map((factor) => (
           <li key={factor.text} className="flex min-w-0 max-w-full">
-            <span className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border border-[#D8D8DB] bg-gray-0 py-2 pl-2 pr-6 text-left text-[13px] leading-[1.35] text-[#262837] dark:border-[#414349] dark:bg-gray-0-dark dark:text-[#F2F3F7]">
+            <span className="inline-flex min-h-7 max-w-full items-center gap-1.5 py-px text-left text-[13px] leading-[1.35] text-[#262837] dark:text-[#F2F3F7]">
               <PullGauge
                 direction={factor.direction}
                 strength={factor.strength}

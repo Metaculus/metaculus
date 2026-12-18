@@ -1,12 +1,13 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 import cn from "@/utils/core/cn";
 
 import { CopyPlaceholder } from "./copy_placeholder";
-import { KeyFactorChips } from "./key_factor_chips";
+import { AiForecastPills, ProReasoningPill } from "./forecast_foot";
+import { KeyFactorList } from "./key_factor_list";
 import { StateForecastChart } from "./state_forecast_chart";
 import { formatSignedPercent } from "../../jobs/helpers/format";
+import { AUTOCAST_FORECASTS } from "../data/autocast_forecasts";
 import { KEY_FACTORS } from "../data/key_factors";
 import { type StateConfig } from "../data/states";
 import { comparisonsFor } from "../helpers/comparison";
@@ -100,26 +101,11 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
 
   const keyFactors = KEY_FACTORS[state.slug]?.[forecast.key];
   const behind = keyFactors?.length ? (
-    <KeyFactorChips factors={keyFactors} />
+    <KeyFactorList factors={keyFactors} />
   ) : (
     <CopyPlaceholder>{t("laborHubStatePlaceholderBehind")}</CopyPlaceholder>
   );
-  const informs = forecast.informs ? (
-    <p className="m-0 text-sm leading-relaxed text-blue-800 dark:text-blue-800-dark">
-      {forecast.informs}
-    </p>
-  ) : (
-    <CopyPlaceholder>{t("laborHubStatePlaceholderInforms")}</CopyPlaceholder>
-  );
-  const reasoningLink = forecast.url && (
-    <Link
-      href={`${forecast.url}#comments`}
-      className="inline-flex items-center gap-1 text-sm font-semibold text-blue-900 underline decoration-blue-500 underline-offset-4 hover:decoration-blue-900 dark:text-blue-900-dark dark:decoration-blue-500-dark dark:hover:decoration-blue-900-dark"
-    >
-      {t("laborHubStateReadReasoning")}
-      <span aria-hidden="true">→</span>
-    </Link>
-  );
+  const aiForecasts = AUTOCAST_FORECASTS[state.slug]?.[forecast.key] ?? [];
 
   return (
     <article
@@ -216,8 +202,8 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
 
         <div className="flex min-w-0 flex-col gap-3 border-t border-blue-200 pt-5 dark:border-blue-200-dark">
           {behind}
-          {informs}
-          {reasoningLink}
+          {forecast.url && <ProReasoningPill url={forecast.url} />}
+          <AiForecastPills forecasts={aiForecasts} />
           {!hasChart && (
             <p className="m-0 text-xs text-gray-500 dark:text-gray-500-dark">
               {sourceLine}

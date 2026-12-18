@@ -1,8 +1,10 @@
 /**
- * AI Workforce Futures state pages: which forecasts each state shows, plus the
- * copy Christian supplies per forecast. Copy here is English only, like the
- * Global Health Monitor editions; UI strings live in messages/. Public history,
- * 2025 levels and projections live in history.ts, keyed by region and forecast key.
+ * AI Workforce Futures state pages: which forecasts each state shows, and how
+ * each is titled. Copy here is English only, like the Global Health Monitor
+ * editions; UI strings live in messages/. Public history, 2025 levels and
+ * projections live in history.ts, keyed by region and forecast key; Christian's
+ * key factors and Autocast forecasts live in key_factors.ts and
+ * autocast_forecasts.ts, keyed by state and forecast key.
  */
 
 export type ForecastUnit = "percentChange" | "percent" | "weeks";
@@ -31,13 +33,9 @@ export type StateForecastConfig = {
   levelTiming?: LevelTiming;
   /** Short source note for the chart ("BLS OEWS, May of each year"). */
   source: string;
-  /** What decisions it could inform (Christian). */
-  informs?: string;
 };
 
 type SharedForecast = Omit<StateForecastConfig, "regionLabel">;
-
-type ForecastEditorial = Pick<StateForecastConfig, "informs">;
 
 export const US_REGION_LABEL = "United States";
 
@@ -99,8 +97,6 @@ export type StateConfig = {
   /** Weeks of unemployment insurance paid per month in 2029. */
   unemploymentPostId: number;
   ownForecasts: StateForecastConfig[];
-  /** Per-state copy for the top-section forecasts, by forecast key. */
-  topEditorial?: Record<string, ForecastEditorial>;
 };
 
 export const STATES: StateConfig[] = [
@@ -280,7 +276,6 @@ export function getTopForecasts(state: StateConfig): StateForecastConfig[] {
   return [
     ...SHARED_FORECASTS.map((forecast) => ({
       ...forecast,
-      ...state.topEditorial?.[forecast.key],
       regionLabel: state.name,
     })),
     {
@@ -294,7 +289,6 @@ export function getTopForecasts(state: StateConfig): StateForecastConfig[] {
       unit: "weeks",
       targetYear: 2029,
       levelUnit: "weeks",
-      ...state.topEditorial?.[UNEMPLOYMENT_KEY],
     },
   ];
 }
