@@ -161,10 +161,10 @@ def update_profile_api_view(request: Request) -> Response:
     )
     serializer.is_valid(raise_exception=True)
 
-    is_spam, _ = check_profile_update_for_spam(user, serializer)
+    is_spam, reason = check_profile_update_for_spam(user, serializer)
 
     if is_spam:
-        deactivate_spam_profile(user, serializer.validated_data)
+        deactivate_spam_profile(user, serializer.validated_data, reason)
         return Response(
             data={
                 "message": "This bio seems to be spam. Please contact "
@@ -301,10 +301,10 @@ def update_bot_profile_api_view(request: Request, pk: int):
     serializer = BotUpdateProfileSerializer(bot, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
 
-    is_spam, _ = check_profile_update_for_spam(bot, serializer)
+    is_spam, reason = check_profile_update_for_spam(bot, serializer)
 
     if is_spam:
-        deactivate_spam_profile(bot, serializer.validated_data)
+        deactivate_spam_profile(bot, serializer.validated_data, reason)
 
         return Response(
             data={

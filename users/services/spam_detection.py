@@ -75,10 +75,15 @@ def check_and_handle_content_spam(
 
     # High confidence spam
     if result.confidence > CONFIDENCE_THRESHOLD:
-        # Deactivate user if they have 10 or more spam entries
-        total_spam_count = UserSpamActivity.objects.filter(
-            user=author, confidence__gte=CONFIDENCE_THRESHOLD
-        ).count()
+        # Deactivate user if they have 10 or more spam entries. Profile flags have
+        # their own thresholds, so they don't count here.
+        total_spam_count = (
+            UserSpamActivity.objects.filter(
+                user=author, confidence__gte=CONFIDENCE_THRESHOLD
+            )
+            .exclude(content_type=UserSpamActivity.SpamContentType.PROFILE)
+            .count()
+        )
         if total_spam_count > 10:
             author.is_active = False
             author.is_spam = True
