@@ -11,7 +11,7 @@ from rest_framework.reverse import reverse
 from posts.models import Post
 from projects.models import Project
 from questions.models import Forecast, Question, UserForecastNotification
-from questions.serializers.common import QuestionSerializer
+from questions.serializers.common import MyForecastSerializer, QuestionSerializer
 from questions.types import OptionsHistoryType
 from questions.tasks import check_and_schedule_forecast_widrawal_due_notifications
 from tests.unit.test_posts.conftest import *  # noqa
@@ -31,6 +31,7 @@ class TestQuestionForecast:
         "props",
         [
             {"probability_yes": 0.5},
+            {"probability_yes": 0.5, "continuous_cdf": None},
             {"probability_yes": 0.1},
             {"probability_yes": 0.9},
             {"probability_yes": 0.001},
@@ -62,6 +63,7 @@ class TestQuestionForecast:
             {"probability_yes": 0.9999999},
             {"probability_yes_per_category": {"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4}},
             {"continuous_cdf": [0, 0.2, 0.5, 0.8, 1.0]},
+            {"probability_yes": 0.5, "continuous_cdf": []},
             {
                 "probability_yes": 0.5,
                 "probability_yes_per_category": {
@@ -268,6 +270,15 @@ class TestQuestionForecast:
             {"probability_yes": 0.5},
             {"continuous_cdf": [0, 0.2, 0.5, 0.8, 1.0]},
             {
+                "probability_yes_per_category": {
+                    "a": 0.1,
+                    "b": 0.2,
+                    "c": 0.3,
+                    "d": 0.4,
+                },
+                "continuous_cdf": [],
+            },
+            {
                 "probability_yes": 0.5,
                 "probability_yes_per_category": {
                     "a": 0.1,
@@ -337,6 +348,8 @@ class TestQuestionForecast:
             {"continuous_cdf": [0, 0.5, 0.5, 0.5, 1.0]},
             {"continuous_cdf": [0, 0.5, 1.0]},
             {"continuous_cdf": [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1.0]},
+            {"continuous_cdf": []},
+            {"continuous_cdf": None},
             {"probability_yes": 0.5},
             {"probability_yes_per_category": {"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4}},
             {
@@ -358,6 +371,20 @@ class TestQuestionForecast:
             content_type="application/json",
         )
         assert response.status_code == 400
+
+    def test_my_forecast_with_empty_cdf(self, post_binary_public, user1):
+        forecast = Forecast.objects.create(
+            question=post_binary_public.question,
+            post=post_binary_public,
+            author=user1,
+            probability_yes=0.5,
+            continuous_cdf=[],
+            start_time=timezone.now(),
+        )
+        data = MyForecastSerializer(forecast).data
+        assert data["centers"] is None
+        assert data["interval_lower_bounds"] is None
+        assert data["interval_upper_bounds"] is None
 
     @pytest.mark.parametrize(
         "status_code, q_props, f_props",
