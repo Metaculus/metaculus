@@ -1,11 +1,13 @@
+import { Metadata } from "next";
 import { Suspense } from "react";
 
 import { ConfirmationHandler } from "./components/confirmation-handler";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Email Confirmation - RAND x Metaculus",
   description:
     "Confirming your registration for the RAND x Metaculus forecasting tournament.",
+  referrer: "no-referrer",
 };
 
 export default async function ConfirmPage() {
