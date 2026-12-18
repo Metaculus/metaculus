@@ -192,6 +192,17 @@ const initiativesPageData = {
       },
     },
     {
+      id: "world-by-year",
+      nameKey: "worldByYearNavTitle",
+      inventoryDescriptionKey: "initiativeWorldByYearDescription",
+      url: "/world-by-year/",
+      categoryId: "ai",
+      order: 8,
+      // Shares Labor Hub's slot; the stable sort keeps it right after.
+      inventoryOrder: 4,
+      placements: ["inventory"],
+    },
+    {
       id: "ai-lab-ipo",
       nameKey: "initiativeAILabIPOName",
       url: "/tournament/ai-lab-ipo/",
