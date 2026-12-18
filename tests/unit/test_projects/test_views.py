@@ -35,7 +35,16 @@ class TestProjectCreate:
                 "leaderboard_score_type": "spot_peer_tournament",
                 **extra_data,
             },
+            format="json",
         )
+
+    @pytest.mark.parametrize("permission", ["admin", "curator", ""])
+    def test_rejects_unsafe_default_permission(self, staff_client, permission):
+        response = self.create_project(staff_client, default_permission=permission)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "default_permission" in response.data
+        assert not Project.objects.filter(slug="minibench").exists()
 
     def test_sets_leaderboard_bot_exclusion_status(self, staff_client):
         response = self.create_project(
@@ -96,6 +105,37 @@ class TestProjectUpdate:
             format="json",
         )
 
+    @pytest.mark.parametrize("permission", ["admin", "curator", ""])
+    def test_personal_project_owner_cannot_grant_privileged_defaults(
+        self, user1_client, user1, user2, permission
+    ):
+        project = factory_project(
+            type=Project.ProjectTypes.PERSONAL_PROJECT,
+            created_by=user1,
+            default_permission=None,
+        )
+        response = self.update(
+            user1_client, project, {"default_permission": permission}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "default_permission" in response.data
+        project.refresh_from_db()
+        assert project.default_permission is None
+        assert get_project_permission_for_user(project, user2) is None
+
+    @pytest.mark.parametrize("permission", ["viewer", "forecaster", None])
+    def test_project_admin_can_set_safe_defaults(
+        self, user1_client, community, permission
+    ):
+        response = self.update(
+            user1_client, community, {"default_permission": permission}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        community.refresh_from_db()
+        assert community.default_permission == permission
+
     def test_project_admin_can_update_own_project(self, user1_client, community):
         response = self.update(
             user1_client,
@@ -119,6 +159,8 @@ class TestProjectUpdate:
         "field,value",
         [
             ("type", Project.ProjectTypes.SITE_MAIN),
+            ("default_permission", ObjectPermission.ADMIN),
+            ("default_permission", ObjectPermission.CURATOR),
             ("visibility", Project.Visibility.NORMAL),
             ("show_on_homepage", True),
             ("show_on_services_page", True),
