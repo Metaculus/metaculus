@@ -29,10 +29,11 @@ const PULL_STROKE: Record<KeyFactorDirection, string> = {
   uncertain: "stroke-[#758EA9] dark:stroke-[#718EA8]",
 };
 
-const PULL_FILL: Record<KeyFactorDirection, string> = {
-  up: "fill-[#98AB98] dark:fill-[#7DAD80]",
-  down: "fill-[#D89292]",
-  uncertain: "fill-[#758EA9] dark:fill-[#718EA8]",
+/** The arrow is text-sized, so it takes Autocast's ink variants of the pull colors (`--pull-*-ink`, 4.5:1 or better). */
+const PULL_INK: Record<KeyFactorDirection, string> = {
+  up: "fill-[#607560] dark:fill-[#C2DFC4]",
+  down: "fill-[#AB5959] dark:fill-[#F9D2D2]",
+  uncertain: "fill-[#4F6882] dark:fill-[#BFD4EC]",
 };
 
 /** Phosphor bold arrows (@phosphor-icons/core 2.1.1), as Autocast pastes them. */
@@ -53,7 +54,10 @@ function PullGauge({
   direction,
   strength,
 }: Pick<StateKeyFactor, "direction" | "strength">) {
-  const arc = strength ? ARC[strength] : 0;
+  // A factor with no strength (the Pros didn't rank theirs) gets the whole
+  // ring, faint and with no track under it, so its color still says which way
+  // it pushes; a full-strength arc would claim more than the data does.
+  const arc = strength ? ARC[strength] : RING;
   return (
     <span
       aria-hidden="true"
@@ -65,31 +69,35 @@ function PullGauge({
         focusable="false"
         className="absolute inset-0 size-full rotate-[135deg] overflow-visible"
       >
-        <circle
-          cx="12"
-          cy="12"
-          r="10"
-          pathLength={100}
-          strokeDasharray={`${RING} 100`}
-          strokeWidth={3.5}
-          className="fill-none stroke-[#EFF4F4] dark:stroke-[#2F4155]"
-        />
-        {arc > 0 && (
+        {strength && (
           <circle
             cx="12"
             cy="12"
             r="10"
             pathLength={100}
-            strokeDasharray={`${arc} 100`}
+            strokeDasharray={`${RING} 100`}
             strokeWidth={3.5}
-            className={cn("fill-none", PULL_STROKE[direction])}
+            className="fill-none stroke-[#EFF4F4] dark:stroke-[#2F4155]"
           />
         )}
+        <circle
+          cx="12"
+          cy="12"
+          r="10"
+          pathLength={100}
+          strokeDasharray={`${arc} 100`}
+          strokeWidth={3.5}
+          className={cn(
+            "fill-none",
+            PULL_STROKE[direction],
+            !strength && "opacity-60"
+          )}
+        />
       </svg>
       <svg
         viewBox="0 0 256 256"
         focusable="false"
-        className={cn("relative size-[0.75em]", PULL_FILL[direction])}
+        className={cn("relative size-[0.75em]", PULL_INK[direction])}
       >
         <path d={ARROW[direction]} />
       </svg>
