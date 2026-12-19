@@ -397,6 +397,7 @@
   "notebooks": "Cuadernos",
   "otherWithCount": "{count, plural, =1 {# otro} other {# otros} }",
   "feedHome": "Inicio del Feed",
+  "metaculusProjects": "Proyectos de Metaculus",
   "topics": "Temas",
   "categories": "categorías",
   "seeAllCategories": "Ver todas las categorías",

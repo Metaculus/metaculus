@@ -10,6 +10,8 @@ import {
 } from "react";
 
 import {
+  CONSUMER_SIDEBAR_FLAG_KEY,
+  ConsumerSidebarVariant,
   ExperimentVariant,
   parseAssignment,
   SUBSCRIBE_CAPTURE_COOKIE_NAME,
@@ -71,4 +73,24 @@ export const useSubscribeCaptureVariant = (): ExperimentVariant | null => {
  */
 export const registerSubscribeCaptureExposure = () => {
   posthog.getFeatureFlag(SUBSCRIBE_CAPTURE_FLAG_KEY);
+};
+
+let consumerSidebarExposureRegistered = false;
+
+/**
+ * Registers exposure to the consumer sidebar experiment, once per page load.
+ * The event is captured by hand rather than through posthog.getFeatureFlag()
+ * so it always reports the arm the server rendered: for logged-in users the
+ * client's own flags may not have loaded yet.
+ */
+export const registerConsumerSidebarExposure = (
+  variant: ConsumerSidebarVariant
+) => {
+  if (consumerSidebarExposureRegistered) return;
+  consumerSidebarExposureRegistered = true;
+
+  posthog.capture("$feature_flag_called", {
+    $feature_flag: CONSUMER_SIDEBAR_FLAG_KEY,
+    $feature_flag_response: variant,
+  });
 };

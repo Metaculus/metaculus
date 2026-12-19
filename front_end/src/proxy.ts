@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import {
   AUTOTRANSLATION_HEADER,
+  CONSUMER_SIDEBAR_HEADER,
   SUBSCRIBE_CAPTURE_HEADER,
 } from "@/constants/experiments";
 import ServerAuthApi from "@/services/api/auth/auth.server";
@@ -10,6 +11,11 @@ import {
   getAutotranslationEnrollment,
   setAssignmentCookieInResponse,
 } from "@/services/autotranslation_experiment";
+import {
+  getConsumerSidebarEnrollment,
+  getSharedExperimentDistinctId,
+  setConsumerSidebarCookieInResponse,
+} from "@/services/consumer_sidebar_experiment";
 import {
   LanguageService,
   LOCALE_COOKIE_NAME,
@@ -123,14 +129,27 @@ export async function proxy(request: NextRequest) {
     requestHeaders.delete(AUTOTRANSLATION_HEADER);
   }
 
-  // Subscribe-capture flow experiment: same enrollment mechanism, sharing
-  // the distinct_id if the auto-translation enrollment just minted one
-  const subscribeCaptureEnrollment = await getSubscribeCaptureEnrollment(
-    request,
-    requestAuth,
-    shouldApplyCsp,
-    autotranslationEnrollment?.distinctId ?? null
-  );
+  // Subscribe-capture and consumer-sidebar experiments: same enrollment
+  // mechanism, evaluated together on one distinct_id (the one the
+  // auto-translation enrollment just minted, if any)
+  const sharedDistinctId =
+    autotranslationEnrollment?.distinctId ??
+    getSharedExperimentDistinctId(request);
+  const [subscribeCaptureEnrollment, consumerSidebarEnrollment] =
+    await Promise.all([
+      getSubscribeCaptureEnrollment(
+        request,
+        requestAuth,
+        shouldApplyCsp,
+        sharedDistinctId
+      ),
+      getConsumerSidebarEnrollment(
+        request,
+        requestAuth,
+        shouldApplyCsp,
+        sharedDistinctId
+      ),
+    ]);
   if (subscribeCaptureEnrollment) {
     requestHeaders.set(
       SUBSCRIBE_CAPTURE_HEADER,
@@ -138,6 +157,14 @@ export async function proxy(request: NextRequest) {
     );
   } else {
     requestHeaders.delete(SUBSCRIBE_CAPTURE_HEADER);
+  }
+  if (consumerSidebarEnrollment) {
+    requestHeaders.set(
+      CONSUMER_SIDEBAR_HEADER,
+      consumerSidebarEnrollment.variant
+    );
+  } else {
+    requestHeaders.delete(CONSUMER_SIDEBAR_HEADER);
   }
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
@@ -151,6 +178,9 @@ export async function proxy(request: NextRequest) {
   }
   if (subscribeCaptureEnrollment) {
     setSubscribeCaptureCookieInResponse(response, subscribeCaptureEnrollment);
+  }
+  if (consumerSidebarEnrollment) {
+    setConsumerSidebarCookieInResponse(response, consumerSidebarEnrollment);
   }
 
   let hasSession = false;
