@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -25,6 +25,8 @@ from comments.serializers.common import (
 )
 from comments.services.common import (
     check_can_act_on_comment,
+    check_can_toggle_cmm,
+    check_can_vote_on_comment,
     get_comment_permission_for_user,
     set_comment_excluded_from_week_top,
     create_comment,
@@ -189,9 +191,7 @@ def comment_vote_api_view(request: Request, pk: int):
     user: User = request.user
 
     check_can_act_on_comment(comment, user)
-
-    if comment.author_id == user.id:
-        raise ValidationError("You can not vote your own comment.")
+    check_can_vote_on_comment(comment, user)
 
     direction = serializers.ChoiceField(
         required=False, allow_null=True, choices=CommentVote.VoteDirection.choices
@@ -209,6 +209,7 @@ def comment_toggle_cmm_view(request, pk=int):
     comment = get_object_or_404(Comment, pk=pk)
 
     check_can_act_on_comment(comment, request.user)
+    check_can_toggle_cmm(comment, request.user)
 
     result = toggle_cmm(comment, request.user, enabled)
 
