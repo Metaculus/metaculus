@@ -9,8 +9,9 @@ from rest_framework.reverse import reverse
 from rest_framework.test import APIClient
 from rest_framework.response import Response
 from django.utils import timezone
-from users.models import User
+from users.models import User, UserSpamActivity
 from users.services.bots_management import create_bot
+from users.services.common import PROFILE_SPAM_DEACTIVATION_THRESHOLD
 from users.services.spam_detection import ask_gpt_to_check_profile_for_spam
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ class TestUserProfileUpdate:
 
         days_since_joining = self.spam_free_pass_threshold - 1
         self.set_up_user(user1, days_since_joining)
+        add_earlier_profile_spam_flags(user1)
         new_bio = "This is spam content"
 
         with django_capture_on_commit_callbacks(execute=True):
@@ -53,6 +55,7 @@ class TestUserProfileUpdate:
     ) -> None:
         mock_spam_detection_and_email(mocker, True)
         self.set_up_user(user1, self.spam_free_pass_threshold - 1)
+        add_earlier_profile_spam_flags(user1)
         new_website = "https://spam-casino.example"
 
         response = user1_client.patch(self.url, {"website": new_website}, format="json")
@@ -73,6 +76,7 @@ class TestUserProfileUpdate:
         _, mock_send_mail = mock_spam_detection_and_email(mocker, True)
         self.set_up_user(user1, 30)
         bot = create_bot(bot_owner=user1, username="user1-bot")
+        add_earlier_profile_spam_flags(bot)
         new_bio = "This is spam content"
 
         with django_capture_on_commit_callbacks(execute=True):
@@ -93,6 +97,7 @@ class TestUserProfileUpdate:
         mock_spam_detection_and_email(mocker, True)
         self.set_up_user(user1, 30)
         bot = create_bot(bot_owner=user1, username="user1-bot")
+        add_earlier_profile_spam_flags(bot)
         update_bot_url = reverse("update-bot", args=[bot.id])
         user1_client.patch(update_bot_url, {"bio": "This is spam content"})
 
@@ -113,6 +118,7 @@ class TestUserProfileUpdate:
         _, mock_send_mail = mock_spam_detection_and_email(mocker, True)
         self.set_up_user(user1, 30)
         bot = create_bot(bot_owner=user1, username="user1-bot")
+        add_earlier_profile_spam_flags(bot)
         bot_client = APIClient()
         bot_client.force_authenticate(user=bot)
         new_bio = "This is spam content"
@@ -126,6 +132,59 @@ class TestUserProfileUpdate:
         assert user1.is_active and not user1.is_spam
         self.assert_deactivated_with_rejected_bio_kept(bot, new_bio, anon_client)
         self.assert_bot_deactivation_email_sent_to_owner(mock_send_mail, bot)
+
+    def test_spam_bio_below_threshold_is_recorded_and_reported_to_staff(
+        self,
+        user1_client: APIClient,
+        mocker: Mock,
+        user1: User,
+        user_admin: User,
+        django_capture_on_commit_callbacks,
+    ) -> None:
+        _, mock_send_mail = mock_spam_detection_and_email(mocker, True)
+        mock_admin_email = mocker.patch(
+            "users.services.common.send_suspected_spam_to_admins_email"
+        )
+        user_admin.is_staff = True
+        user_admin.save()
+        self.set_up_user(user1, self.spam_free_pass_threshold - 1)
+        old_bio = user1.bio
+
+        for attempt in range(1, PROFILE_SPAM_DEACTIVATION_THRESHOLD):
+            with django_capture_on_commit_callbacks(execute=True):
+                response = user1_client.patch(
+                    self.url,
+                    {"bio": f"Spam bio {attempt}", "website": "https://spam.example"},
+                    format="json",
+                )
+
+            self.assert_response_is_403_with_proper_error_code(response)
+            user1.refresh_from_db()
+            assert user1.is_active and not user1.is_spam
+            assert user1.bio == old_bio, "The rejected bio should not be saved"
+            flags = UserSpamActivity.objects.filter(
+                user=user1, content_type=UserSpamActivity.SpamContentType.PROFILE
+            )
+            assert flags.count() == attempt
+            assert flags.latest("created_at").text == (
+                f"Spam bio {attempt}\n\nWebsite: https://spam.example"
+            )
+            assert mock_admin_email.call_count == attempt
+            args, kwargs = mock_admin_email.call_args
+            assert args == ([user_admin.email],)
+            assert kwargs["author"] == user1
+            assert kwargs["content_type"] == UserSpamActivity.SpamContentType.PROFILE
+            assert kwargs["content_text"] == flags.latest("created_at").text
+            mock_send_mail.assert_not_called()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = user1_client.patch(
+                self.url, {"bio": "Spam bio again"}, format="json"
+            )
+
+        self.assert_response_is_403_with_proper_error_code(response)
+        user1.refresh_from_db()
+        assert not user1.is_active and user1.is_spam
 
     def test_update_bio_without_spam(
         self, user1_client: APIClient, mocker: Mock, user1: User
@@ -332,6 +391,19 @@ class TestUserProfileUpdate:
         user1.refresh_from_db()
         assert user1.occupation == "Forecaster"
         assert not user1.is_bot
+
+
+def add_earlier_profile_spam_flags(user: User) -> None:
+    """Brings the profile to one flag short of being deactivated."""
+    for _ in range(PROFILE_SPAM_DEACTIVATION_THRESHOLD - 1):
+        UserSpamActivity.objects.create(
+            user=user,
+            reason="Earlier flag",
+            confidence=1.0,
+            content_type=UserSpamActivity.SpamContentType.PROFILE,
+            content_id=user.id,
+            text="Earlier spam bio",
+        )
 
 
 def mock_spam_detection_and_email(

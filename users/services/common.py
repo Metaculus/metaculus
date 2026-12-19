@@ -29,8 +29,10 @@ from users.serializers import UserPrivateSerializer
 from users.services.spam_detection import (
     send_bot_deactivation_email,
     send_deactivation_email,
+    send_suspected_spam_to_admins_email,
 )
 from utils.cache import cached_singleton
+from utils.frontend import build_frontend_url
 
 
 @cached_singleton(timeout=60 * 60)
@@ -252,16 +254,20 @@ def mark_user_as_spam(user: User) -> None:
     soft_delete_user(user)
 
 
+# The bio check gives false positives, so a single flag only alerts staff
+PROFILE_SPAM_DEACTIVATION_THRESHOLD = 3
+
+
 @transaction.atomic
-def deactivate_spam_profile(
-    profile: User, rejected_data: dict, reason: str = ""
-) -> None:
+def handle_profile_spam(profile: User, rejected_data: dict, reason: str) -> bool:
     """
-    Deactivates a profile whose update was rejected as spam, keeping the rejected
-    bio and website so staff can review the flag.
+    Records a profile update rejected as spam and emails staff about it. The
+    profile is deactivated only once it has been flagged
+    PROFILE_SPAM_DEACTIVATION_THRESHOLD times. Returns whether it was.
     """
-    profile.bio = rejected_data.get("bio", profile.bio)
-    profile.website = rejected_data.get("website", profile.website)
+    bio = rejected_data.get("bio", profile.bio)
+    website = rejected_data.get("website", profile.website)
+    text = f"{bio or ''}\n\nWebsite: {website or ''}".strip()
     UserSpamActivity.objects.create(
         user=profile,
         reason=reason,
@@ -269,8 +275,42 @@ def deactivate_spam_profile(
         confidence=1.0,
         content_type=UserSpamActivity.SpamContentType.PROFILE,
         content_id=profile.id,
-        text=f"{profile.bio or ''}\n\nWebsite: {profile.website or ''}".strip(),
+        text=text,
     )
+
+    admin_emails = list(
+        User.objects.filter(is_staff=True).values_list("email", flat=True)
+    )
+    if admin_emails:
+        content_url = build_frontend_url(f"/admin/users/user/{profile.id}/change/")
+        transaction.on_commit(
+            lambda: send_suspected_spam_to_admins_email(
+                admin_emails,
+                author=profile,
+                content_type=UserSpamActivity.SpamContentType.PROFILE,
+                content_url=content_url,
+                content_text=text,
+            )
+        )
+
+    flag_count = UserSpamActivity.objects.filter(
+        user=profile, content_type=UserSpamActivity.SpamContentType.PROFILE
+    ).count()
+    if flag_count < PROFILE_SPAM_DEACTIVATION_THRESHOLD:
+        return False
+
+    deactivate_spam_profile(profile, rejected_data)
+    return True
+
+
+@transaction.atomic
+def deactivate_spam_profile(profile: User, rejected_data: dict) -> None:
+    """
+    Deactivates a profile whose update was rejected as spam, keeping the rejected
+    bio and website so staff can review the flag.
+    """
+    profile.bio = rejected_data.get("bio", profile.bio)
+    profile.website = rejected_data.get("website", profile.website)
     mark_user_as_spam(profile)
 
     owner = profile.bot_owner

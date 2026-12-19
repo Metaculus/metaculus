@@ -37,8 +37,8 @@ from users.serializers import (
 )
 from users.services.common import (
     change_user_password,
-    deactivate_spam_profile,
     get_users,
+    handle_profile_spam,
     mark_user_as_spam,
     register_user_to_campaign,
     user_unsubscribe_tags,
@@ -164,7 +164,7 @@ def update_profile_api_view(request: Request) -> Response:
     is_spam, reason = check_profile_update_for_spam(user, serializer)
 
     if is_spam:
-        deactivate_spam_profile(user, serializer.validated_data, reason)
+        handle_profile_spam(user, serializer.validated_data, reason)
         return Response(
             data={
                 "message": "This bio seems to be spam. Please contact "
@@ -304,7 +304,7 @@ def update_bot_profile_api_view(request: Request, pk: int):
     is_spam, reason = check_profile_update_for_spam(bot, serializer)
 
     if is_spam:
-        deactivate_spam_profile(bot, serializer.validated_data, reason)
+        handle_profile_spam(bot, serializer.validated_data, reason)
 
         return Response(
             data={
