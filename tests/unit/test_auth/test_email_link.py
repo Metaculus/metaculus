@@ -135,6 +135,33 @@ class TestEmailLinkRequest:
         assert response.status_code == 400
         assert not User.objects.filter(email="fresh@example.com").exists()
 
+    def test_no_user_created_when_signup_is_disabled(
+        self, anon_client, mocker, settings
+    ):
+        settings.PUBLIC_ALLOW_SIGNUP = False
+        mock_send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+
+        response = self._post(anon_client)
+
+        assert response.status_code == 204
+        assert not User.objects.filter(email="fresh@example.com").exists()
+        mock_send.assert_not_called()
+
+    def test_existing_user_signs_in_when_signup_is_disabled(
+        self, anon_client, user1, mocker, settings
+    ):
+        settings.PUBLIC_ALLOW_SIGNUP = False
+        mock_send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+
+        response = self._post(anon_client, email=user1.email)
+
+        assert response.status_code == 204
+        mock_send.assert_called_once()
+
 
 class TestSendEmailLinkAuthEmail:
     def test_builds_link_and_sends(self, user1, mocker):
