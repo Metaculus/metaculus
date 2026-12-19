@@ -62,8 +62,11 @@ const FutureEvalModelBenchmark: React.FC = () => {
 
       return {
         id,
+        leaderboardRowId: String(entry.user?.id ?? name),
         name,
         score: entry.score,
+        ciLower: entry.ci_lower,
+        ciUpper: entry.ci_upper,
         contributionCount: entry.contribution_count ?? 0,
         iconLight: light,
         iconDark: dark,
@@ -117,8 +120,11 @@ const FutureEvalModelBenchmark: React.FC = () => {
               heightPct={item.heightPct}
               model={{
                 id: item.id,
+                leaderboardRowId: item.leaderboardRowId,
                 name: item.name,
                 score: item.score,
+                ciLower: item.ciLower,
+                ciUpper: item.ciUpper,
                 contributionCount: item.contributionCount,
                 iconLight: item.iconLight,
                 iconDark: item.iconDark,

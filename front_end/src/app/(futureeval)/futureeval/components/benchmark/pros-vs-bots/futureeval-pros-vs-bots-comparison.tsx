@@ -2,6 +2,7 @@ import { METAC_COLORS } from "@/constants/colors";
 
 import { ALL_TYPES, BINARY_ONLY_EXAMPLE } from "./config";
 import FutureEvalProsVsBotsDiffChart from "./futureeval-pros-vs-bots-chart";
+import FutureEvalProsVsBotsDataTable from "./futureeval-pros-vs-bots-data-table";
 
 export const FutureEvalProsVsBotsDiffExample: React.FC = () => {
   return (
@@ -20,6 +21,7 @@ export const FutureEvalProsVsBotsDiffExample: React.FC = () => {
           },
         ]}
       />
+      <FutureEvalProsVsBotsDataTable />
     </div>
   );
 };
