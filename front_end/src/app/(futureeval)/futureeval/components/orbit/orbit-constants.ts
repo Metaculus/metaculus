@@ -108,7 +108,7 @@ export const MODEL_BENCHMARK_CHIPS: CarouselChip[] = [
  */
 export const BOT_TOURNAMENTS_CHIPS: CarouselChip[] = [
   { id: "prizes", label: "$175k paid in prizes" },
-  { id: "credits", label: "Complimentary AI credits provided" },
+  { id: "credits", label: "Complimentary AI credits for top bot makers" },
 ];
 
 // ===========================================

@@ -320,8 +320,12 @@ const FutureEvalTournamentOverview: React.FC = () => {
             FE_COLORS.textSubheading
           )}
         >
-          If participating in the Seasonal Bot Tournament, LLM inference costs
-          are covered free-of-charge, courtesy of OpenAI, Anthropic, and Google.
+          LLM credits, courtesy of OpenAI, Anthropic, and Google, are given
+          based on tournament performance. Non-commercial bot makers who place
+          in the top 5% of a MiniBench this season, or of the Fall 2026
+          FutureEval Bot Tournament, are eligible. Apply with the participation
+          form each season. Credits are given until the season&apos;s budget
+          runs out, and recipients also get AskNews access.
         </p>
       </div>
 
