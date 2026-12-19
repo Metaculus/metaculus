@@ -38,6 +38,20 @@ export function getSectionRows(sections: SectionConfig[]): SectionRow[] {
   return rows;
 }
 
+// Cards a layout adds to the previous edition's; none for the first edition.
+export function getNewPostIds(
+  layout: SectionConfig[],
+  previousLayout: SectionConfig[] | null
+): Set<number> {
+  if (!previousLayout) {
+    return new Set();
+  }
+  const previousIds = new Set(getSectionPostIds(previousLayout));
+  return new Set(
+    getSectionPostIds(layout).filter((id) => !previousIds.has(id))
+  );
+}
+
 export function getSectionPostIds(sections: SectionConfig[]): number[] {
   return sections.flatMap((section) =>
     section.cards.map((card) => card.postId)

@@ -7,6 +7,18 @@ import { useGhmSnapshot } from "./ghm_data_provider";
 import { ResolvedChip } from "./resolved_chip";
 import { GhmValueKey } from "../config/questions";
 
+/** Takes the place of the change line on a card the previous edition didn't have. */
+export function NewCardLabel() {
+  const t = useTranslations();
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-sm bg-blue-200 px-1.5 py-0.5 font-medium leading-4 text-blue-800 dark:bg-blue-200-dark dark:text-blue-800-dark">
+        {t("globalHealthMonitorNewThisMonth")}
+      </span>
+    </div>
+  );
+}
+
 /** One line on a card: its outcome once resolved, otherwise how it moved since the previous edition. */
 export function CardChange({ value }: { value: GhmValueKey }) {
   const t = useTranslations();

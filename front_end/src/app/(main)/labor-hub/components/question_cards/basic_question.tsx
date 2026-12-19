@@ -42,6 +42,7 @@ export function BasicQuestionContent({
   timelineSubtitle,
   yDomainOptions,
   asOfTime,
+  nonInteractive = false,
 }: {
   postData: PostWithForecasts;
   preferTimeline?: boolean;
@@ -52,6 +53,8 @@ export function BasicQuestionContent({
   yDomainOptions?: TimelineYDomainOptions;
   /** Ends group timelines at this time (ms), for pages that show forecasts as of a past date. */
   asOfTime?: number;
+  /** Turns off a single question's timeline cursor, which takes horizontal touch drags. */
+  nonInteractive?: boolean;
 }) {
   const [cursorTimestamp, setCursorTimestamp] = useState<number | null>(null);
   const laborHubHover = useLaborHubChartHover();
@@ -175,7 +178,7 @@ export function BasicQuestionContent({
           scaling={question.scaling}
           onCursorChange={setCursorTimestamp}
           cursorTimestamp={cursorTimestamp}
-          nonInteractive={false}
+          nonInteractive={nonInteractive}
           isEmptyDomain={
             forecastAvailability.isEmpty || !!forecastAvailability.cpRevealsOn
           }

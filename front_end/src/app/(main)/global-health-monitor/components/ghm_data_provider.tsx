@@ -25,6 +25,7 @@ export function useGhmSnapshot(): GhmSnapshot | null {
   return useContext(GhmDataContext);
 }
 
-export function useGhmValue(key: GhmValueKey): TokenDatum | null {
-  return useContext(GhmDataContext)?.values[key] ?? null;
+// As of publication, for the edition's text.
+export function useGhmTextValue(key: GhmValueKey): TokenDatum | null {
+  return useContext(GhmDataContext)?.textValues[key] ?? null;
 }
