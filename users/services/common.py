@@ -27,6 +27,8 @@ from projects.permissions import ObjectPermission
 from users.models import User, UserCampaignRegistration, UserSpamActivity
 from users.serializers import UserPrivateSerializer
 from users.services.spam_detection import (
+    PROFILE_SPAM_DEACTIVATE_THRESHOLD,
+    PROFILE_SPAM_REPORT_THRESHOLD,
     send_bot_deactivation_email,
     send_deactivation_email,
     send_suspected_spam_to_admins_email,
@@ -254,34 +256,49 @@ def mark_user_as_spam(user: User) -> None:
     soft_delete_user(user)
 
 
-# The bio check gives false positives, so a single flag only alerts staff
-PROFILE_SPAM_DEACTIVATION_THRESHOLD = 3
-
-
 @transaction.atomic
-def handle_profile_spam(profile: User, rejected_data: dict, reason: str) -> bool:
+def handle_profile_spam(
+    profile: User,
+    rejected_data: dict,
+    spam_confidence: float,
+    reason: str,
+    notify_admins: bool = True,
+) -> bool:
     """
-    Records a profile update rejected as spam and emails staff about it. The
-    profile is deactivated only once it has been flagged
-    PROFILE_SPAM_DEACTIVATION_THRESHOLD times. Returns whether it was.
+    Acts on a profile spam check of the bio and website in rejected_data. At
+    PROFILE_SPAM_REPORT_THRESHOLD or above the flag is recorded as a
+    UserSpamActivity; above PROFILE_SPAM_DEACTIVATE_THRESHOLD the profile is
+    deactivated, otherwise staff are emailed to review it.
+    Returns whether the profile was deactivated.
     """
-    bio = rejected_data.get("bio", profile.bio)
-    website = rejected_data.get("website", profile.website)
-    text = f"{bio or ''}\n\nWebsite: {website or ''}".strip()
+    if spam_confidence < PROFILE_SPAM_REPORT_THRESHOLD:
+        return False
+
+    # only what the check assessed, not fields the update left unchanged
+    bio = rejected_data.get("bio")
+    website = rejected_data.get("website")
+    text = "\n\n".join(
+        part for part in [bio, website and f"Website: {website}"] if part
+    )
     UserSpamActivity.objects.create(
         user=profile,
         reason=reason,
-        # the bio check is a yes/no verdict, not a scored one
-        confidence=1.0,
+        confidence=spam_confidence,
         content_type=UserSpamActivity.SpamContentType.PROFILE,
         content_id=profile.id,
         text=text,
     )
 
+    if spam_confidence > PROFILE_SPAM_DEACTIVATE_THRESHOLD:
+        deactivate_spam_profile(profile, rejected_data)
+        return True
+
     admin_emails = list(
-        User.objects.filter(is_staff=True).values_list("email", flat=True)
+        User.objects.filter(is_staff=True, is_active=True).values_list(
+            "email", flat=True
+        )
     )
-    if admin_emails:
+    if notify_admins and admin_emails:
         content_url = build_frontend_url(f"/admin/users/user/{profile.id}/change/")
         transaction.on_commit(
             lambda: send_suspected_spam_to_admins_email(
@@ -290,17 +307,11 @@ def handle_profile_spam(profile: User, rejected_data: dict, reason: str) -> bool
                 content_type=UserSpamActivity.SpamContentType.PROFILE,
                 content_url=content_url,
                 content_text=text,
-            )
+            ),
+            # a failed staff email mustn't fail the profile update
+            robust=True,
         )
-
-    flag_count = UserSpamActivity.objects.filter(
-        user=profile, content_type=UserSpamActivity.SpamContentType.PROFILE
-    ).count()
-    if flag_count < PROFILE_SPAM_DEACTIVATION_THRESHOLD:
-        return False
-
-    deactivate_spam_profile(profile, rejected_data)
-    return True
+    return False
 
 
 @transaction.atomic

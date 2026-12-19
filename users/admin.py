@@ -17,13 +17,14 @@ from questions.models import Forecast
 from users.models import User, UserCampaignRegistration, UserSpamActivity
 from users.services.common import (
     clean_user_data_delete,
+    handle_profile_spam,
     mark_user_as_spam,
     soft_delete_user,
 )
 from users.services.spam_detection import (
     CONFIDENCE_THRESHOLD,
+    PROFILE_SPAM_REPORT_THRESHOLD,
     check_profile_data_for_spam,
-    send_deactivation_email,
 )
 
 
@@ -361,16 +362,29 @@ class UserAdmin(admin.ModelAdmin):
     )
 
     def run_profile_spam_detection_on_selected(self, request, queryset: QuerySet[User]):
+        flagged = deactivated = 0
         for user in queryset:
-            is_spam, _ = check_profile_data_for_spam(
+            spam_confidence, reason = check_profile_data_for_spam(
                 user=user,
                 bio=user.bio,
                 website=user.website,
             )
-
-            if is_spam:
-                mark_user_as_spam(user)
-                send_deactivation_email(user.email)
+            if spam_confidence >= PROFILE_SPAM_REPORT_THRESHOLD:
+                flagged += 1
+            # same bands as a profile update, minus the staff email
+            if handle_profile_spam(
+                user,
+                {"bio": user.bio, "website": user.website},
+                spam_confidence,
+                reason,
+                notify_admins=False,
+            ):
+                deactivated += 1
+        self.message_user(
+            request,
+            f"{flagged} flagged as suspected spam (see User spam activities), "
+            f"{deactivated} of them deactivated.",
+        )
 
     def revoke_all_sessions(self, request, queryset: QuerySet[User]):
         for user in queryset:

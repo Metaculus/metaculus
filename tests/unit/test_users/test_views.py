@@ -11,8 +11,10 @@ from rest_framework.response import Response
 from django.utils import timezone
 from users.models import User, UserSpamActivity
 from users.services.bots_management import create_bot
-from users.services.common import PROFILE_SPAM_DEACTIVATION_THRESHOLD
-from users.services.spam_detection import ask_gpt_to_check_profile_for_spam
+from users.services.spam_detection import (
+    PROFILE_SPAM_REPORT_THRESHOLD,
+    ask_gpt_to_check_profile_for_spam,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,12 +33,11 @@ class TestUserProfileUpdate:
         django_capture_on_commit_callbacks,
     ) -> None:
         mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(
-            mocker, True
+            mocker, 0.99
         )
 
         days_since_joining = self.spam_free_pass_threshold - 1
         self.set_up_user(user1, days_since_joining)
-        add_earlier_profile_spam_flags(user1)
         new_bio = "This is spam content"
 
         with django_capture_on_commit_callbacks(execute=True):
@@ -53,9 +54,8 @@ class TestUserProfileUpdate:
     def test_rejected_website_is_kept(
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
-        mock_spam_detection_and_email(mocker, True)
+        mock_spam_detection_and_email(mocker, 0.99)
         self.set_up_user(user1, self.spam_free_pass_threshold - 1)
-        add_earlier_profile_spam_flags(user1)
         new_website = "https://spam-casino.example"
 
         response = user1_client.patch(self.url, {"website": new_website}, format="json")
@@ -73,10 +73,9 @@ class TestUserProfileUpdate:
         user1: User,
         django_capture_on_commit_callbacks,
     ) -> None:
-        _, mock_send_mail = mock_spam_detection_and_email(mocker, True)
+        _, mock_send_mail = mock_spam_detection_and_email(mocker, 0.99)
         self.set_up_user(user1, 30)
         bot = create_bot(bot_owner=user1, username="user1-bot")
-        add_earlier_profile_spam_flags(bot)
         new_bio = "This is spam content"
 
         with django_capture_on_commit_callbacks(execute=True):
@@ -94,14 +93,13 @@ class TestUserProfileUpdate:
     def test_owner_cannot_overwrite_rejected_bio_on_deactivated_bot(
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
-        mock_spam_detection_and_email(mocker, True)
+        mock_spam_detection_and_email(mocker, 0.99)
         self.set_up_user(user1, 30)
         bot = create_bot(bot_owner=user1, username="user1-bot")
-        add_earlier_profile_spam_flags(bot)
         update_bot_url = reverse("update-bot", args=[bot.id])
         user1_client.patch(update_bot_url, {"bio": "This is spam content"})
 
-        mock_spam_detection_and_email(mocker, False)
+        mock_spam_detection_and_email(mocker, 0.1)
         response = user1_client.patch(update_bot_url, {"bio": "A clean bio"})
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -115,10 +113,9 @@ class TestUserProfileUpdate:
         user1: User,
         django_capture_on_commit_callbacks,
     ) -> None:
-        _, mock_send_mail = mock_spam_detection_and_email(mocker, True)
+        _, mock_send_mail = mock_spam_detection_and_email(mocker, 0.99)
         self.set_up_user(user1, 30)
         bot = create_bot(bot_owner=user1, username="user1-bot")
-        add_earlier_profile_spam_flags(bot)
         bot_client = APIClient()
         bot_client.force_authenticate(user=bot)
         new_bio = "This is spam content"
@@ -133,7 +130,50 @@ class TestUserProfileUpdate:
         self.assert_deactivated_with_rejected_bio_kept(bot, new_bio, anon_client)
         self.assert_bot_deactivation_email_sent_to_owner(mock_send_mail, bot)
 
-    def test_spam_bio_below_threshold_is_recorded_and_reported_to_staff(
+    @pytest.mark.parametrize("spam_confidence", [0.85, 0.9, 0.95])
+    def test_suspected_spam_bio_is_saved_recorded_and_reported_to_staff(
+        self,
+        user1_client: APIClient,
+        mocker: Mock,
+        user1: User,
+        user_admin: User,
+        django_capture_on_commit_callbacks,
+        spam_confidence: float,
+    ) -> None:
+        _, mock_send_mail = mock_spam_detection_and_email(mocker, spam_confidence)
+        mock_admin_email = mocker.patch(
+            "users.services.common.send_suspected_spam_to_admins_email"
+        )
+        user_admin.is_staff = True
+        user_admin.save()
+        self.set_up_user(user1, self.spam_free_pass_threshold - 1)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = user1_client.patch(
+                self.url,
+                {"bio": "Suspicious bio", "website": "https://spam.example"},
+                format="json",
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        user1.refresh_from_db()
+        assert user1.is_active and not user1.is_spam
+        assert user1.bio == "Suspicious bio", "The update goes through for review"
+        flag = UserSpamActivity.objects.get(
+            user=user1, content_type=UserSpamActivity.SpamContentType.PROFILE
+        )
+        assert flag.confidence == spam_confidence
+        assert flag.reason == "Mocked reasoning"
+        assert flag.text == "Suspicious bio\n\nWebsite: https://spam.example"
+        mock_admin_email.assert_called_once()
+        args, kwargs = mock_admin_email.call_args
+        assert args == ([user_admin.email],)
+        assert kwargs["author"] == user1
+        assert kwargs["content_type"] == UserSpamActivity.SpamContentType.PROFILE
+        assert kwargs["content_text"] == flag.text
+        mock_send_mail.assert_not_called()
+
+    def test_high_confidence_spam_bio_is_recorded_and_not_reported(
         self,
         user1_client: APIClient,
         mocker: Mock,
@@ -141,57 +181,47 @@ class TestUserProfileUpdate:
         user_admin: User,
         django_capture_on_commit_callbacks,
     ) -> None:
-        _, mock_send_mail = mock_spam_detection_and_email(mocker, True)
+        mock_spam_detection_and_email(mocker, 0.96)
         mock_admin_email = mocker.patch(
             "users.services.common.send_suspected_spam_to_admins_email"
         )
         user_admin.is_staff = True
         user_admin.save()
         self.set_up_user(user1, self.spam_free_pass_threshold - 1)
-        old_bio = user1.bio
-
-        for attempt in range(1, PROFILE_SPAM_DEACTIVATION_THRESHOLD):
-            with django_capture_on_commit_callbacks(execute=True):
-                response = user1_client.patch(
-                    self.url,
-                    {"bio": f"Spam bio {attempt}", "website": "https://spam.example"},
-                    format="json",
-                )
-
-            self.assert_response_is_403_with_proper_error_code(response)
-            user1.refresh_from_db()
-            assert user1.is_active and not user1.is_spam
-            assert user1.bio == old_bio, "The rejected bio should not be saved"
-            flags = UserSpamActivity.objects.filter(
-                user=user1, content_type=UserSpamActivity.SpamContentType.PROFILE
-            )
-            assert flags.count() == attempt
-            assert flags.latest("created_at").text == (
-                f"Spam bio {attempt}\n\nWebsite: https://spam.example"
-            )
-            assert mock_admin_email.call_count == attempt
-            args, kwargs = mock_admin_email.call_args
-            assert args == ([user_admin.email],)
-            assert kwargs["author"] == user1
-            assert kwargs["content_type"] == UserSpamActivity.SpamContentType.PROFILE
-            assert kwargs["content_text"] == flags.latest("created_at").text
-            mock_send_mail.assert_not_called()
 
         with django_capture_on_commit_callbacks(execute=True):
             response = user1_client.patch(
-                self.url, {"bio": "Spam bio again"}, format="json"
+                self.url, {"bio": "Spam bio, buy now"}, format="json"
             )
 
         self.assert_response_is_403_with_proper_error_code(response)
         user1.refresh_from_db()
         assert not user1.is_active and user1.is_spam
+        flag = UserSpamActivity.objects.get(user=user1)
+        assert flag.confidence == 0.96
+        assert flag.content_type == UserSpamActivity.SpamContentType.PROFILE
+        mock_admin_email.assert_not_called()
+
+    def test_low_confidence_bio_is_not_recorded(
+        self, user1_client: APIClient, mocker: Mock, user1: User
+    ) -> None:
+        _, mock_send_mail = mock_spam_detection_and_email(mocker, 0.84)
+        mock_admin_email = mocker.patch(
+            "users.services.common.send_suspected_spam_to_admins_email"
+        )
+        self.set_up_user(user1, self.spam_free_pass_threshold - 1)
+
+        response = user1_client.patch(self.url, {"bio": "Fine bio"}, format="json")
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not UserSpamActivity.objects.filter(user=user1).exists()
+        mock_admin_email.assert_not_called()
+        mock_send_mail.assert_not_called()
 
     def test_update_bio_without_spam(
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
-        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(
-            mocker, False
-        )
+        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(mocker, 0.1)
 
         self.set_up_user(user1, 1)
 
@@ -207,9 +237,7 @@ class TestUserProfileUpdate:
     def test_update_bio_empty_string(
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
-        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(
-            mocker, False
-        )
+        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(mocker, 0.1)
 
         self.set_up_user(user1, 1)
         self.assert_successful_response(
@@ -224,9 +252,7 @@ class TestUserProfileUpdate:
     def test_update_profile_without_bio_but_with_website(
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
-        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(
-            mocker, False
-        )
+        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(mocker, 0.1)
 
         self.set_up_user(user1, 1)
 
@@ -247,9 +273,7 @@ class TestUserProfileUpdate:
     def test_update_profile_with_no_bio_or_website(
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
-        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(
-            mocker, False
-        )
+        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(mocker, 0.1)
 
         self.set_up_user(user1, 1)
 
@@ -270,7 +294,7 @@ class TestUserProfileUpdate:
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
         mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(
-            mocker, True
+            mocker, 0.99
         )
 
         days_since_joining = self.spam_free_pass_threshold + 1
@@ -290,9 +314,7 @@ class TestUserProfileUpdate:
     def test_update_bio_and_website(
         self, user1_client: APIClient, mocker: Mock, user1: User
     ) -> None:
-        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(
-            mocker, False
-        )
+        mock_gpt_spam_check, mock_send_mail = mock_spam_detection_and_email(mocker, 0.1)
 
         self.set_up_user(user1, 1)
 
@@ -393,27 +415,14 @@ class TestUserProfileUpdate:
         assert not user1.is_bot
 
 
-def add_earlier_profile_spam_flags(user: User) -> None:
-    """Brings the profile to one flag short of being deactivated."""
-    for _ in range(PROFILE_SPAM_DEACTIVATION_THRESHOLD - 1):
-        UserSpamActivity.objects.create(
-            user=user,
-            reason="Earlier flag",
-            confidence=1.0,
-            content_type=UserSpamActivity.SpamContentType.PROFILE,
-            content_id=user.id,
-            text="Earlier spam bio",
-        )
-
-
 def mock_spam_detection_and_email(
-    mocker: Mock, gpt_spam_check_returns_positive: bool
+    mocker: Mock, spam_confidence: float
 ) -> tuple[Mock, Mock]:
     mock_gpt_spam_check = mocker.patch(
         f"{ask_gpt_to_check_profile_for_spam.__module__}.{ask_gpt_to_check_profile_for_spam.__name__}"
     )
     mock_gpt_spam_check.return_value = (
-        gpt_spam_check_returns_positive,
+        spam_confidence,
         "Mocked reasoning",
     )
     mock_send_mail = mocker.patch("misc.tasks.send_email_async.send")
@@ -479,6 +488,12 @@ class TestUserProfileByUsername:
     "bio, username, is_spam",
     [
         ("This is legitimate content", "user1@gmail.com", False),
+        # A human describing the forecasting bot they run (a real false positive)
+        (
+            "Our bot is a fully automated research-based forecaster. For each question, it retrieves recent news and primary sources, runs several independent LLM reasoning passes that start from explicit base rates and reference classes, then combines them into a calibrated probability shrunk toward the base rate. Forecasts are submitted once, with a private comment documenting sources and reasoning, and no human reviews or adjusts forecasts on open questions.\n\nThe angle we want to explore is source diversity: alongside English-language news, the bot deliberately searches Vietnamese and other Asian local-language sources, official documents, and niche primary data that English-only pipelines often miss, especially for questions touching Asia, technology supply chains, and local politics. We will evaluate via pastcasting and post-resolution review, track calibration across MiniBench periods, and iterate on retrieval and aggregation rather than fine-tuning",
+            "botbuilder@gmail.com",
+            False,
+        ),
         (
             "I was born in 1990 and I love to play poker",
             "geniegeneral@gmail.com",
@@ -674,14 +689,15 @@ def test_bot_spam_detection(bio: str, is_spam: bool) -> None:
 
 
 def assert_spam_detection(bio: str, is_bot: bool, is_spam: bool) -> None:
-    identified_as_spam, gpt_response = asyncio.run(
+    spam_confidence, gpt_response = asyncio.run(
         ask_gpt_to_check_profile_for_spam(bio, is_bot=is_bot)
     )
+    identified_as_spam = spam_confidence >= PROFILE_SPAM_REPORT_THRESHOLD
     try:
         assert identified_as_spam == is_spam, (
-            f"Bio: {bio}\nIdentified as spam: {identified_as_spam}, expected: {is_spam}\nGPT response: {gpt_response}"
+            f"Bio: {bio}\nSpam confidence: {spam_confidence}, expected spam: {is_spam}\nGPT response: {gpt_response}"
         )
     finally:
         logger.debug(
-            f"Bio: {bio}\nIdentified as spam: {identified_as_spam}, expected: {is_spam}\nGPT response: {gpt_response}"
+            f"Bio: {bio}\nSpam confidence: {spam_confidence}, expected spam: {is_spam}\nGPT response: {gpt_response}"
         )
