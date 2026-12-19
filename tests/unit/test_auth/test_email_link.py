@@ -135,6 +135,33 @@ class TestEmailLinkRequest:
         assert response.status_code == 400
         assert not User.objects.filter(email="fresh@example.com").exists()
 
+    def test_no_user_created_when_signup_is_disabled(
+        self, anon_client, mocker, settings
+    ):
+        settings.PUBLIC_ALLOW_SIGNUP = False
+        mock_send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+
+        response = self._post(anon_client)
+
+        assert response.status_code == 204
+        assert not User.objects.filter(email="fresh@example.com").exists()
+        mock_send.assert_not_called()
+
+    def test_existing_user_signs_in_when_signup_is_disabled(
+        self, anon_client, user1, mocker, settings
+    ):
+        settings.PUBLIC_ALLOW_SIGNUP = False
+        mock_send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+
+        response = self._post(anon_client, email=user1.email)
+
+        assert response.status_code == 204
+        mock_send.assert_called_once()
+
 
 class TestSendEmailLinkAuthEmail:
     def test_builds_link_and_sends(self, user1, mocker):
@@ -304,3 +331,41 @@ class TestEmailLinkVerify:
         )
 
         assert response.status_code == 400
+
+    def test_activation_drops_password_set_before_verification(self, anon_client):
+        limbo = User.objects.create_user(
+            username="pending_user",
+            email="pending@example.com",
+            password="initial-password",
+            is_active=False,
+        )
+        token = email_link_token_generator.make_token(limbo)
+
+        response = anon_client.post(
+            self.url, {"user_id": limbo.id, "token": token}, format="json"
+        )
+
+        assert response.status_code == 200
+        limbo.refresh_from_db()
+        assert limbo.is_active
+        assert not limbo.has_usable_password()
+
+        login = anon_client.post(
+            "/api/auth/login/token/",
+            {"login": "pending@example.com", "password": "initial-password"},
+            format="json",
+        )
+        assert login.status_code == 400
+
+    def test_sign_in_keeps_password_of_active_user(self, anon_client, user1):
+        user1.set_password("my-password")
+        user1.save()
+        token = email_link_token_generator.make_token(user1)
+
+        response = anon_client.post(
+            self.url, {"user_id": user1.id, "token": token}, format="json"
+        )
+
+        assert response.status_code == 200
+        user1.refresh_from_db()
+        assert user1.check_password("my-password")

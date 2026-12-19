@@ -184,10 +184,11 @@ def project_leaderboard_view(
     else:
         entries = LeaderboardEntry.objects.none()
     user = request.user if request.user.is_authenticated else None
-    entries = entries.filter(
-        Q(exclusion_status__lte=ExclusionStatuses.EXCLUDE)
-        | (Q(user_id=user.id) if user else Q())
-    )
+    if not (user and user.is_staff):
+        entries = entries.filter(
+            Q(exclusion_status__lte=ExclusionStatuses.EXCLUDE_AND_SHOW_IN_ADVANCED)
+            | (Q(user_id=user.id) if user else Q())
+        )
 
     entries = list(entries)
     show_shadow_entries_to_staff(entries, user)
