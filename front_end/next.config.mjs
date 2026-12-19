@@ -18,6 +18,8 @@ const nextConfig = {
   env: {
     // Do not add anything here. Buildtime environment variables are deprecated
   },
+  // Native addon used to rasterize OG images; must load from node_modules
+  serverExternalPackages: ["@resvg/resvg-js"],
   experimental: {
     staleTimes: {
       dynamic: 30,
