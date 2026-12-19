@@ -13,6 +13,7 @@ import RichText from "@/components/rich_text";
 import { QuestionStatus } from "@/types/post";
 import { QuestionType, QuestionWithNumericForecasts } from "@/types/question";
 import cn from "@/utils/core/cn";
+import { getCompactPctText } from "@/utils/formatters/prediction";
 import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvailability";
 
 type Props = {
@@ -110,7 +111,7 @@ const QuestionInfo: React.FC<{
         return t("questionClosedMessage");
       case QuestionStatus.RESOLVED: {
         const pYes = getYesProbability(question);
-        const probabilityDisplay = pYes == null ? "0" : (pYes * 100).toFixed(0);
+        const probabilityDisplay = pYes == null ? "0" : getCompactPctText(pYes);
         const resolution =
           capitalize(question.resolution?.toString() ?? "") || t("unknown");
 

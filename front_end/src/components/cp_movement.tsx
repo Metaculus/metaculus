@@ -1,4 +1,4 @@
-import { isNil, round } from "lodash";
+import { round } from "lodash";
 import { useTranslations } from "next-intl";
 import { FC } from "react";
 
@@ -158,9 +158,9 @@ export function getMovementComponents(
     const unit = [QuestionType.Numeric, QuestionType.Discrete].includes(
       question.type
     )
-      ? isNil(question.unit)
-        ? question.type
-        : " " + question.unit
+      ? question.unit
+        ? " " + question.unit
+        : ""
       : " " + t("percentagePointsShort");
     const amount = [QuestionType.Numeric, QuestionType.Discrete].includes(
       question.type

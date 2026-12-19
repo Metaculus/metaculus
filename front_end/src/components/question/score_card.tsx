@@ -15,6 +15,7 @@ import React, {
 
 import { InfoToggleContainer } from "@/components/ui/info_toggle_container";
 import cn from "@/utils/core/cn";
+import { formatSignedNumber } from "@/utils/formatters/number";
 
 const MIN_BADGE_GAP_PX = 12;
 
@@ -69,8 +70,7 @@ const Badge = forwardRef<HTMLDivElement, BadgeProps>(
               }
             )}
           >
-            {value >= 0 ? "+" : ""}
-            {value.toFixed(1)}
+            {formatSignedNumber(value)}
           </div>
         </div>
       </div>

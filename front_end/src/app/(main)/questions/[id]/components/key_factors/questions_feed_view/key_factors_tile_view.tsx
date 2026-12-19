@@ -20,6 +20,7 @@ import {
   QuestionWithNumericForecasts,
 } from "@/types/question";
 import cn from "@/utils/core/cn";
+import { getCompactPctDisplayValue } from "@/utils/formatters/prediction";
 import { getPostLink } from "@/utils/navigation";
 
 import {
@@ -125,10 +126,9 @@ const KeyFactorsTileView: React.FC<Props> = ({
 
     const applyProb = (rawProb?: number | null) => {
       if (cancelled || typeof rawProb !== "number") return;
-      const pct = Math.round(rawProb * 100);
       setBinaryLabel({
         key: labelKey,
-        label: `${pct}% ${t("chance")}`,
+        label: `${getCompactPctDisplayValue(rawProb)} ${t("chance")}`,
       });
     };
 

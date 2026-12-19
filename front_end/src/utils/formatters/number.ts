@@ -56,7 +56,16 @@ export function abbreviatedNumber(
   if (!val) {
     return "0";
   }
-  const pow = Math.floor(Math.log10(Math.abs(val)) + 1e-10);
+  let pow = Math.floor(Math.log10(Math.abs(val)) + 1e-10);
+  // Rounding carries into the next suffix: 999,999 reads 1M, not 1000k.
+  if (pow >= minThousandsPow) {
+    const rounded = Number(val.toPrecision(sigfigs));
+    const roundedPow = Math.floor(Math.log10(Math.abs(rounded)) + 1e-10);
+    if (roundedPow > pow) {
+      val = rounded;
+      pow = roundedPow;
+    }
+  }
   if (pow >= 15) {
     return toScientificNotation(val, 2, 1, false);
   }
@@ -157,4 +166,14 @@ export function formatNumberBipm(
   }
 
   return num.toLocaleString("en-US", options).replace(/,/g, "\u202F");
+}
+
+// A signed score or change: "+" above zero and "-" below, after rounding, and
+// no sign when it rounds to zero. See docs/rounding.md.
+export function formatSignedNumber(value: number, decimals = 1) {
+  const rounded = Number(value.toFixed(decimals));
+  if (rounded === 0) {
+    return (0).toFixed(decimals);
+  }
+  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(decimals)}`;
 }
