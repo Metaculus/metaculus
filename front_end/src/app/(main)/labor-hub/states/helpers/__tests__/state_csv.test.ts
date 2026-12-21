@@ -98,4 +98,46 @@ describe("buildStateCsv", () => {
       'Maine,"Registered nurse employment, ages 22+",Maine,2030,% change from 2025,,,,,,,,,,'
     );
   });
+
+  it("keeps the state's row when only other regions came back", () => {
+    const partial: StatePageData = {
+      top: [
+        {
+          key: "unemployment-insurance-weeks",
+          postId: 45841,
+          regionLabel: "Maine",
+          title: "Weeks of unemployment insurance paid per month",
+          heading:
+            "Unemployment insurance, weeks of benefits paid per month in 2029",
+          shortTitle: "Unemployment insurance",
+          source: "US Department of Labor (ETA 5159), monthly average",
+          unit: "weeks",
+          targetYear: 2029,
+          value: null,
+          history: history(25582.67),
+          regions: [
+            {
+              region: "Vermont",
+              value: value(12000),
+              history: history(11850.92),
+              url: "/questions/46267/",
+            },
+          ],
+          url: null,
+        },
+      ],
+      own: [],
+      updatedAt: null,
+    };
+    const rows = buildStateCsv(maine, partial, "https://example.org")
+      .split("\n")
+      .map((line) => line.split(","));
+
+    expect(rows.map((cells) => cells[2])).toEqual([
+      "Region",
+      "Maine",
+      "Vermont",
+    ]);
+    expect(rows[1]?.slice(5, 9)).toEqual(["", "", "", "25582.67"]);
+  });
 });

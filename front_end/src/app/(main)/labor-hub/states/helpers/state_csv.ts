@@ -55,24 +55,20 @@ export function buildStateCsv(
   const rows: (string | number | null | undefined)[][] = [HEADER];
 
   for (const forecast of [...data.top, ...data.own]) {
-    const regions: CsvRegion[] =
-      forecast.regions.length > 0
-        ? [
-            ...forecast.regions.filter(
-              (r) => r.region === forecast.regionLabel
-            ),
-            ...forecast.regions.filter(
-              (r) => r.region !== forecast.regionLabel
-            ),
-          ]
-        : [
-            {
-              region: state.name,
-              value: forecast.value,
-              history: forecast.history,
-              url: forecast.url,
-            },
-          ];
+    const ownRegion = forecast.regionLabel ?? state.name;
+    // The state's row is always written, blank where its forecast is missing.
+    const own: CsvRegion = forecast.regions.find(
+      (r) => r.region === ownRegion
+    ) ?? {
+      region: ownRegion,
+      value: forecast.value,
+      history: forecast.history,
+      url: forecast.url,
+    };
+    const regions = [
+      own,
+      ...forecast.regions.filter((r) => r.region !== ownRegion),
+    ];
 
     for (const region of regions) {
       rows.push(row(state, forecast, region, appUrl));
