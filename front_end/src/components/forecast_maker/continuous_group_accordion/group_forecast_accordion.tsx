@@ -23,6 +23,7 @@ import { isUnitCompact } from "@/utils/questions/units";
 import { AccordionItem } from "./group_forecast_accordion_item";
 import { ForecastExpirationValue } from "../forecast_expiration";
 import ContinuousInputWrapper from "../forecast_maker_group/continuous_input_wrapper";
+import { ResilienceState } from "../resilience_input";
 
 export type ContinuousGroupOption = {
   id: number;
@@ -34,6 +35,8 @@ export type ContinuousGroupOption = {
   userQuartiles: Quartiles | null;
   communityQuartiles: Quartiles | null;
   isDirty: boolean;
+  // per-subquestion resilience input state
+  resilience: ResilienceState;
   hasUserForecast: boolean;
   resolution: Resolution | null;
   menu?: ReactNode;
@@ -80,6 +83,10 @@ type Props = {
     optionId: number,
     forecastExpiration: ForecastExpirationValue
   ) => void;
+  handleResilienceChange: (
+    optionId: number,
+    resilience: ResilienceState
+  ) => void;
 };
 
 const GroupForecastAccordion: FC<Props> = ({
@@ -98,6 +105,7 @@ const GroupForecastAccordion: FC<Props> = ({
   handleForecastInputModeChange,
   handleForecastExpiration,
   handleCopy,
+  handleResilienceChange,
 }) => {
   const t = useTranslations();
   const { hideCP } = useHideCP();
@@ -219,6 +227,7 @@ const GroupForecastAccordion: FC<Props> = ({
               handlePredictSubmit={handlePredictSubmit}
               handlePredictWithdraw={handlePredictWithdraw}
               handleForecastExpiration={handleForecastExpiration}
+              handleResilienceChange={handleResilienceChange}
               setForecastInputMode={(mode) =>
                 handleForecastInputModeChange(option.id, mode)
               }
@@ -267,6 +276,7 @@ const GroupForecastAccordion: FC<Props> = ({
                 handleForecastInputModeChange(option.id, mode)
               }
               handleForecastExpiration={handleForecastExpiration}
+              handleResilienceChange={handleResilienceChange}
             />
           </AccordionItem>
         );
@@ -312,6 +322,7 @@ const GroupForecastAccordion: FC<Props> = ({
                 handleForecastInputModeChange(option.id, mode)
               }
               handleForecastExpiration={handleForecastExpiration}
+              handleResilienceChange={handleResilienceChange}
             />
           </AccordionItem>
         );

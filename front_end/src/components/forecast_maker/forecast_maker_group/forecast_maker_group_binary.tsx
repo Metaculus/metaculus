@@ -64,6 +64,12 @@ import {
   useExpirationModalState,
 } from "../forecast_expiration";
 import PredictButton from "../predict_button";
+import ResilienceInput, {
+  getInitialResilienceState,
+  getResiliencePayload,
+  ResilienceState,
+  useIsResilienceInputEnabled,
+} from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type QuestionOption = {
@@ -73,6 +79,8 @@ type QuestionOption = {
   forecast: number | null;
   resolution: Resolution | null;
   isDirty: boolean;
+  // per-subquestion resilience input state
+  resilience: ResilienceState;
   color: ThemeColor;
   menu: ReactNode;
   status?: QuestionStatus;
@@ -233,6 +241,7 @@ const ForecastMakerGroupBinary: FC<Props> = ({
     () => questionOptions.some((option) => option.isDirty),
     [questionOptions]
   );
+  const isResilienceEnabled = useIsResilienceInputEnabled();
 
   const questionsToSubmit = useMemo(() => {
     const byId = new Map(questions.map((q) => [q.id, q]));
@@ -259,9 +268,31 @@ const ForecastMakerGroupBinary: FC<Props> = ({
         forecast: prevQuestion.wasWithdrawn
           ? null
           : prevForecastValuesMap[prevQuestion.id] ?? null,
+        resilience: getInitialResilienceState(
+          questions.find((q) => q.id === prevQuestion.id)?.my_forecasts?.latest
+            ?.resilience
+        ),
       }))
     );
-  }, [prevForecastValuesMap]);
+  }, [prevForecastValuesMap, questions]);
+  const handleResilienceChange = useCallback(
+    (id: number, resilience: ResilienceState) => {
+      setQuestionOptions((prev) =>
+        prev.map((prevQuestion) =>
+          prevQuestion.id === id
+            ? {
+                ...prevQuestion,
+                resilience,
+                // a resilience-only change resubmits the row's forecast, so
+                // the row only becomes submittable when it has one
+                isDirty: prevQuestion.isDirty || prevQuestion.forecast !== null,
+              }
+            : prevQuestion
+        )
+      );
+    },
+    []
+  );
   const handleForecastChange = useCallback((id: number, forecast: number) => {
     setQuestionOptions((prev) =>
       prev.map((prevQuestion) => {
@@ -308,11 +339,16 @@ const ForecastMakerGroupBinary: FC<Props> = ({
               probabilityYesPerCategory: null,
               continuousCdf: null,
             },
+            resilience: getResiliencePayload(q.resilience, isResilienceEnabled),
           };
         })
       );
       setQuestionOptions((prev) =>
-        prev.map((prevQuestion) => ({ ...prevQuestion, isDirty: false }))
+        prev.map((prevQuestion) => ({
+          ...prevQuestion,
+          isDirty: false,
+          resilience: { ...prevQuestion.resilience, isDirty: false },
+        }))
       );
 
       if (response && "errors" in response && !!response.errors) {
@@ -320,7 +356,13 @@ const ForecastMakerGroupBinary: FC<Props> = ({
       }
       onPredictionSubmit?.();
     },
-    [postId, questionsToSubmit, questionsById, onPredictionSubmit]
+    [
+      postId,
+      questionsToSubmit,
+      questionsById,
+      onPredictionSubmit,
+      isResilienceEnabled,
+    ]
   );
   const [submit, isPending] = useServerAction(handlePredictSubmit);
 
@@ -415,6 +457,20 @@ const ForecastMakerGroupBinary: FC<Props> = ({
                 resolution: questionOption.resolution,
                 type: "group_question",
               }}
+              footer={
+                isResilienceEnabled &&
+                canPredict &&
+                (questionOption.status === QuestionStatus.OPEN ||
+                  questionOption.status === QuestionStatus.UPCOMING) ? (
+                  <ResilienceInput
+                    state={questionOption.resilience}
+                    onChange={(state) =>
+                      handleResilienceChange(questionOption.id, state)
+                    }
+                    className="max-w-md"
+                  />
+                ) : undefined
+              }
             />
           ))}
         </tbody>
@@ -554,6 +610,7 @@ function generateChoiceOptions({
       forecast: wasWithdrawn ? null : prev ?? null,
       resolution: question.resolution,
       isDirty: false,
+      resilience: getInitialResilienceState(last?.resilience),
       defaultSliderValue: prev ?? 50,
       wasWithdrawn,
       withdrawnEndTimeSec: last?.end_time ?? null,

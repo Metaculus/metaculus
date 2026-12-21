@@ -31,6 +31,7 @@ type UpdateProfileRequest = {
   interface_type?: string;
   metaculus_news_subscription?: boolean;
   automatically_follow_on_predict?: boolean;
+  show_resilience_input?: boolean;
   follow_notify_cp_change_threshold?: number | null;
   follow_notify_comments_frequency?: number | null;
   follow_notify_milestone_step?: number | null;

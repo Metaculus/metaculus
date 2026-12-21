@@ -70,6 +70,7 @@ import {
   validateUserQuantileData,
 } from "../helpers";
 import PredictButton from "../predict_button";
+import ResilienceInput, { useResilienceState } from "../resilience_input";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -96,6 +97,7 @@ const ForecastMakerContinuous: FC<Props> = ({
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const skipModeSyncRef = useRef(false);
   const previousForecast = question.my_forecasts?.latest;
+  const resilience = useResilienceState(previousForecast?.resilience);
   const activeForecast = isOpenQuestionPredicted(question)
     ? previousForecast
     : undefined;
@@ -293,6 +295,7 @@ const ForecastMakerContinuous: FC<Props> = ({
               ? sliderDistributionComponents
               : clearQuantileComponents(quantileDistributionComponents),
         } as DistributionSlider | DistributionQuantile,
+        resilience: resilience.payload,
       },
     ];
   };
@@ -329,6 +332,7 @@ const ForecastMakerContinuous: FC<Props> = ({
     if (response && "errors" in response && !!response.errors) {
       setSubmitError(response.errors);
     } else {
+      resilience.clearDirty();
       setShowSuccessBox(true);
     }
     onPredictionSubmit?.();
@@ -376,6 +380,7 @@ const ForecastMakerContinuous: FC<Props> = ({
       )
     );
     setIsDirty(false);
+    resilience.reset();
   };
 
   const SuccessBoxElement =
@@ -390,10 +395,14 @@ const ForecastMakerContinuous: FC<Props> = ({
       />
     ) : null;
 
-  const predictButtonIsDirty =
+  const isDistributionDirty =
     forecastInputMode === ContinuousForecastInputType.Slider
       ? isDirty
       : quantileDistributionComponents.some((q) => q.isDirty);
+  // a resilience-only change resubmits the previous forecast, so it needs one
+  // (otherwise it would submit the untouched default distribution)
+  const predictButtonIsDirty =
+    isDistributionDirty || (resilience.isDirty && !!previousForecast);
   const predictButtonIsDisabled =
     forecastInputMode === ContinuousForecastInputType.Quantile
       ? validateAllQuantileInputs({
@@ -408,6 +417,16 @@ const ForecastMakerContinuous: FC<Props> = ({
     SubmitControls = (
       <>
         <div className="flex flex-col items-center justify-center gap-3">
+          {resilience.isInputEnabled && (
+            <ResilienceInput
+              state={resilience.state}
+              onChange={(state) => {
+                resilience.setState(state);
+                setShowSuccessBox(false);
+              }}
+              className="mt-5 max-w-md px-4"
+            />
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3 px-4">
             {!!user &&
               forecastInputMode === ContinuousForecastInputType.Slider && (
@@ -420,12 +439,7 @@ const ForecastMakerContinuous: FC<Props> = ({
                 </Button>
               )}
 
-            {(forecastInputMode === ContinuousForecastInputType.Slider &&
-              isDirty) ||
-            (forecastInputMode === ContinuousForecastInputType.Quantile &&
-              Object.values(quantileDistributionComponents ?? []).some(
-                (value) => value?.isDirty === true
-              )) ? (
+            {predictButtonIsDirty ? (
               <Button variant="secondary" type="submit" onClick={handleDiscard}>
                 {t("discard")}
               </Button>

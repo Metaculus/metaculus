@@ -9,6 +9,10 @@ import {
 } from "react";
 
 import { createForecasts } from "@/app/(main)/questions/actions";
+import {
+  getReaffirmResilience,
+  useIsResilienceInputEnabled,
+} from "@/components/forecast_maker/resilience_input";
 import ClientPostsApi from "@/services/api/posts/posts.client";
 import { ForecastPayload } from "@/services/api/questions/questions.server";
 import { PostWithForecasts } from "@/types/post";
@@ -31,6 +35,7 @@ export const CardReaffirmContextProvider: FC<
   PropsWithChildren<ProviderProps>
 > = ({ post, onPostChanged, children }) => {
   const [status, setStatus] = useState<ReaffirmStatus>("idle");
+  const isResilienceEnabled = useIsResilienceInputEnabled();
 
   // submit reaffirmed forecast and update the post
   const handleReaffirm = useCallback(
@@ -41,12 +46,33 @@ export const CardReaffirmContextProvider: FC<
       }
 
       setStatus("loading");
-      await createForecasts(post.id, userForecast, false);
+      // a reaffirm resubmits the latest forecast, so it keeps its resilience
+      const latestResilienceById = new Map<number, number | null | undefined>(
+        [
+          post.question,
+          ...(post.group_of_questions?.questions ?? []),
+          post.conditional?.question_yes,
+          post.conditional?.question_no,
+        ]
+          .filter((q) => !!q)
+          .map((q) => [q.id, q.my_forecasts?.latest?.resilience])
+      );
+      await createForecasts(
+        post.id,
+        userForecast.map((forecast) => ({
+          ...forecast,
+          resilience: getReaffirmResilience(
+            latestResilienceById.get(forecast.questionId),
+            isResilienceEnabled
+          ),
+        })),
+        false
+      );
       const postResponse = await ClientPostsApi.getPost(post.id);
       onPostChanged(postResponse);
       setStatus("completed");
     },
-    [onPostChanged, post.id]
+    [onPostChanged, post, isResilienceEnabled]
   );
 
   return (
