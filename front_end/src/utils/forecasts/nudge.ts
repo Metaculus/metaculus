@@ -3,6 +3,16 @@ import { isNil, round } from "lodash";
 import { Question, QuestionType } from "@/types/question";
 import { scaleInternalLocation, unscaleNominalLocation } from "@/utils/math";
 
+/** Nudged by `steps` points, or undefined if that leaves (0, 100); unfilled starts at 50 */
+export function nudgePercentile(
+  percentile: number | null | undefined,
+  steps: number
+): number | undefined {
+  if (isNil(percentile)) return 50;
+  const next = round(percentile + steps, 10);
+  return next > 0 && next < 100 ? next : undefined;
+}
+
 const VALUE_NUDGE_FRACTION = 0.01;
 
 function niceStep(x: number): number {
