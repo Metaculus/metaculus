@@ -79,6 +79,10 @@ Examples:
 
 How broad its scope is:
 
+We judge scope by the effect on metaculus.com as we run it, not only by what the code would allow in theory. We make the final decision on scope too.
+
+- **Informational:** it is a real weakness, but it has a negligible effect on privacy or security. It reveals no private content, no personal data that isn't already public, and gives no control.
+  - Examples: you can learn that a record exists, or who created it, but not what it says; you can see titles or metadata but not the content they describe; a sort order hints at a value without revealing it.
 - **Limited in scope:** it has only small effects on privacy or security.
   - Example: you can see the private first and last names of all users who have created tournaments.
 - **Broad in scope:** it affects most users and leaks large amounts of information, or gives the attacker a lot of control.
@@ -91,6 +95,9 @@ Payouts:
 | **Hard to exploit** | $100 | $200 |
 | **Easy to exploit** | $200 | $1000 |
 
+- Informational reports receive no bounty. We still fix them where it makes sense, and we credit you if you want.
+- A vulnerability with little or no impact on metaculus.com as we run it may receive a lower payout or no bounty. Examples: it needs a role, permission, or setting that no account on metaculus.com has, or it is in code that metaculus.com doesn't use. We still fix it where it makes sense, credit you if you want, and tell you why.
 - The first reporter receives the bounty. If we receive multiple reports within a few minutes of each other, we split the bounty.
+- Reports that share a root cause count as one vulnerability, even if they reach it through different endpoints or steps. One fix closes them all, so we pay one bounty, to the first report of that root cause.
 - Making the vulnerability public before we confirm a fix cancels the bounty.
 - Reports that break the rules of engagement are not eligible.

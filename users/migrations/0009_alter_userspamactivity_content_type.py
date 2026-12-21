@@ -50,6 +50,7 @@ class Migration(migrations.Migration):
                     ("comment", "Comment"),
                     ("question", "Question"),
                     ("notebook", "Notebook"),
+                    ("profile", "Profile"),
                 ],
                 max_length=200,
             ),

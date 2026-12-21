@@ -176,6 +176,23 @@ class PostUpdateSerializer(PostWriteSerializer):
     question = QuestionUpdateSerializer(required=False)
     group_of_questions = GroupOfQuestionsUpdateSerializer(required=False)
 
+    def validate_default_project(self, value):
+        project = super().validate_default_project(value)
+        post: Post = self.instance
+
+        # An approved post is live in its new project the moment it moves there,
+        # so the move needs the same rights as approving it in that project
+        if (
+            post.curation_status == Post.CurationStatus.APPROVED
+            and project.id != post.default_project_id
+            and not ObjectPermission.can_approve_or_reject(project.user_permission)
+        ):
+            raise ValidationError(
+                "You do not have permission to move an approved post to this project"
+            )
+
+        return project
+
 
 class PostFilterSerializer(SerializerKeyLookupMixin, serializers.Serializer):
     class Order(models.TextChoices):

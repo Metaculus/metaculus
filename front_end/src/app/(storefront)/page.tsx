@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import OnboardingCheck from "@/components/onboarding/onboarding_check";
@@ -11,6 +12,14 @@ import HeroSection from "./components/hero_section";
 import { FILTERS } from "./components/homepage_filters";
 import StaffPicks from "./components/staff_picks";
 import EmailConfirmation from "../(main)/(home)/components/email_confirmation";
+
+// ChatGPT business profile verification
+export const metadata: Metadata = {
+  other: {
+    "business-profile-verification":
+      "7YLrD1Zo9AmVYKi3TSQATTTlupkWjidepSmzHkYF5XY",
+  },
+};
 
 // Edit this list to update Staff Picks on the storefront
 const STAFF_PICKS = [

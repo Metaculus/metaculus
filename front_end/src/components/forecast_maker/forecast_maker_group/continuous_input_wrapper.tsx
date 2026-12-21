@@ -11,6 +11,7 @@ import React, {
   useState,
 } from "react";
 
+import ResolutionRangeNote from "@/components/forecast_maker/resolution/resolution_range_note";
 import Button from "@/components/ui/button";
 import { FormError } from "@/components/ui/form_field";
 import { useAuth } from "@/contexts/auth_context";
@@ -497,6 +498,7 @@ const ContinuousInputWrapper: FC<PropsWithChildren<Props>> = ({
                   option.question.actual_resolve_time ?? null,
               })}
             </strong>
+            <ResolutionRangeNote question={option.question} />
           </p>
         </div>
       )}

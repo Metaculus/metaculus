@@ -165,6 +165,7 @@ profile.dump
 .env.sh
 staticfiles
 trace.zip
+/traces/
 
 # Email preview tools (local development only)
 email_previews/

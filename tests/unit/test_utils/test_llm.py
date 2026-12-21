@@ -144,12 +144,15 @@ def test_spam_content_analysis_is_tagged(openrouter):
 
 
 def test_spam_bio_check_is_tagged(openrouter):
-    openrouter.content = "Sells replica watches.\nTRUE"
+    openrouter.content = json.dumps(
+        {"reason": "Sells replica watches.", "spam_confidence": 0.97}
+    )
 
-    is_spam, _ = asyncio.run(ask_gpt_to_check_profile_for_spam("bio"))
+    spam_confidence, reason = asyncio.run(ask_gpt_to_check_profile_for_spam("bio"))
 
     request, body = openrouter.last
-    assert is_spam is True
+    assert spam_confidence == 0.97
+    assert reason == "Sells replica watches."
     assert str(request.url) == f"{OPENROUTER_URL}/chat/completions"
     assert body["model"] == CHAT_MODEL
     assert_routed(body, LLMFeature.SPAM_BIO)
