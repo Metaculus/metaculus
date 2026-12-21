@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { METAC_COLORS } from "@/constants/colors";
+import { usePrintOverride } from "@/contexts/theme_override_context";
 import useAppTheme from "@/hooks/use_app_theme";
 import useContainerSize from "@/hooks/use_container_size";
 import cn from "@/utils/core/cn";
@@ -53,6 +54,9 @@ const LABEL_GAP = 12;
 const LABEL_MIN_SPACING = 13;
 const ZOOM_MS = 450;
 const OWN_KEY = "__own__";
+// Print stacks the card into one column at a width the page can't measure
+// before printing, so the chart draws at this size and scales to the page.
+const PRINT_SIZE = { width: 600, height: 280 };
 
 type EndLabel = {
   key: string;
@@ -129,7 +133,10 @@ export function StateForecastChart({
   ariaLabel,
 }: Props) {
   const t = useTranslations();
-  const { ref, width, height } = useContainerSize<HTMLDivElement>();
+  const measured = useContainerSize<HTMLDivElement>();
+  const isPrintMode = usePrintOverride();
+  const { ref } = measured;
+  const { width, height } = isPrintMode ? PRINT_SIZE : measured;
   const { getThemeColor } = useAppTheme();
   const gradientId = `state-forecast-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [hoverYear, setHoverYear] = useState<number | null>(null);
@@ -539,9 +546,10 @@ export function StateForecastChart({
     <svg
       width={width}
       height={height}
+      viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label={ariaLabel}
-      className="block touch-pan-y select-none"
+      className="block touch-pan-y select-none print:h-auto print:w-full"
       onPointerMove={pickAt}
       onPointerDown={pickAt}
       onPointerLeave={clearHover}
@@ -910,7 +918,7 @@ function ChartPanel({
       </div>
       <div
         ref={chartRef}
-        className="h-[228px] @[52rem]:h-auto @[52rem]:min-h-[300px] @[52rem]:flex-1"
+        className="h-[228px] @[52rem]:h-auto @[52rem]:min-h-[300px] @[52rem]:flex-1 print:h-auto print:min-h-0"
       >
         {chart}
       </div>

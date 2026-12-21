@@ -86,7 +86,7 @@ export default async function StatePage({
 
       {data.own.length > 0 && (
         <section className="flex flex-col gap-3 sm:gap-4">
-          <h2 className="m-0 mt-2 px-1 text-xl font-bold tracking-tight text-blue-900 dark:text-blue-900-dark sm:text-[26px]">
+          <h2 className="m-0 mt-2 px-1 text-xl font-bold tracking-tight text-blue-900 dark:text-blue-900-dark sm:text-[26px] print:break-after-avoid">
             {t("laborHubStateQuestions", { state: state.name })}
           </h2>
           <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
