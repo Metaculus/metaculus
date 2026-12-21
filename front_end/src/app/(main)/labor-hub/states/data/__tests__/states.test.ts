@@ -3,8 +3,10 @@ import {
   ALL_STATE_POST_IDS,
   getStateBySlug,
   getTopForecasts,
+  regionOfQuestion,
   STATES,
   type StateConfig,
+  type StateForecastConfig,
 } from "../states";
 
 describe("STATES", () => {
@@ -24,6 +26,42 @@ describe("STATES", () => {
         expect(ALL_STATE_POST_IDS).toContain(forecast.postId);
       }
     }
+  });
+
+  it("knows the sub-question ID of every state's region in a group post", () => {
+    for (const state of STATES) {
+      for (const forecast of [
+        ...getTopForecasts(state),
+        ...state.ownForecasts,
+      ]) {
+        if (!forecast.regionLabel) continue;
+        expect(forecast.regionQuestionIds?.[forecast.regionLabel]).toEqual(
+          expect.any(Number)
+        );
+      }
+    }
+  });
+
+  it("never reuses a sub-question ID", () => {
+    const ids = getTopForecasts(STATES[0] as StateConfig)
+      .concat(STATES.flatMap((state) => state.ownForecasts))
+      .flatMap((forecast) => Object.values(forecast.regionQuestionIds ?? {}));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("regionOfQuestion", () => {
+  const nonfarm = getTopForecasts(
+    getStateBySlug("maine") as StateConfig
+  )[1] as StateForecastConfig;
+
+  it("names a sub-question's region by its ID, whatever its label", () => {
+    expect(regionOfQuestion(nonfarm, 46977)).toBe("United States");
+    expect(regionOfQuestion(nonfarm, 47045)).toBe("Vermont");
+  });
+
+  it("returns null for a sub-question it doesn't know", () => {
+    expect(regionOfQuestion(nonfarm, 1)).toBeNull();
   });
 });
 

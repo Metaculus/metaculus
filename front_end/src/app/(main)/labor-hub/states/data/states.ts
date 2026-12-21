@@ -18,8 +18,13 @@ export type LevelTiming = "may" | "fall";
 export type StateForecastConfig = {
   key: string;
   postId: number;
-  /** Sub-question label for a group post (one sub-question per region). */
+  /** The state's region in a group post (one sub-question per region). */
   regionLabel?: string;
+  /**
+   * A group post's sub-question IDs by region. Sub-question labels are
+   * translated per locale, so regions are matched by ID, never by label.
+   */
+  regionQuestionIds?: Record<string, number>;
   title: string;
   /** The card heading, with the period ("…, % change May 2025→May 2030"). */
   heading: string;
@@ -43,6 +48,15 @@ const SHARED_FORECASTS: SharedForecast[] = [
   {
     key: "young-worker-hires",
     postId: 46732,
+    regionQuestionIds: {
+      "United States": 46986,
+      Maine: 46987,
+      "New York": 46988,
+      Massachusetts: 46989,
+      Virginia: 46990,
+      Minnesota: 47042,
+      Vermont: 47043,
+    },
     title: "Stable new hires of workers aged 22 to 34",
     heading: "Stable new hires of workers aged 22 to 34, % change 2025→2027",
     shortTitle: "Young-worker new hires",
@@ -54,6 +68,15 @@ const SHARED_FORECASTS: SharedForecast[] = [
   {
     key: "nonfarm-employment",
     postId: 46714,
+    regionQuestionIds: {
+      "United States": 46977,
+      Maine: 46978,
+      "New York": 46979,
+      Massachusetts: 46980,
+      Virginia: 46981,
+      Minnesota: 47044,
+      Vermont: 47045,
+    },
     title: "Total nonfarm employment",
     heading: "Total nonfarm employment, % change 2025→2030",
     shortTitle: "Nonfarm employment",
@@ -65,6 +88,15 @@ const SHARED_FORECASTS: SharedForecast[] = [
   {
     key: "office-admin-employment",
     postId: 46674,
+    regionQuestionIds: {
+      "United States": 46934,
+      Maine: 46935,
+      "New York": 46937,
+      Massachusetts: 46936,
+      Virginia: 47048,
+      Minnesota: 47046,
+      Vermont: 47047,
+    },
     title: "Office and administrative support employment",
     heading:
       "Office and administrative support employment, % change May 2025→May 2030",
@@ -190,6 +222,10 @@ export const STATES: StateConfig[] = [
         key: "business-ai-use",
         postId: 46672,
         regionLabel: "Massachusetts",
+        regionQuestionIds: {
+          "United States": 46926,
+          Massachusetts: 46927,
+        },
         title: "Employer businesses reporting AI use",
         heading: "Employer businesses reporting AI use, Q4 2027",
         shortTitle: "Businesses using AI",
@@ -269,6 +305,17 @@ export const ALL_STATE_SLUGS = STATES.map((state) => state.slug);
 
 export function getStateBySlug(slug: string): StateConfig | null {
   return STATES.find((state) => state.slug === slug) ?? null;
+}
+
+/** The region a group post's sub-question forecasts, or null if it isn't configured. */
+export function regionOfQuestion(
+  forecast: StateForecastConfig,
+  questionId: number
+): string | null {
+  const entry = Object.entries(forecast.regionQuestionIds ?? {}).find(
+    ([, id]) => id === questionId
+  );
+  return entry?.[0] ?? null;
 }
 
 /** The state's top-section forecasts: the shared questions, then unemployment insurance. */

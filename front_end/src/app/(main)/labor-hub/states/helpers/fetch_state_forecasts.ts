@@ -12,6 +12,7 @@ import { type ForecastHistory, STATE_HISTORY } from "../data/history";
 import {
   ALL_STATE_POST_IDS,
   getTopForecasts,
+  regionOfQuestion,
   StateConfig,
   StateForecastConfig,
   STATES,
@@ -95,17 +96,23 @@ function resolveForecast(
   if (post.group_of_questions) {
     const questions = post.group_of_questions
       .questions as QuestionWithNumericForecasts[];
-    const own = questions.find((q) => q.label === config.regionLabel);
+    const ownId = config.regionLabel
+      ? config.regionQuestionIds?.[config.regionLabel]
+      : undefined;
+    const own = questions.find((q) => q.id === ownId);
     return {
       ...config,
       value: readValue(own),
       history,
-      regions: questions.map((q) => ({
-        region: q.label,
-        value: readValue(q),
-        history: findHistory(q.label, config.key),
-        url: getPostLink(post, q.id),
-      })),
+      regions: questions.map((q) => {
+        const region = regionOfQuestion(config, q.id) ?? q.label;
+        return {
+          region,
+          value: readValue(q),
+          history: findHistory(region, config.key),
+          url: getPostLink(post, q.id),
+        };
+      }),
       url: getPostLink(post, own?.id),
     };
   }
