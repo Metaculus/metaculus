@@ -5,22 +5,13 @@ import { ReactNode, useMemo } from "react";
 
 import cn from "@/utils/core/cn";
 
-import { DISEASE_NAME_KEYS, DiseaseId } from "../../config/diseases";
-import { GhmValueKey } from "../../config/questions";
-import { ChangeChip } from "../change_chip";
-import { useGhmSnapshot } from "../ghm_data_provider";
-import { ResolvedChip } from "../resolved_chip";
 import {
   LinkedTimelineProvider,
   useLinkedTimeline,
 } from "./linked_timeline_context";
-
-export type TakeawayView = {
-  id: string;
-  diseases: DiseaseId[];
-  lead: GhmValueKey;
-  content: ReactNode;
-};
+import { TakeawayDeck } from "./takeaway_deck";
+import { TakeawayHeader, TakeawayText, TakeawayView } from "./takeaway_header";
+import { GhmValueKey } from "../../config/questions";
 
 // The PDF lays the takeaways out as a bento with full rows: 4 → 2×2, 5 → two wide over three,
 // 6 → 3×2. Literal classes, so Tailwind keeps them.
@@ -39,10 +30,7 @@ function TakeawayCard({
   takeaway: TakeawayView;
   className?: string;
 }) {
-  const t = useTranslations();
-  const snapshot = useGhmSnapshot();
   const linkedTimeline = useLinkedTimeline();
-  const lead = snapshot?.values[takeaway.lead];
   const isActive = linkedTimeline?.activeKey === takeaway.lead;
   const select = () => linkedTimeline?.select(takeaway.lead);
 
@@ -67,30 +55,8 @@ function TakeawayCard({
           className="absolute -right-[7px] top-1/2 hidden size-3 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-blue-600 bg-blue-100 dark:border-blue-600-dark dark:bg-blue-100-dark md:block print:hidden"
         />
       )}
-      <div className="mb-1 flex flex-wrap items-center gap-2">
-        {takeaway.diseases.map((disease) => (
-          <span
-            key={disease}
-            className="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-700-dark"
-          >
-            {t(DISEASE_NAME_KEYS[disease])}
-          </span>
-        ))}
-        {lead?.resolution ? (
-          <ResolvedChip resolution={lead.resolution} />
-        ) : (
-          lead?.change &&
-          snapshot?.compareEdition && (
-            <ChangeChip
-              change={lead.change}
-              sinceLabel={snapshot.compareEdition.label}
-            />
-          )
-        )}
-      </div>
-      <div className="text-sm leading-normal text-blue-900 [text-wrap:pretty] dark:text-blue-900-dark">
-        {takeaway.content}
-      </div>
+      <TakeawayHeader takeaway={takeaway} />
+      <TakeawayText>{takeaway.content}</TakeawayText>
     </div>
   );
 }
@@ -108,9 +74,11 @@ function ActiveChart({
 export function LinkedTimeline({
   takeaways,
   charts,
+  deckCharts,
 }: {
   takeaways: TakeawayView[];
   charts: Partial<Record<GhmValueKey, ReactNode>>;
+  deckCharts: Partial<Record<GhmValueKey, ReactNode>>;
 }) {
   const t = useTranslations();
   const firstLead = takeaways[0]?.lead;
@@ -131,23 +99,27 @@ export function LinkedTimeline({
       defaultKey={firstLead}
       chartKeys={chartKeys}
     >
-      <div className="grid gap-5 md:grid-cols-2 md:gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] print:block">
-        <div className="flex flex-col gap-2 print:grid print:grid-cols-6 print:gap-3">
-          {takeaways.map((takeaway, index) => (
-            <TakeawayCard
-              key={takeaway.id}
-              takeaway={takeaway}
-              className={getPrintSpan(index, takeaways.length)}
-            />
-          ))}
-        </div>
-        {/* The chart follows the hovered takeaway, which a PDF can't do. */}
-        <div className="print:hidden">
-          <div className="md:sticky md:top-40">
-            <ActiveChart charts={charts} />
-            <p className="mb-0 mt-2 text-xs text-blue-600 dark:text-blue-600-dark">
-              {t("globalHealthMonitorTakeawaysChartHint")}
-            </p>
+      <TakeawayDeck takeaways={takeaways} charts={deckCharts} />
+      {/* The PDF prints narrower than md, so print shows this layout too. */}
+      <div className="hidden md:block print:block">
+        <div className="grid gap-5 md:grid-cols-2 md:gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] print:block">
+          <div className="flex flex-col gap-2 print:grid print:grid-cols-6 print:gap-3">
+            {takeaways.map((takeaway, index) => (
+              <TakeawayCard
+                key={takeaway.id}
+                takeaway={takeaway}
+                className={getPrintSpan(index, takeaways.length)}
+              />
+            ))}
+          </div>
+          {/* The chart follows the hovered takeaway, which a PDF can't do. */}
+          <div className="print:hidden">
+            <div className="md:sticky md:top-40">
+              <ActiveChart charts={charts} />
+              <p className="mb-0 mt-2 text-xs text-blue-600 dark:text-blue-600-dark">
+                {t("globalHealthMonitorTakeawaysChartHint")}
+              </p>
+            </div>
           </div>
         </div>
       </div>

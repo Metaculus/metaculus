@@ -133,7 +133,7 @@ export function Forecast({
   const t = useTranslations();
   const snapshot = useGhmSnapshot();
   const linkedTimeline = useLinkedTimeline();
-  const datum = snapshot?.values[v] ?? null;
+  const datum = snapshot?.textValues[v] ?? null;
 
   if (!datum?.display) {
     return (

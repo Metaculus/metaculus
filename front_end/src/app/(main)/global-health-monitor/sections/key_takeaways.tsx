@@ -10,6 +10,7 @@ import { PostWithForecasts } from "@/types/post";
 
 import { LinkedTimeline } from "../components/linked_timeline/linked_timeline";
 import { LinkedTimelineChart } from "../components/linked_timeline/linked_timeline_chart";
+import { TakeawayDeckChart } from "../components/linked_timeline/takeaway_deck_chart";
 import { GHM_VALUES, GhmValueKey } from "../config/questions";
 import { Edition } from "../editions/types";
 
@@ -23,10 +24,16 @@ export async function KeyTakeawaysSection({
   const t = await getTranslations();
 
   const charts: Partial<Record<GhmValueKey, ReactNode>> = {};
+  const deckCharts: Partial<Record<GhmValueKey, ReactNode>> = {};
   for (const { lead } of edition.takeaways) {
     const post = posts.get(GHM_VALUES[lead].postId);
     charts[lead] = post ? (
       <LinkedTimelineChart post={post} valueKey={lead} />
+    ) : (
+      <NoQuestionPlaceholder />
+    );
+    deckCharts[lead] = post ? (
+      <TakeawayDeckChart post={post} valueKey={lead} />
     ) : (
       <NoQuestionPlaceholder />
     );
@@ -43,6 +50,7 @@ export async function KeyTakeawaysSection({
           content,
         }))}
         charts={charts}
+        deckCharts={deckCharts}
       />
     </SectionCard>
   );

@@ -207,6 +207,39 @@ describe("buildGhmSnapshot", () => {
     });
   });
 
+  it("keeps the text at publication while the cards stay live", () => {
+    const post = h5Post([
+      aggregate(AUG_28 - 86_400, SEP_17 - 86_400, 0.07),
+      aggregate(SEP_17 - 86_400, SEP_17 + 86_400, 0.04),
+      aggregate(SEP_17 + 86_400, null, 0.1),
+    ]);
+    const opened = {
+      ...post,
+      question: {
+        ...post.question,
+        open_time: "2026-08-01T12:00:00Z",
+        scheduled_close_time: "2026-12-31T12:00:00Z",
+      },
+    } as unknown as PostWithForecasts;
+    const snapshot = buildGhmSnapshot(
+      {
+        posts: new Map([[45011, opened]]),
+        editions: [SEPTEMBER, AUGUST],
+        edition: SEPTEMBER,
+        previousEdition: AUGUST,
+        isLatest: true,
+        locale: "en",
+      },
+      NOW
+    );
+
+    expect(snapshot.values.h5Pheic).toMatchObject({ display: "10%" });
+    expect(snapshot.textValues.h5Pheic).toMatchObject({
+      display: "4%",
+      change: { direction: "down" },
+    });
+  });
+
   it("skips values whose post failed to load", () => {
     const snapshot = buildGhmSnapshot(
       {

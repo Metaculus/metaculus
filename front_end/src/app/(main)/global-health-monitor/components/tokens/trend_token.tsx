@@ -1,7 +1,7 @@
 "use client";
 
 import { GhmValueKey } from "../../config/questions";
-import { useGhmValue } from "../ghm_data_provider";
+import { useGhmTextValue } from "../ghm_data_provider";
 
 /**
  * Picks its wording from the change since the previous edition, so qualitative
@@ -18,7 +18,7 @@ export function Trend({
   down: string;
   steady: string;
 }) {
-  const direction = useGhmValue(v)?.change?.direction ?? "steady";
+  const direction = useGhmTextValue(v)?.change?.direction ?? "steady";
   const text = direction === "up" ? up : direction === "down" ? down : steady;
 
   return (

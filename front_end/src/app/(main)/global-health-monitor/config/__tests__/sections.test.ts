@@ -1,5 +1,5 @@
 import { getLatestEdition } from "../../editions";
-import { getSectionRows, SectionConfig } from "../sections";
+import { getNewPostIds, getSectionRows, SectionConfig } from "../sections";
 
 function section(id: string, layout?: "column"): SectionConfig {
   return { id, layout, cards: [] } as unknown as SectionConfig;
@@ -32,5 +32,20 @@ describe("getSectionRows", () => {
     expect(
       columns[0]?.kind === "columns" && columns[0].sections.map(({ id }) => id)
     ).toEqual(["h5", "plague"]);
+  });
+});
+
+describe("getNewPostIds", () => {
+  const layout = (...postIds: number[]) =>
+    [
+      { id: "respiratory", cards: postIds.map((postId) => ({ postId })) },
+    ] as SectionConfig[];
+
+  it("lists the cards the previous edition didn't have", () => {
+    expect([...getNewPostIds(layout(1, 2, 3), layout(2, 4))]).toEqual([1, 3]);
+  });
+
+  it("marks nothing new in the first edition", () => {
+    expect(getNewPostIds(layout(1, 2), null).size).toBe(0);
   });
 });
