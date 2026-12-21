@@ -1,55 +1,89 @@
 import type { MdastExtension } from "@mdxeditor/editor";
 import * as Mdast from "mdast";
 
-import { toUrl, trimUnmatchedParens, URL_REGEX } from "./AutoLinkPlugin";
+import { toUrl, URL_PATH_CHAR, URL_START } from "./AutoLinkPlugin";
 
-const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
+const PROSE_PUNCTUATION = /[.,;:!?]/;
 const BEFORE_URL = /[(\s.,;]/;
-const CLOSING_PAREN = /^[.,;:!?]*\)/;
-const AFTER_URL = /^[.,;:!?]*(\)|\s|$)/;
+const CLOSING_PAREN = /[.,;:!?]*\)/y;
+const AFTER_URL = /[.,;:!?]*(\)|\s|$)/y;
 
-function endsWithClosingParen(raw: string) {
-  const text = raw.replace(TRAILING_PUNCTUATION, "");
-  return trimUnmatchedParens(text) !== text;
+const matchesAt = (regex: RegExp, value: string, index: number) => {
+  regex.lastIndex = index;
+  return regex.test(value);
+};
+
+const trimPunctuation = (value: string, start: number, end: number) => {
+  while (end > start && PROSE_PUNCTUATION.test(value.charAt(end - 1))) end--;
+  return end;
+};
+
+function parenBalance(value: string) {
+  const balance = new Int32Array(value.length + 1);
+  let sum = 0;
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === ")") sum++;
+    else if (value[i] === "(") sum--;
+    balance[i + 1] = sum;
+  }
+  return balance;
 }
 
 // The URL ends before its first `)` without a partner inside it; trailing
 // punctuation before that point belongs to the surrounding prose.
-function parenthesizedUrl(raw: string) {
+function urlEnd(value: string, start: number, pathEnd: number) {
   let depth = 0;
-  let end = raw.length;
-  for (let i = 0; i < raw.length; i++) {
-    if (raw[i] === "(") depth++;
-    else if (raw[i] === ")" && depth-- === 0) {
+  let end = pathEnd;
+  for (let i = start; i < pathEnd; i++) {
+    if (value[i] === "(") depth++;
+    else if (value[i] === ")" && depth-- === 0) {
       end = i;
       break;
     }
   }
-  return raw.slice(0, end).replace(TRAILING_PUNCTUATION, "");
+  return trimPunctuation(value, start, end);
 }
 
 function splitText(node: Mdast.Text): Mdast.PhrasingContent[] | null {
   const value = node.value;
   const result: Mdast.PhrasingContent[] = [];
-  const regex = new RegExp(URL_REGEX.source, "g");
+  // The full URL regex's path would run to the end of a run of adjacent URLs,
+  // so match only the start and walk each path once.
+  const urlStart = new RegExp(URL_START.source, "g");
+  let balance: Int32Array | undefined;
   let cursor = 0;
+  let pathEnd = 0;
+  let trimmedPathEnd = 0;
+  let closedAfterPath = false;
   let match: RegExpExecArray | null;
 
-  while ((match = regex.exec(value))) {
-    const raw = match[0];
+  while ((match = urlStart.exec(value))) {
     const start = match.index;
+    if (start >= pathEnd) {
+      pathEnd = start + match[0].length;
+      while (URL_PATH_CHAR.test(value.charAt(pathEnd))) pathEnd++;
+      trimmedPathEnd = trimPunctuation(value, start, pathEnd);
+      closedAfterPath = matchesAt(CLOSING_PAREN, value, pathEnd);
+    }
+
     const before = value[start - 1];
-    const isParenthesized =
-      before === "(" ||
-      endsWithClosingParen(raw) ||
-      CLOSING_PAREN.test(value.slice(start + raw.length));
-    if (!isParenthesized || (before !== undefined && !BEFORE_URL.test(before)))
+    const closesInsidePath = () => {
+      balance ??= parenBalance(value);
+      return (
+        value[trimmedPathEnd - 1] === ")" &&
+        (balance[pathEnd] ?? 0) - (balance[start] ?? 0) > 0
+      );
+    };
+    const isLinkable =
+      (before === undefined || BEFORE_URL.test(before)) &&
+      (before === "(" || closedAfterPath || closesInsidePath());
+    const end = isLinkable ? urlEnd(value, start, pathEnd) : start;
+    if (!isLinkable || !matchesAt(AFTER_URL, value, end)) {
+      urlStart.lastIndex = pathEnd;
       continue;
+    }
 
-    const text = parenthesizedUrl(raw);
-    const end = start + text.length;
-    if (!AFTER_URL.test(value.slice(end))) continue;
-
+    const text = value.slice(start, end);
     if (start > cursor) {
       result.push({ type: "text", value: value.slice(cursor, start) });
     }
@@ -59,7 +93,7 @@ function splitText(node: Mdast.Text): Mdast.PhrasingContent[] | null {
       children: [{ type: "text", value: text }],
     });
     cursor = end;
-    regex.lastIndex = end;
+    urlStart.lastIndex = end;
   }
 
   if (cursor === 0) return null;
@@ -85,7 +119,7 @@ function linkInChildren(parent: Mdast.Parent) {
   const children: Mdast.RootContent[] = [];
   for (const child of parent.children) {
     if (child.type === "text") {
-      children.push(...(splitText(child) ?? [child]));
+      for (const node of splitText(child) ?? [child]) children.push(node);
       continue;
     }
     if ("children" in child) linkInChildren(child);
