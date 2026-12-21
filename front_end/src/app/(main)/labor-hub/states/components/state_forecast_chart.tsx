@@ -160,6 +160,7 @@ export function StateForecastChart({
 
   const colors = {
     grid: getThemeColor(METAC_COLORS.gray["400"]),
+    tick: getThemeColor(METAC_COLORS.gray["500"]),
     history: getThemeColor(METAC_COLORS.gray["500"]),
     note: getThemeColor(METAC_COLORS.gray["700"]),
     divider: getThemeColor(METAC_COLORS.blue["600"]),
@@ -583,7 +584,7 @@ export function StateForecastChart({
                     textAnchor="end"
                     dominantBaseline="middle"
                     fontSize={labelSize}
-                    fill={colors.grid}
+                    fill={colors.tick}
                   >
                     {fmtTick(tick)}
                   </text>
@@ -607,7 +608,7 @@ export function StateForecastChart({
                   textAnchor="middle"
                   fontSize={labelSize}
                   fontWeight={year === hoverYear ? 600 : 400}
-                  fill={year === hoverYear ? colors.note : colors.grid}
+                  fill={year === hoverYear ? colors.note : colors.tick}
                 >
                   {year}
                 </text>
