@@ -154,6 +154,17 @@ def check_can_vote_on_comment(comment: Comment, user: User):
         raise ValidationError("Bots can not vote on comments.")
 
 
+def check_can_vote_on_key_factor(user: User):
+    """
+    Key factor votes feed Top Comments and the key factor order on the question
+    page. Authors may vote on their own key factors, but bots don't vote, the
+    same as on comments (the UI hides the voters for them too).
+    """
+
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on key factors.")
+
+
 def check_can_toggle_cmm(comment: Comment, user: User):
     if comment.author_id == user.id or (
         user.is_bot and user.bot_owner_id == comment.author_id
