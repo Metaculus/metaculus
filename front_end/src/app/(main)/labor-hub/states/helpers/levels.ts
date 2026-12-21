@@ -65,6 +65,21 @@ export function roundLevel(level: number): number {
   return Math.round(level / step) * step;
 }
 
+/**
+ * Which way to describe a level's move from 2025, judged on the numbers as
+ * shown: "flat" when the shown change is 0 or rounding puts the shown level
+ * on the other side of the shown base (+0.03% of 74,620 shows 74,600).
+ */
+export function levelDirection(
+  shownChange: number,
+  shownLevel: number,
+  shownBase: number
+): "up" | "down" | "flat" {
+  if (shownChange > 0 && shownLevel > shownBase) return "up";
+  if (shownChange < 0 && shownLevel < shownBase) return "down";
+  return "flat";
+}
+
 /** Evenly spaced round ticks covering [min, max], about `count` steps. */
 export function niceTicks(min: number, max: number, count = 4): number[] {
   if (min === max) {

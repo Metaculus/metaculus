@@ -1,5 +1,6 @@
 import {
   historyAsChange,
+  levelDirection,
   niceTicks,
   percentChangeToLevel,
   projectedPercentChange,
@@ -7,6 +8,29 @@ import {
   tickDomain,
   toChange,
 } from "../levels";
+
+describe("levelDirection", () => {
+  it("follows the shown change when the shown numbers agree", () => {
+    expect(levelDirection(-3.4, 637900, 660700)).toBe("down");
+    expect(levelDirection(6.9, 27350, 25583)).toBe("up");
+  });
+
+  it("is flat when the change shows as 0%", () => {
+    const level = roundLevel(percentChangeToLevel(74620, 0.03) as number);
+    expect(level).toBe(74600);
+    expect(levelDirection(Number((0.03).toFixed(1)), level, 74620)).toBe(
+      "flat"
+    );
+  });
+
+  it("is flat when rounding puts the level on the other side of the base", () => {
+    const level = roundLevel(percentChangeToLevel(50010, 0.05) as number);
+    expect(level).toBe(50000);
+    expect(levelDirection(Number((0.05).toFixed(1)), level, 50010)).toBe(
+      "flat"
+    );
+  });
+});
 
 describe("percentChangeToLevel", () => {
   it("turns a % change from 2025 into a level", () => {

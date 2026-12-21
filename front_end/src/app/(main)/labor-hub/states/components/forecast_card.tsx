@@ -14,6 +14,7 @@ import { comparisonsFor } from "../helpers/comparison";
 import { type StateForecast } from "../helpers/fetch_state_forecasts";
 import {
   historyAsChange,
+  levelDirection,
   percentChangeToLevel,
   projectedPercentChange,
   roundLevel,
@@ -70,18 +71,29 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
   const levelLine = (() => {
     if (level2025 == null || !forecast.value) return null;
     if (isShare) {
+      const shownMedian = Number(forecast.value.median.toFixed(1));
+      const shownBase = Number(level2025.toFixed(1));
       return t("laborHubStateShareLevel", {
-        direction: forecast.value.median < level2025 ? "down" : "up",
-        base: `${Number(level2025.toFixed(1))}%`,
+        direction: levelDirection(
+          shownMedian - shownBase,
+          shownMedian,
+          shownBase
+        ),
+        base: `${shownBase}%`,
       });
     }
-    if (forecastLevel == null || !forecast.levelUnit) return null;
+    if (forecastLevel == null || !forecast.levelUnit || !change) return null;
+    const shownLevel = roundLevel(forecastLevel);
     return t("laborHubStateLevel", {
-      level: numbers.format(roundLevel(forecastLevel)),
+      level: numbers.format(shownLevel),
       unit: forecast.levelUnit,
       timing: forecast.levelTiming ?? "year",
       year: forecast.targetYear,
-      direction: forecastLevel < level2025 ? "down" : "up",
+      direction: levelDirection(
+        Number(change.median.toFixed(1)),
+        shownLevel,
+        Math.round(level2025)
+      ),
       base: numbers.format(level2025),
     });
   })();
