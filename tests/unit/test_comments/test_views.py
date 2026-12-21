@@ -890,6 +890,25 @@ class TestKeyFactorVoting:
         assert response.status_code == 200
         assert response.data["count"] == 2
 
+    @pytest.mark.parametrize("owned_by_author", [True, False])
+    def test_bots_cannot_vote(
+        self, owned_by_author, user1, user2, post, create_client_for_user
+    ):
+        comment = factory_comment(author=user1, on_post=post)
+        kf = factory_key_factor(
+            comment=comment, driver=KeyFactorDriver.objects.create(text="Driver")
+        )
+        bot = factory_user(is_bot=True, bot_owner=user1 if owned_by_author else user2)
+
+        response = create_client_for_user(bot).post(
+            reverse("key-factor-vote", kwargs={"pk": kf.pk}),
+            data={"vote": 5},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert not KeyFactorVote.objects.filter(key_factor=kf).exists()
+
     def test_vote_news(self, user1, post, user2_client, user1_client):
         comment = factory_comment(author=user1, on_post=post)
         kf = factory_key_factor(comment=comment, news=G(KeyFactorNews))

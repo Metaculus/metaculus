@@ -1,3 +1,7 @@
+from django.core import mail
+
+from comments.constants import CommentReportType
+from misc.tasks import send_email_async
 from notifications.models import Notification
 from notifications.services import (
     NotificationNewComments,
@@ -10,12 +14,15 @@ from notifications.services import (
     NotificationPredictedQuestionResolved,
     NotificationPostSpecificTime,
     delete_scheduled_question_resolution_notifications,
+    send_comment_report_notification_to_staff,
 )
 from posts.models import Post
+from projects.permissions import ObjectPermission
 from tests.unit.test_comments.factories import factory_comment
 from tests.unit.test_notifications.factories import factory_notification
 from tests.unit.test_posts.conftest import *  # noqa
 from tests.unit.test_posts.factories import factory_post
+from tests.unit.test_projects.factories import factory_project
 from tests.unit.test_questions.conftest import *  # noqa
 from tests.unit.test_users.factories import factory_user
 
@@ -509,3 +516,37 @@ class TestCPChangeDataFormatting:
 
     def test_numeric_value_keeps_its_unit(self):
         assert self.build("numeric", unit="kg").format_value(120000) == "120k kg"
+
+
+class TestCommentReportNotification:
+    def test_multi_paragraph_comment__one_line_subject(
+        self, user1, user2, mocker, settings
+    ):
+        settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+        mocker.patch("utils.email.render_to_string", return_value="<p>Body</p>")
+        mocker.patch(
+            "misc.tasks.send_email_async.send", side_effect=send_email_async.fn
+        )
+        post = factory_post(
+            author=user1,
+            default_project=factory_project(
+                override_permissions={user2.id: ObjectPermission.CURATOR}
+            ),
+        )
+        comment = factory_comment(
+            author=user1,
+            on_post=post,
+            text_en="Short line\n\nSecond paragraph",
+            is_private=False,
+        )
+
+        send_comment_report_notification_to_staff(
+            comment, CommentReportType.SPAM, reporter=user2
+        )
+
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == [user2.email]
+        assert (
+            mail.outbox[0].subject
+            == "Comment report: user1 - Short line Second paragraph"
+        )

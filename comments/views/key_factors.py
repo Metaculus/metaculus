@@ -16,6 +16,7 @@ from comments.serializers.key_factors import (
 )
 from comments.services.common import (
     check_can_act_on_comment,
+    check_can_vote_on_key_factor,
     get_comment_permission_for_user,
 )
 from comments.services.key_factors.common import (
@@ -36,6 +37,7 @@ def key_factor_vote_view(request: Request, pk: int):
     key_factor = get_object_or_404(KeyFactor, pk=pk)
 
     check_can_act_on_comment(key_factor.comment, request.user)
+    check_can_vote_on_key_factor(request.user)
 
     vote_type, vote_choices = get_key_factor_vote_type_and_choices(key_factor)
 
