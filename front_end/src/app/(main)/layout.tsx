@@ -16,7 +16,6 @@ import Footer from "./components/footer";
 import { TopChrome } from "./components/top_chrome";
 import { TopChromeHeaderProvider } from "./components/top_chrome_header_context";
 import { resolveInitialTopChromeHeaderState } from "./components/top_chrome_header_server";
-import VersionChecker from "./components/version_checker";
 
 config.autoAddCss = false;
 
@@ -48,7 +47,6 @@ export default async function RootLayout({
               </>
             )}
             <CookiesBanner />
-            <VersionChecker />
             <Suspense fallback={null}>
               <EmailLinkEventToast />
             </Suspense>
