@@ -2,8 +2,10 @@ from projects.admin import AddPostsToProjectForm
 from tests.unit.test_posts.factories import factory_post
 
 
-def test_add_posts_form_searches_posts_by_title_or_id(admin_client):
+def test_add_posts_form_searches_posts_by_title_or_exact_id(admin_client):
     post = factory_post(title_original="Will the widget work?")
+    # Its id contains the first post's id
+    factory_post(id=int(f"1{post.pk}"), title_original="Another question")
     attrs = AddPostsToProjectForm().fields["posts"].widget.build_attrs({})
 
     for term in ("widget", post.pk):
