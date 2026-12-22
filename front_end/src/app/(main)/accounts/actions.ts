@@ -275,12 +275,14 @@ export async function verifyEmailLinkAction(
       await LanguageService.setLocaleCookie(response.user.language);
     }
 
+    const signupMethod = response.user.metadata?.signup_details?.method;
     return {
       user: response.user,
-      // Password signups are tracked on form submit
+      // Password signups are tracked on form submit, older ones have no method
       shouldTrackSignup:
         response.is_new_account &&
-        response.user.metadata?.signup_details?.method !== "password",
+        !!signupMethod &&
+        signupMethod !== "password",
     };
   } catch (err: unknown) {
     return {

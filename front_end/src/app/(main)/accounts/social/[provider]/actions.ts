@@ -42,9 +42,8 @@ export async function exchangeSocialOauthCode(
     return { shouldTrackSignup: false };
   }
 
-  // Password signups are tracked on form submit
+  // Password signups are tracked on form submit, older ones have no method
   const user = await ServerProfileApi.getMyProfile().catch(() => null);
-  return {
-    shouldTrackSignup: user?.metadata?.signup_details?.method !== "password",
-  };
+  const signupMethod = user?.metadata?.signup_details?.method;
+  return { shouldTrackSignup: !!signupMethod && signupMethod !== "password" };
 }
