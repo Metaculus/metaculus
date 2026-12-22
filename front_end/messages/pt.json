@@ -2712,6 +2712,6 @@
   "resolutionRangeTooltip": "As previsões são pontuadas pela probabilidade em todo este intervalo, não apenas no valor de resolução. <link>Saiba mais</link>",
   "resolutionRangeInfoLabel": "Pontuado como um intervalo",
   "outdatedPageTitle": "Esta página pode estar desatualizada",
-  "outdatedPageMessage": "Copie o que ainda não salvou e atualize a página para continuar.",
+  "outdatedPageMessage": "Atualize a página para continuar. Os rascunhos de comentários e publicações estão salvos, mas copie qualquer outra coisa que tenha digitado.",
   "refresh": "Atualizar"
 }

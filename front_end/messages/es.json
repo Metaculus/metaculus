@@ -2714,6 +2714,6 @@
   "resolutionRangeTooltip": "Los pronósticos se puntúan según su probabilidad en todo este rango, no solo en el valor de resolución. <link>Más información</link>",
   "resolutionRangeInfoLabel": "Puntuado como un rango",
   "outdatedPageTitle": "Es posible que esta página esté desactualizada",
-  "outdatedPageMessage": "Copia lo que no hayas guardado y actualiza la página para continuar.",
+  "outdatedPageMessage": "Actualiza la página para continuar. Los borradores de comentarios y publicaciones están guardados, pero copia cualquier otra cosa que hayas escrito.",
   "refresh": "Actualizar"
 }
