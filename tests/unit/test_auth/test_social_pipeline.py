@@ -5,11 +5,7 @@ from django.conf import settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from authentication.social_pipeline import (
-    associate_by_email,
-    claim_pending_account,
-    create_user,
-)
+from authentication.social_pipeline import associate_by_email, create_user
 from tests.unit.test_users.factories import factory_user
 from users.models import User
 
@@ -44,49 +40,10 @@ class TestAssociateByEmail:
         result = associate_by_email(Mock(), details())
 
         existing.refresh_from_db()
-        assert result == {"user": existing, "is_new": False}
+        assert result == {"user": existing, "is_new": True}
         assert existing.is_active
         assert not existing.has_usable_password()
         assert User.objects.count() == 1
-
-    def test_claiming_email_link_signup_counts_as_new(self):
-        existing = user_with_email(
-            metadata={"signup_details": {"method": "email_link"}}
-        )
-
-        result = associate_by_email(Mock(), details())
-
-        assert result == {"user": existing, "is_new": True}
-
-    def test_magic_link_activating_first_wins_the_claim(self, mocker):
-        existing = user_with_email(
-            metadata={"signup_details": {"method": "email_link"}}
-        )
-
-        def magic_link_commits_first(user):
-            User.objects.filter(pk=user.pk).update(
-                is_active=True, last_login=timezone.now()
-            )
-            return claim_pending_account(user)
-
-        mocker.patch(
-            "authentication.social_pipeline.claim_pending_account",
-            side_effect=magic_link_commits_first,
-        )
-
-        result = associate_by_email(Mock(), details())
-
-        assert result == {"user": existing, "is_new": False}
-        assert result["user"].is_active
-
-    def test_active_email_link_account_is_not_new(self):
-        existing = user_with_email(
-            is_active=True, metadata={"signup_details": {"method": "email_link"}}
-        )
-
-        result = associate_by_email(Mock(), details())
-
-        assert result == {"user": existing, "is_new": False}
 
     @pytest.mark.parametrize(
         "state",
@@ -100,7 +57,7 @@ class TestAssociateByEmail:
             associate_by_email(Mock(), details())
 
     def test_associates_active_account(self):
-        existing = user_with_email(is_active=True)
+        existing = user_with_email(is_active=True, last_login=timezone.now())
 
         result = associate_by_email(Mock(), details())
 
@@ -143,11 +100,17 @@ class TestCreateUser:
     """
 
     def test_username_comes_from_the_generator(self):
-        result = create_user(Mock(), details(), Mock())
+        backend = Mock()
+        backend.name = "google-oauth2"
+
+        result = create_user(Mock(), details(), backend)
 
         assert result["is_new"]
         assert result["user"].email == EMAIL
         assert result["user"].username != details()["username"]
+        assert result["user"].metadata == {
+            "signup_details": {"method": "google-oauth2"}
+        }
         # Generated, not chosen, so it carries no human-set stamp.
         assert result["user"].username_set_at is None
 

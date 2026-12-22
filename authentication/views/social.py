@@ -47,14 +47,10 @@ def social_providers_api_view(request):
 class SocialCodeAuth(SocialTokenOnlyAuthView):
     class TokenSerializer(serializers.Serializer):
         tokens = serializers.SerializerMethodField()
-        is_new_account = serializers.SerializerMethodField()
+        is_new_account = serializers.BooleanField(source="is_new", default=False)
 
         def get_tokens(self, obj: User):
             return get_tokens_for_user(obj)
-
-        def get_is_new_account(self, obj: User) -> bool:
-            # social_core sets is_new from the pipeline's create/claim steps
-            return bool(getattr(obj, "is_new", False))
 
     serializer_class = TokenSerializer
     authentication_classes = ()
