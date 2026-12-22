@@ -23,24 +23,22 @@ const OutdatedPageNotice: FC<{ item: Toast }> = ({ item }) => {
     <div
       role="alert"
       className={cn(
-        "flex max-w-md items-start gap-3 rounded-md bg-gray-0 px-4 py-3 text-sm leading-snug text-gray-900 shadow-lg transition-opacity duration-200 dark:bg-blue-700-dark dark:text-gray-0-dark",
+        "relative flex max-w-sm flex-col gap-2 rounded border border-gray-300 bg-gray-0 p-5 text-left text-sm text-blue-900 shadow-xl transition-opacity duration-200 dark:border-gray-300-dark dark:bg-gray-0-dark dark:text-blue-900-dark",
         item.visible ? "opacity-100" : "opacity-0"
       )}
     >
-      <div className="flex flex-1 flex-col items-start gap-2">
-        <span className="font-medium">{t("outdatedPageTitle")}</span>
-        <span>{t("outdatedPageMessage")}</span>
-        <Button variant="primary" onClick={() => window.location.reload()}>
-          {t("refresh")}
-        </Button>
-      </div>
       <button
         onClick={() => toast.dismiss(item.id)}
         aria-label={t("close")}
-        className="-mr-1 flex size-5 flex-none items-center justify-center rounded border-none bg-transparent text-gray-600 dark:text-gray-0-dark"
+        className="absolute right-0 top-0 px-3 py-2 text-xl text-blue-800 opacity-50 hover:text-blue-900 active:text-blue-700 dark:text-blue-800-dark dark:hover:text-blue-900-dark dark:active:text-blue-700-dark"
       >
         <FontAwesomeIcon icon={faXmark} />
       </button>
+      <span className="pr-5 font-medium">{t("outdatedPageTitle")}</span>
+      <span>{t("outdatedPageMessage")}</span>
+      <div className="flex justify-end">
+        <Button onClick={() => window.location.reload()}>{t("refresh")}</Button>
+      </div>
     </div>
   );
 };
