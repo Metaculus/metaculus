@@ -145,8 +145,5 @@
   },
   "overrides": {
     "vite": "7.3.8"
-  },
-  "patchedDependencies": {
-    "numeric@1.2.6": "patches/numeric@1.2.6.patch"
   }
 }
