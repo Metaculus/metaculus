@@ -1,6 +1,6 @@
+import cases from "./abbreviated_number_cases.json";
 import { abbreviatedNumber, formatSignedNumber } from "../number";
 import { getCompactPctDisplayValue, getCompactPctText } from "../prediction";
-import cases from "./abbreviated_number_cases.json";
 
 type AbbreviatedNumberCase = {
   value: number;
