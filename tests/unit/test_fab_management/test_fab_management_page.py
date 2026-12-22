@@ -23,5 +23,6 @@ def test_page_loads_and_buttons_submit_action_names(settings: SettingsWrapper) -
 
     assert response.status_code == 200
     assert re.findall(
-        r'name="action_name" value="(\w+)"', response.content.decode()
+        r'<button[^>]*\stype="submit"[^>]*\sname="action_name" value="(\w+)"',
+        response.content.decode(),
     ) == ["publish_comments", "submit_dry", "submit"]
