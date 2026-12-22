@@ -179,7 +179,7 @@ const ConditionalChart: FC<Props> = ({
         );
       }
 
-      if (!!dataset) {
+      if (dataset) {
         continuousAreaChartData.push({
           pmf: dataset.pmf,
           cdf: dataset.cdf,

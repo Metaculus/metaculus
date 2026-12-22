@@ -1,5 +1,5 @@
-import KeyFactorStrengthItem from "../key_factor_strength_item";
 import KeyFactorNewsItem from "./key_factor_news_item";
+import KeyFactorStrengthItem from "../key_factor_strength_item";
 
 const KeyFactorNews: React.FC<
   Omit<Parameters<typeof KeyFactorStrengthItem>[0], "impactMetadata"> & {

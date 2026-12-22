@@ -1,7 +1,6 @@
 import "@mdxeditor/editor/style.css";
 import "./editor.css";
 import "./plugins/read_only_image";
-
 import {
   CodeBlockEditorDescriptor,
   codeBlockPlugin,
@@ -86,7 +85,7 @@ const PrismCodeBlock: FC<{ code?: string; language?: string }> = ({
   const normalizedLang = normalizeLang(raw);
   const source = entityDecoding
     ? decodeLiteralEntities(code ?? "", entityDecoding)
-    : code ?? "";
+    : (code ?? "");
   const codeTrimmed = source.replace(/^\n+|\n+$/g, "");
 
   // Handle plain text without syntax highlighting

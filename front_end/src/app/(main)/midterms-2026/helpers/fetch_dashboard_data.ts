@@ -8,6 +8,12 @@ import { PostWithForecasts } from "@/types/post";
 import { QuestionWithNumericForecasts } from "@/types/question";
 
 import {
+  getDemWinPct,
+  getMultipleChoiceOptionProbability,
+  getQuestionBinaryProbability,
+  SenateRaceWithQuestion,
+} from "./post_utils";
+import {
   CHAMBER_QUESTIONS,
   CONSEQUENCE_QUESTION_IDS,
   GOVERNOR_GROUP_POST_ID,
@@ -23,12 +29,6 @@ import {
   type StandaloneRace,
   type UnforecastRace,
 } from "../data";
-import {
-  getDemWinPct,
-  getMultipleChoiceOptionProbability,
-  getQuestionBinaryProbability,
-  SenateRaceWithQuestion,
-} from "./post_utils";
 
 // Builds an enriched race from a group subquestion (matched by label).
 function buildGroupRace(

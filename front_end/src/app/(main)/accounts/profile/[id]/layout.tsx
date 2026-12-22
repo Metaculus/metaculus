@@ -51,7 +51,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
   return {
     title: `${profile.username}'s profile | Metaculus`,
-    description: !!parsedBio ? parsedBio : defaultDescription,
+    description: parsedBio ? parsedBio : defaultDescription,
     ...(hasNoMedals ? { robots: { index: false, follow: false } } : {}),
   };
 }
