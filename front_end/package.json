@@ -5,7 +5,7 @@
   "scripts": {
     "preinstall": "case \"${npm_config_user_agent:-}\" in *bun/*) ;; *) printf '\\nERROR: This project uses Bun.\\nRun: bun install\\n\\n' >&2; exit 1;; esac",
     "dev": "next dev",
-    "build": "next build --webpack",
+    "build": "next build",
     "start": "next start",
     "lint": "run-p lint:*",
     "lint:js": "oxlint --report-unused-disable-directives",
@@ -41,7 +41,6 @@
     "@sentry/nextjs": "^10.78.0",
     "@storybook/addon-themes": "^10.6.2",
     "@storybook/nextjs-vite": "^10.6.2",
-    "@svgr/webpack": "^8.1.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tanstack/react-query": "^5.100.9",
     "@tanstack/react-query-devtools": "^5.100.9",
