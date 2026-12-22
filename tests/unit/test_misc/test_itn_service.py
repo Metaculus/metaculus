@@ -200,18 +200,36 @@ def test_sync_itn_news_fetches_from_api(mocker, settings):
 
 
 @freeze_time("2026-12-09 12:00:00")
-def test_sync_itn_news_caps_since_at_now(mocker, settings):
+def test_sync_itn_news_ignores_future_dated_articles(mocker, settings):
     settings.ITN_API_URL = "https://itn.test/itn-api"
-    factory_itn_article(
-        aid=1, created_at=datetime.datetime(2027, 5, 1, tzinfo=datetime.UTC)
-    )
+    for aid, created_at in ((1, (2026, 12, 7)), (2, (2027, 5, 1))):
+        factory_itn_article(
+            aid=aid, created_at=datetime.datetime(*created_at, tzinfo=datetime.UTC)
+        )
+
+    results = [
+        {
+            "id": aid,
+            "title": "T",
+            "text": "Body",
+            "url": "https://x.test",
+            "image_url": None,
+            "published_at": published_at,
+            "media": {"label": "reuters", "name": "Reuters", "favicon_url": None},
+        }
+        for aid, published_at in (
+            (3, "2026-12-08T08:15:00Z"),
+            (4, "2030-09-01T03:00:00Z"),
+        )
+    ]
     get = mocker.patch(
         "misc.services.itn.requests.get",
         return_value=mocker.Mock(
-            **{"json.return_value": {"count": 0, "next": None, "results": []}}
+            **{"json.return_value": {"count": 2, "next": None, "results": results}}
         ),
     )
 
     sync_itn_news()
 
-    assert get.call_args.kwargs["params"]["since"] == "2026-12-09T11:00:00Z"
+    assert get.call_args.kwargs["params"]["since"] == "2026-12-06T23:00:00Z"
+    assert set(ITNArticle.objects.values_list("aid", flat=True)) == {1, 2, 3}

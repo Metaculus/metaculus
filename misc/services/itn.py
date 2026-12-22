@@ -81,17 +81,19 @@ def fetch_itn_articles(since: datetime) -> Iterator[dict]:
 
 
 def sync_itn_news():
+    now = timezone.now()
     articles_count = ITNArticle.objects.count()
     last_fetch_date = (
-        ITNArticle.objects.order_by("-created_at")
+        # ITN has a few future-dated articles
+        ITNArticle.objects.filter(created_at__lte=now)
+        .order_by("-created_at")
         .values_list("created_at", flat=True)
         .first()
     )
 
     since = get_itn_max_age()
     if last_fetch_date:
-        # ITN has a few future-dated articles
-        since = max(min(last_fetch_date, timezone.now()) - ITN_SYNC_OVERLAP, since)
+        since = max(last_fetch_date - ITN_SYNC_OVERLAP, since)
 
     for page in batched(fetch_itn_articles(since), ITN_API_PAGE_SIZE):
         ITNArticle.objects.bulk_create(
@@ -103,13 +105,16 @@ def sync_itn_news():
                     url=article["url"],
                     img_url=article["image_url"] or "",
                     favicon_url=article["media"]["favicon_url"] or "",
-                    created_at=datetime.fromisoformat(article["published_at"]),
+                    created_at=published_at,
                     media_name=article["media"]["label"],
                     media_label=article["media"]["name"] or "",
                 )
                 for article in page
                 # Full-text articles only
-                if article["text"] and article["media"]["label"] not in BLOCKED_MEDIAS
+                if article["text"]
+                and article["media"]["label"] not in BLOCKED_MEDIAS
+                and (published_at := datetime.fromisoformat(article["published_at"]))
+                <= now
             ],
             ignore_conflicts=True,
         )
