@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "react", "nextjs", "jsx-a11y"],
+  "jsPlugins": ["./lint/metaculus.mjs"],
   "categories": {
     "correctness": "error"
   },
@@ -23,6 +24,7 @@
     "typescript/no-unsafe-function-type": "error",
     "react/jsx-no-comment-textnodes": "error",
     "react/rules-of-hooks": "error",
+    "metaculus/no-inline-server-directive": "error",
 
     // Existing code breaks these, so they only warn. Fix incrementally.
     "react/exhaustive-deps": "warn",

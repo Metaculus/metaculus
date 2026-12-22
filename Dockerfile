@@ -115,7 +115,9 @@ ENV NEXT_DEPLOYMENT_ID=$NEXT_DEPLOYMENT_ID
 # per build by default, which breaks every action in tabs opened before a deploy.
 # This fixed value keeps the IDs stable. It isn't a secret: it ends up in the
 # image, which is public. To encrypt with a private key, set
-# NEXT_SERVER_ACTIONS_ENCRYPTION_KEY at runtime.
+# NEXT_SERVER_ACTIONS_ENCRYPTION_KEY at runtime. Different keys only work without
+# inline server actions, which the metaculus/no-inline-server-directive lint rule
+# blocks.
 ENV NODE_ENV=production
 RUN cd front_end \
     && NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(printf '%-32s' metaculus-server-action-ids | base64)" \
