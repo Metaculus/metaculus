@@ -68,9 +68,9 @@ import { findLastIndexBefore } from "@/utils/charts/helpers";
 import cn from "@/utils/core/cn";
 import { resolveToCssColor } from "@/utils/resolve_color";
 
-import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 import ChartValueBox from "./primitives/chart_value_box";
 import ResolutionTooltip from "./primitives/resolution_tooltip";
+import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 
 type ChartData = {
   line: Line;
@@ -284,7 +284,7 @@ const NumericChart: FC<Props> = ({
         if (datum) {
           return datum.x === defaultCursor
             ? ""
-            : xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x);
+            : (xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x));
         }
       }}
       cursorComponent={

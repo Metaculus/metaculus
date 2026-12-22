@@ -10,15 +10,15 @@ import { NewsArticle } from "@/types/news";
 import { PostWithForecasts } from "@/types/post";
 import { isNewsDraft } from "@/utils/key_factors";
 
+import KeyFactorsAddInCommentBaseRate from "./key_factors_add_in_comment_base_rate";
+import KeyFactorsAddInCommentDriver from "./key_factors_add_in_comment_driver";
+import KeyFactorsAddInCommentLLMSuggestions from "./key_factors_add_in_comment_llm_suggestions";
+import KeyFactorsAddInCommentNews from "./key_factors_add_in_comment_news";
 import { Target } from "../item_creation/driver/option_target_picker";
 import { INITIAL_DRAFTS, useKeyFactorsCtx } from "../key_factors_context";
 import KeyFactorsTypePicker from "../key_factors_type_picker";
 import { KFType } from "../types";
 import { updateCommentKeyFactors } from "../utils";
-import KeyFactorsAddInCommentBaseRate from "./key_factors_add_in_comment_base_rate";
-import KeyFactorsAddInCommentDriver from "./key_factors_add_in_comment_driver";
-import KeyFactorsAddInCommentLLMSuggestions from "./key_factors_add_in_comment_llm_suggestions";
-import KeyFactorsAddInCommentNews from "./key_factors_add_in_comment_news";
 
 type Props = {
   postData: PostWithForecasts;

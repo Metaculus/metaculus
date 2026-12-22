@@ -1,6 +1,5 @@
 "use client";
 import "./styles.scss";
-
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -31,8 +30,8 @@ import { QuestionType } from "@/types/question";
 import { logError } from "@/utils/core/errors";
 import { addUrlParams } from "@/utils/navigation";
 
-import createEmbedEditorComponent, { isEmbedId } from "../createJsxComponent";
 import EmbedQuestionModal from "./embed_question_modal";
+import createEmbedEditorComponent, { isEmbedId } from "../createJsxComponent";
 import useLexicalBackspaceNodeRemove from "../hooks/use_backspace_node_remove";
 
 type Props = {

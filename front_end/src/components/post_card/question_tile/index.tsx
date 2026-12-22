@@ -20,8 +20,8 @@ import { generateChoiceItemsFromMultipleChoiceForecast } from "@/utils/questions
 import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvailability";
 import { getPostDrivenTime } from "@/utils/questions/helpers";
 
-import { MultipleChoiceTile } from "../multiple_choice_tile";
 import QuestionContinuousTile from "./question_continuous_tile";
+import { MultipleChoiceTile } from "../multiple_choice_tile";
 
 // TODO: refactor this component to expect QuestionPost
 // requires refactoring conditional form
@@ -111,7 +111,7 @@ const QuestionTile: FC<Props> = ({
         ? question.aggregations[
             question.default_aggregation_method
           ].history.map((forecast) => forecast.start_time)
-        : userForecasts?.flatMap((option) => option.timestamps ?? []) ?? [];
+        : (userForecasts?.flatMap((option) => option.timestamps ?? []) ?? []);
 
       return (
         <MultipleChoiceTile

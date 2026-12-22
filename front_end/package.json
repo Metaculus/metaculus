@@ -2,13 +2,6 @@
   "name": "front_end",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "bun@1.4.5",
-  "devEngines": {
-    "packageManager": {
-      "name": "bun",
-      "onFail": "warn"
-    }
-  },
   "scripts": {
     "preinstall": "case \"${npm_config_user_agent:-}\" in *bun/*) ;; *) printf '\\nERROR: This project uses Bun.\\nRun: bun install\\n\\n' >&2; exit 1;; esac",
     "dev": "next dev",
@@ -139,5 +132,12 @@
   },
   "overrides": {
     "vite": "7.3.8"
-  }
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "bun",
+      "onFail": "warn"
+    }
+  },
+  "packageManager": "bun@1.4.5"
 }

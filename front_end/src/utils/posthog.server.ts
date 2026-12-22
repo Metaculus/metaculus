@@ -1,5 +1,4 @@
 import "server-only";
-
 import { PostHog } from "posthog-node";
 
 import { getPublicSettings } from "./public_settings.server";

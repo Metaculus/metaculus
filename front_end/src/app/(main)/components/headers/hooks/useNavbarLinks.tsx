@@ -225,38 +225,38 @@ const useNavbarLinks = ({
   ]);
 
   const mobileMenuLinks = useMemo(() => {
-    const mainLinks: MobileMenuItemDefinition[] = (!isNil(community)
-        ? [
-            { href: null, label: t("community"), isTitle: true },
-            { href: `/c/${community.slug}`, label: t("questions") },
-          ]
-        : [
-            {
-              ...LINKS.tournaments,
-              className: cn("hidden", {
-                "max-[374px]:flex": !isNil(user),
-                "max-[511px]:flex": isNil(user),
-              }),
-            },
-            ...(PUBLIC_MINIMAL_UI
-              ? [LINKS.leaderboards]
-              : [
-                  LINKS.discover,
-                  LINKS.services,
-                  LINKS.leaderboards,
-                  LINKS.commentsFeed,
-                ]),
-            { href: null, label: t("about"), isTitle: true },
-            ...(PUBLIC_MINIMAL_UI
-              ? [LINKS.trackRecord]
-              : [
-                  LINKS.about,
-                  LINKS.press,
-                  LINKS.news,
-                  LINKS.trackRecord,
-                  LINKS.faq,
-                ]),
-          ]);
+    const mainLinks: MobileMenuItemDefinition[] = !isNil(community)
+      ? [
+          { href: null, label: t("community"), isTitle: true },
+          { href: `/c/${community.slug}`, label: t("questions") },
+        ]
+      : [
+          {
+            ...LINKS.tournaments,
+            className: cn("hidden", {
+              "max-[374px]:flex": !isNil(user),
+              "max-[511px]:flex": isNil(user),
+            }),
+          },
+          ...(PUBLIC_MINIMAL_UI
+            ? [LINKS.leaderboards]
+            : [
+                LINKS.discover,
+                LINKS.services,
+                LINKS.leaderboards,
+                LINKS.commentsFeed,
+              ]),
+          { href: null, label: t("about"), isTitle: true },
+          ...(PUBLIC_MINIMAL_UI
+            ? [LINKS.trackRecord]
+            : [
+                LINKS.about,
+                LINKS.press,
+                LINKS.news,
+                LINKS.trackRecord,
+                LINKS.faq,
+              ]),
+        ];
 
     let accountLinks: MobileMenuItemDefinition[] = [];
 

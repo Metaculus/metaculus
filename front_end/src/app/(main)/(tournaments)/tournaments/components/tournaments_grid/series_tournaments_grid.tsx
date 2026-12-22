@@ -2,9 +2,9 @@
 
 import React from "react";
 
+import QuestionSeriesCard from "./question_series_card";
 import TournamentsGrid from "./tournaments_grid";
 import { useTournamentsSection } from "../tournaments_provider";
-import QuestionSeriesCard from "./question_series_card";
 
 const SeriesTournamentsGrid: React.FC = () => {
   const { items } = useTournamentsSection();

@@ -5,15 +5,15 @@ import { ReactNode, useMemo } from "react";
 
 import cn from "@/utils/core/cn";
 
+import {
+  LinkedTimelineProvider,
+  useLinkedTimeline,
+} from "./linked_timeline_context";
 import { DISEASE_NAME_KEYS, DiseaseId } from "../../config/diseases";
 import { GhmValueKey } from "../../config/questions";
 import { ChangeChip } from "../change_chip";
 import { useGhmSnapshot } from "../ghm_data_provider";
 import { ResolvedChip } from "../resolved_chip";
-import {
-  LinkedTimelineProvider,
-  useLinkedTimeline,
-} from "./linked_timeline_context";
 
 export type TakeawayView = {
   id: string;
