@@ -16,6 +16,7 @@ from authentication.services.gated_actions import (
 )
 from comments.models import Comment
 from posts.models import Vote
+from tests.unit.test_auth.factories import open_tournament_post
 from tests.unit.test_comments.factories import factory_comment
 from tests.unit.test_posts.factories import factory_post
 from users.models import User
@@ -215,7 +216,7 @@ class TestEmailLinkVerify:
         assert response.data["tokens"]["refresh"]
         assert response.data["user"]["id"] == user.id
         assert response.data["is_new_account"] is True
-        assert "action_result" not in response.data
+        assert response.data["action_result"] is None
         user.refresh_from_db()
         assert user.is_active
         assert user.last_login
@@ -290,6 +291,23 @@ class TestEmailLinkVerify:
 
         assert first.status_code == 200
         assert second.status_code == 400  # last_login change invalidated it
+
+    def test_reports_first_project_forecast(self, anon_client, user1):
+        post = open_tournament_post()
+        set_pending_action(
+            user1.id,
+            "forecast",
+            [{"question": post.question_id, "probability_yes": 0.6}],
+        )
+        token = email_link_token_generator.make_token(user1)
+
+        response = anon_client.post(
+            self.url, {"user_id": user1.id, "token": token}, format="json"
+        )
+
+        assert response.data["action_result"] == {
+            "first_forecast_project_ids": [post.default_project_id]
+        }
 
     def test_action_failure_still_signs_in(self, anon_client, user1):
         set_pending_action(user1.id, "post_vote", {"post": 999999, "direction": 1})

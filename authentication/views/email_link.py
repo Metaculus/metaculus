@@ -106,12 +106,13 @@ def email_link_verify_api_view(request):
         is_new_account = user.last_login is None
         tokens = get_tokens_for_user(user)
 
-    apply_pending_action(user)
+    action_result = apply_pending_action(user)
 
     return Response(
         {
             "tokens": tokens,
             "user": UserPrivateSerializer(user).data,
             "is_new_account": is_new_account,
+            "action_result": action_result,
         }
     )

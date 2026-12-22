@@ -16,7 +16,10 @@ from posts.services.common import vote_post
 from posts.services.subscriptions import update_post_subscriptions
 from questions.models import Forecast
 from questions.serializers.common import ForecastWriteSerializer
-from questions.services.forecasts import validate_and_create_forecasts
+from questions.services.forecasts import (
+    get_projects_without_forecasts,
+    validate_and_create_forecasts,
+)
 from users.models import User
 
 logger = logging.getLogger(__name__)
@@ -82,10 +85,11 @@ class BaseGatedAction:
         validated (coerced) payload."""
         raise NotImplementedError
 
-    def apply(self, user: User, payload) -> None:
+    def apply(self, user: User, payload) -> dict | None:
         """Click-time application: re-validates state/permissions, then calls
         the same service functions the production endpoints use. Failures
-        raise DRF exceptions; apply_pending_action logs them."""
+        raise DRF exceptions; apply_pending_action logs them. May return a
+        JSON-serializable result, passed as is to the sign-in response."""
         raise NotImplementedError
 
 
@@ -155,17 +159,24 @@ class ForecastAction(BaseGatedAction):
 
         return payload
 
-    def apply(self, user: User, payload) -> None:
+    def apply(self, user: User, payload) -> dict:
         serializer = ForecastWriteSerializer(
             data=payload, many=True, context={"user": user}
         )
         serializer.is_valid(raise_exception=True)
+
+        # Must precede the save, which marks the posts as forecasted
+        first_forecast_project_ids = get_projects_without_forecasts(
+            user, [forecast["question"] for forecast in serializer.validated_data]
+        )
 
         validate_and_create_forecasts(
             user=user,
             validated_data=serializer.validated_data,
             source=Forecast.SourceChoices.UI,
         )
+
+        return {"first_forecast_project_ids": first_forecast_project_ids}
 
 
 class CreateCommentAction(BaseGatedAction):
@@ -224,52 +235,54 @@ def validate_gated_action(action) -> tuple[str, object]:
     return slug, payload
 
 
-def apply_gated_action(user: User, slug: str, payload) -> None:
+def apply_gated_action(user: User, slug: str, payload) -> dict | None:
     """
     Apply one already-resolved gated action and log the outcome. Never raises:
     an action failure must not roll back a sign-in that already succeeded.
     """
     try:
-        GATED_ACTIONS[slug].apply(user, payload)
+        result = GATED_ACTIONS[slug].apply(user, payload)
 
         logger.info(f"Gated action {slug} applied for user {user.id}")
+        return result
     except Exception:
         logger.exception(f"Gated action {slug} failed for user {user.id}")
+        return None
 
 
-def validate_and_apply_gated_action(user: User, action) -> None:
+def validate_and_apply_gated_action(user: User, action) -> dict | None:
     """
     Validate a raw action envelope and apply it in one shot, best-effort. Never
     raises. For flows where capture and apply happen in the same authenticated
     request (social auth), so there is no Redis round trip to bridge them.
     """
     if not action:
-        return
+        return None
 
     try:
         slug, payload = validate_gated_action(action)
     except Exception as exc:
         logger.warning(f"Invalid inline gated action for user {user.id}: {exc}")
-        return
+        return None
 
-    apply_gated_action(user, slug, payload)
+    return apply_gated_action(user, slug, payload)
 
 
-def apply_pending_action(user: User) -> None:
+def apply_pending_action(user: User) -> dict | None:
     """
     Pop and apply the user's pending gated action. Never raises - sign-in must
-    not be rolled back by action failure. The outcome is only logged; the user
-    sees the result on the destination page itself.
+    not be rolled back by action failure. Returns the action's result, if any.
     """
     entry = pop_pending_action(user.id)
 
     if entry is None:
         logger.info(f"email_link: no pending action for user={user.id}")
-        return
+        return None
 
     try:
-        apply_gated_action(user, entry["type"], entry["payload"])
+        return apply_gated_action(user, entry["type"], entry["payload"])
     except Exception as exc:
         logger.warning(
             f"email_link: malformed pending action for user={user.id}: {exc}"
         )
+        return None
