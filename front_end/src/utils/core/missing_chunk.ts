@@ -2,13 +2,17 @@ import { safeSessionStorage } from "@/utils/core/storage";
 
 const STORAGE_KEY = "missingChunkReloadedVersion";
 
+export function isMissingChunkError(error: unknown): error is Error {
+  return error instanceof Error && error.name === "ChunkLoadError";
+}
+
 /**
- * A tab opened before a deploy can request a chunk that the new version no
- * longer has. Reloading the page fixes that. If the chunk is still missing after
- * reloading, the version itself is broken, so each version reloads only once.
+ * For error pages, where the content is already gone and there's nothing left to
+ * save. If the chunk is still missing after reloading, the version itself is
+ * broken, so each version reloads only once.
  */
 export function shouldReloadForMissingChunk(error: Error): boolean {
-  if (error.name !== "ChunkLoadError") return false;
+  if (!isMissingChunkError(error)) return false;
 
   const version = String(process.env.NEXT_DEPLOYMENT_ID);
   if (safeSessionStorage.getItem(STORAGE_KEY) === version) return false;

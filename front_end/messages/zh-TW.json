@@ -2709,5 +2709,8 @@
   "rangeResolutionMinWidthLog": "在此決議值附近，區間寬度必須至少為 {width}。",
   "resolutionRangeBounds": "{lower} 至 {upper}",
   "resolutionRangeTooltip": "預測按其在整個區間內的機率評分，而不僅是決議值處的機率。<link>了解更多</link>",
-  "resolutionRangeInfoLabel": "按區間評分"
+  "resolutionRangeInfoLabel": "按區間評分",
+  "outdatedPageTitle": "此頁面可能已過期",
+  "outdatedPageMessage": "請先複製尚未儲存的內容，然後重新整理頁面以繼續。",
+  "refresh": "重新整理"
 }
