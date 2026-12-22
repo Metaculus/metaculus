@@ -113,6 +113,7 @@ def test_assign_article_clusters_prefers_nearest_across_new_and_existing():
 def test_clear_old_itn_news_deletes_without_reading_text_or_embeddings(user1):
     old = _article([1, 0, 0], (2025, 4, 1))
     fresh = factory_itn_article(embedding_vector=[0, 1, 0], created_at=timezone.now())
+    factory_itn_article(created_at=timezone.now() + datetime.timedelta(days=365))
     PostArticle.objects.create(
         article=old, post=factory_post(author=user1), distance=0.1
     )
@@ -202,34 +203,17 @@ def test_sync_itn_news_fetches_from_api(mocker, settings):
 @freeze_time("2026-12-09 12:00:00")
 def test_sync_itn_news_ignores_future_dated_articles(mocker, settings):
     settings.ITN_API_URL = "https://itn.test/itn-api"
-    for aid, created_at in ((1, (2026, 12, 7)), (2, (2027, 5, 1))):
+    for created_at in ((2026, 12, 7), (2027, 5, 1)):
         factory_itn_article(
-            aid=aid, created_at=datetime.datetime(*created_at, tzinfo=datetime.UTC)
+            created_at=datetime.datetime(*created_at, tzinfo=datetime.UTC)
         )
-
-    results = [
-        {
-            "id": aid,
-            "title": "T",
-            "text": "Body",
-            "url": "https://x.test",
-            "image_url": None,
-            "published_at": published_at,
-            "media": {"label": "reuters", "name": "Reuters", "favicon_url": None},
-        }
-        for aid, published_at in (
-            (3, "2026-12-08T08:15:00Z"),
-            (4, "2030-09-01T03:00:00Z"),
-        )
-    ]
     get = mocker.patch(
         "misc.services.itn.requests.get",
         return_value=mocker.Mock(
-            **{"json.return_value": {"count": 2, "next": None, "results": results}}
+            **{"json.return_value": {"count": 0, "next": None, "results": []}}
         ),
     )
 
     sync_itn_news()
 
     assert get.call_args.kwargs["params"]["since"] == "2026-12-06T23:00:00Z"
-    assert set(ITNArticle.objects.values_list("aid", flat=True)) == {1, 2, 3}

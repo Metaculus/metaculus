@@ -6,6 +6,7 @@ from itertools import batched
 import numpy as np
 import requests
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 from pgvector.django import CosineDistance
 
@@ -50,7 +51,10 @@ def get_itn_max_age():
 
 def clear_old_itn_news():
     # Cascades make Django load every doomed row first; skip text and embeddings
-    ITNArticle.objects.filter(created_at__lt=get_itn_max_age()).only("id").delete()
+    # ITN has a few future-dated articles
+    ITNArticle.objects.filter(
+        Q(created_at__lt=get_itn_max_age()) | Q(created_at__gt=timezone.now())
+    ).only("id").delete()
 
 
 def fetch_itn_articles(since: datetime) -> Iterator[dict]:
@@ -81,11 +85,9 @@ def fetch_itn_articles(since: datetime) -> Iterator[dict]:
 
 
 def sync_itn_news():
-    now = timezone.now()
     articles_count = ITNArticle.objects.count()
     last_fetch_date = (
-        # ITN has a few future-dated articles
-        ITNArticle.objects.filter(created_at__lte=now)
+        ITNArticle.objects.filter(created_at__lte=timezone.now())
         .order_by("-created_at")
         .values_list("created_at", flat=True)
         .first()
@@ -105,16 +107,13 @@ def sync_itn_news():
                     url=article["url"],
                     img_url=article["image_url"] or "",
                     favicon_url=article["media"]["favicon_url"] or "",
-                    created_at=published_at,
+                    created_at=datetime.fromisoformat(article["published_at"]),
                     media_name=article["media"]["label"],
                     media_label=article["media"]["name"] or "",
                 )
                 for article in page
                 # Full-text articles only
-                if article["text"]
-                and article["media"]["label"] not in BLOCKED_MEDIAS
-                and (published_at := datetime.fromisoformat(article["published_at"]))
-                <= now
+                if article["text"] and article["media"]["label"] not in BLOCKED_MEDIAS
             ],
             ignore_conflicts=True,
         )
