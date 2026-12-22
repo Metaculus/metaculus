@@ -26,12 +26,16 @@ bun run lint
 bun run format
 ```
 
-To see lint errors and format on save in your editor, run `bun install`, then set up the Oxc extension. Editor settings are not committed, so add them to your own.
+Type checking uses TypeScript 7. Editors need its new language server to report the same errors as CI.
 
-**VS Code and Cursor:** install [Oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode) and add this to `.vscode/settings.json` in the repo root:
+To set up linting, format on save and type checking in your editor, run `bun install`, then follow the steps below. Editor settings are not committed, so add them to your own.
+
+**VS Code and Cursor:** install [Oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode) and [TypeScript 7](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview), then add this to `.vscode/settings.json` in the repo root:
 
 ```json
 {
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.tsdk.path": "./front_end/node_modules/typescript",
   "[javascript][javascriptreact][typescript][typescriptreact][css][scss]": {
     "editor.defaultFormatter": "oxc.oxc-vscode",
     "editor.formatOnSave": true
@@ -39,7 +43,7 @@ To see lint errors and format on save in your editor, run `bun install`, then se
 }
 ```
 
-**Zed:** install [Oxc](https://zed.dev/extensions/oxc) and add this to `.zed/settings.json` in the repo root. The `binary` paths make Zed use the versions installed in `front_end`.
+**Zed:** install [Oxc](https://zed.dev/extensions/oxc) and [TypeScript Language Server](https://zed.dev/extensions/tsgo), then add this to `.zed/settings.json` in the repo root. The `binary` paths make Zed use the Oxc versions installed in `front_end`. The TypeScript extension uses the latest release unless you [pin a version](https://github.com/zed-extensions/tsgo#specifying-a-package-version).
 
 ```json
 {
@@ -59,14 +63,32 @@ To see lint errors and format on save in your editor, run `bun install`, then se
   },
   "languages": {
     "JavaScript": {
+      "language_servers": [
+        "typescript-ls",
+        "!vtsls",
+        "!typescript-language-server",
+        "..."
+      ],
       "format_on_save": "on",
       "formatter": { "language_server": { "name": "oxfmt" } }
     },
     "TypeScript": {
+      "language_servers": [
+        "typescript-ls",
+        "!vtsls",
+        "!typescript-language-server",
+        "..."
+      ],
       "format_on_save": "on",
       "formatter": { "language_server": { "name": "oxfmt" } }
     },
     "TSX": {
+      "language_servers": [
+        "typescript-ls",
+        "!vtsls",
+        "!typescript-language-server",
+        "..."
+      ],
       "format_on_save": "on",
       "formatter": { "language_server": { "name": "oxfmt" } }
     }
@@ -74,7 +96,7 @@ To see lint errors and format on save in your editor, run `bun install`, then se
 }
 ```
 
-**JetBrains:** install [Oxc](https://plugins.jetbrains.com/plugin/27061-oxc), then turn on Oxfmt under Settings > Tools > Actions on Save.
+**JetBrains:** install [Oxc](https://plugins.jetbrains.com/plugin/27061-oxc), then turn on Oxfmt under Settings > Tools > Actions on Save. Versions 2026.2 and later use the project's TypeScript 7 by default.
 
 ### Automatically generate missing translation messages
 
