@@ -115,7 +115,7 @@ const EmailLinkVerify: FC<Props> = ({ userId, token, redirectUrl }) => {
         surface: pending?.surface,
         sameDevice: !!pending,
       });
-      if (result.isNewAccount) {
+      if (result.shouldTrackSignup) {
         trackAccountSignupAfterRedirect();
       }
 

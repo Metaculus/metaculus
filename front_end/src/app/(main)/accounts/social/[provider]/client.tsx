@@ -39,7 +39,7 @@ const SocialAuthClient: FC<Props> = ({
     const stash = takeSocialGatedAction();
     void (async () => {
       try {
-        const { isNewAccount } = await exchangeSocialOauthCode(
+        const { shouldTrackSignup } = await exchangeSocialOauthCode(
           provider,
           code,
           nonce,
@@ -48,7 +48,7 @@ const SocialAuthClient: FC<Props> = ({
           // decides whether a brand-new account starts in the consumer view
           stash ? EMAIL_CAPTURE_SIGNUP_SOURCE : null
         );
-        if (isNewAccount) {
+        if (shouldTrackSignup) {
           trackAccountSignupAfterRedirect();
         }
         // Invalidate the nonce now that it has served its purpose (and been
