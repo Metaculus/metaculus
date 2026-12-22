@@ -325,7 +325,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
           in the top 5% of a MiniBench this season, or of the Fall 2026
           FutureEval Bot Tournament, are eligible. Apply with the participation
           form each season. Credits are given until the season&apos;s budget
-          runs out, and recipients also get AskNews access.
+          runs out.
         </p>
       </div>
 
