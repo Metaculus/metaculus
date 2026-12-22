@@ -104,21 +104,6 @@ jobs:
       - name: Wait for release to complete
         run: ./scripts/wait_for_heroku_release.sh "${{ env.HEROKU_APP }}" 90
 
-      - name: "Cloudflare: Purge cache"
-        run: |
-          RESPONSE=$(curl -s -X POST \
-            "https://api.cloudflare.com/client/v4/zones/${{ secrets.CLOUDFLARE_ZONE_ID }}/purge_cache" \
-            -H "Authorization: Bearer ${{ secrets.CLOUDFLARE_API_TOKEN }}" \
-            -H "Content-Type: application/json" \
-            --data '{"purge_everything":true}')
-
-          if [ "$(echo "$RESPONSE" | jq -r '.success')" != "true" ]; then
-            echo "::warning::Cloudflare cache purge failed: $RESPONSE"
-            exit 0  # Don't fail the workflow
-          fi
-
-          echo "✅ Cloudflare cache purged successfully"
-
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
         with:
