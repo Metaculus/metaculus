@@ -50,11 +50,15 @@ export function showOutdatedPageNotice() {
   });
 }
 
-const MissingComponent: FC<{ onClose?: () => void }> = ({ onClose }) => {
+const MissingComponent: FC<{
+  onClose?: () => void;
+  onCloseModal?: (isOpen: boolean) => void;
+}> = ({ onClose, onCloseModal }) => {
   useEffect(() => {
     showOutdatedPageNotice();
     // Lets a modal be opened again, so the notice comes back after dismissing it
     onClose?.();
+    onCloseModal?.(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

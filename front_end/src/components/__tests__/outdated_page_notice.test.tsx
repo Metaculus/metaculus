@@ -56,6 +56,18 @@ describe("keepPageOnMissingChunk", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("closes dialogs that use onCloseModal, so they can be opened again", () => {
+    const error = Object.assign(new Error(), { name: "ChunkLoadError" });
+    const { default: Missing } = keepPageOnMissingChunk(error) as {
+      default: ComponentType<{ onCloseModal: (isOpen: boolean) => void }>;
+    };
+    const onCloseModal = jest.fn();
+
+    renderWithToaster(<Missing onCloseModal={onCloseModal} />);
+
+    expect(onCloseModal).toHaveBeenCalledTimes(1);
+  });
+
   it("rethrows other errors", () => {
     expect(() => keepPageOnMissingChunk(new Error("boom"))).toThrow("boom");
   });
