@@ -93,11 +93,9 @@ export function cdfFromSliders(
     { length: inboundOutcomeCount + 1 },
     (_, i) => i * step
   );
-  let cdf = [
-    ...xArr.map((x) =>
+  let cdf = xArr.map((x) =>
       logisticCDF(x, params.mode, params.scale, params.asymmetry)
-    ),
-  ];
+    );
   // clip cdf from closed_bounds
   const scale_lower_to = lowerOpen ? 0 : cdf[0] ?? 0;
   const scale_upper_to = upperOpen ? 1 : cdf[cdf.length - 1] ?? 1;
@@ -303,8 +301,6 @@ export function rescaleCdf(
   const step = 1 / (cdf.length - 1);
   const xArr = Array.from({ length: cdf.length }, (_, i) => i * step);
   const evalLocations = xArr.map((x) => scaleInternalLocation(x, newScaling));
-  const newCdf = [
-    ...evalLocations.map((x) => getCdfAt(x, cdf, originalScaling) ?? 0),
-  ];
+  const newCdf = evalLocations.map((x) => getCdfAt(x, cdf, originalScaling) ?? 0);
   return newCdf;
 }

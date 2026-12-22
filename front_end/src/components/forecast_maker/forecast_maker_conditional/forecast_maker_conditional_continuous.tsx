@@ -256,7 +256,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
       };
     }
 
-    if (!!condition_child.my_forecasts?.latest) {
+    if (condition_child.my_forecasts?.latest) {
       // Copy forecast from child question if there is a prediction
       return {
         label: "Copy from Child",

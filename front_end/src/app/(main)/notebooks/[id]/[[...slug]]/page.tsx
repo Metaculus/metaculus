@@ -40,7 +40,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       postData.title,
     description:
       getValidString(postData.html_metadata_json?.description) ??
-      (!!parsedDescription ? parsedDescription : defaultDescription),
+      (parsedDescription ? parsedDescription : defaultDescription),
   };
 }
 

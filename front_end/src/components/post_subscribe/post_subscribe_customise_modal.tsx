@@ -70,9 +70,7 @@ const PostSubscribeCustomizeModal: FC<Props> = ({
           } as PostSubscriptionConfigItem,
         ]);
       } else {
-        setModalSubscriptions([
-          ...modalSubscriptions.filter((sub) => sub.type !== subscriptionType),
-        ]);
+        setModalSubscriptions(modalSubscriptions.filter((sub) => sub.type !== subscriptionType));
       }
     },
     [modalSubscriptions]
@@ -318,7 +316,7 @@ function parseSubscriptionForModal(
     (sub) => sub.type !== PostSubscriptionType.SPECIFIC_TIME
   ) as PostSubscriptionConfigItem[];
 
-  if (!!specificTimeSubsArray.length) {
+  if (specificTimeSubsArray.length) {
     mappedSubs.push({
       type: PostSubscriptionType.SPECIFIC_TIME,
       subscriptions: specificTimeSubsArray,
@@ -343,7 +341,7 @@ function parseSubsForBE(
   const mappedSubs = [...subscriptions].filter(
     (sub) => sub.type !== PostSubscriptionType.SPECIFIC_TIME
   ) as PostSubscription[];
-  if (!!specificTimeSubsArray) {
+  if (specificTimeSubsArray) {
     mappedSubs.push(...specificTimeSubsArray);
   }
   return mappedSubs;

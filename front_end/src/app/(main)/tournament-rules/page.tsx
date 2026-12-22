@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import PageWrapper from "../components/pagewrapper";
 
 export const metadata = {
@@ -33,12 +35,12 @@ export default async function TournamentRules() {
         specific rules governing that Competition. Unless otherwise indicated on
         the Competition page, prize(s) are determined according to
         Metaculus&apos;{" "}
-        <a
+        <Link
           href="/help/scores-faq/#tournaments-section"
           className="text-blue-600 hover:underline"
         >
           Tournament Scoring Rules
-        </a>
+        </Link>
         , which allocate prizes algorithmically based on the accuracy of each
         registered participant&apos;s (&quot;Participant User&quot;) forecasts
         and/or according to criteria published on the relevant Competition page
@@ -47,9 +49,9 @@ export default async function TournamentRules() {
         be posted on the relevant Competition page. All Competitions will be run
         in accordance with these rules, Competition-specific rules, if any, all
         applicable laws, and the Metaculus{" "}
-        <a href="/terms-of-use" className="text-blue-600 hover:underline">
+        <Link href="/terms-of-use" className="text-blue-600 hover:underline">
           Terms of Use
-        </a>{" "}
+        </Link>{" "}
         (collectively, &quot;Competition Rules&quot;). Such Competition Rules
         will also include how and when a Participant User must submit
         Competition Entries (defined below) and the rights that Metaculus and
@@ -70,9 +72,9 @@ export default async function TournamentRules() {
         User, if Metaculus determines, in its sole and absolute discretion, that
         such Participant User is in violation these Competition Rules or the
         sitewide{" "}
-        <a href="/terms-of-use" className="text-blue-600 hover:underline">
+        <Link href="/terms-of-use" className="text-blue-600 hover:underline">
           Terms of Use
-        </a>{" "}
+        </Link>{" "}
         or otherwise poses a risk to Metaculus, the Service (as defined in the
         Terms of Use) or another user of the Service.
       </p>

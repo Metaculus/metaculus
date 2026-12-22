@@ -407,7 +407,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
   );
 
   const rescaleForecasts = () => {
-    if (!forecastHasValues || !forecastsSum === null) return;
+    if (!forecastHasValues || forecastsSum === null) return;
 
     // Due to floating point arithmetic, the sum may be slightly off. We fix
     // this by adjusting the max prediction to guarantee the sum is 1.

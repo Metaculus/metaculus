@@ -157,7 +157,7 @@ const DetailedMultipleChoiceChartCard: FC<Props> = ({
 
   const getOptionTooltipValue = useCallback(
     (aggregatedValue: number | null | undefined) => {
-      if (!!forecastAvailability?.cpRevealsOn) {
+      if (forecastAvailability?.cpRevealsOn) {
         return <CPRevealTime cpRevealTime={forecastAvailability.cpRevealsOn} />;
       }
 
