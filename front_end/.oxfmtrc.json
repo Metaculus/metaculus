@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "trailingComma": "es5",
+  // Custom groups keep the import order we had with ESLint: `next/...` before
+  // `next-intl`, and `./` before `../`. Oxfmt sorts both the other way around.
+  "sortImports": {
+    "customGroups": [
+      { "groupName": "next", "elementNamePattern": ["next", "next/**"] },
+      {
+        "groupName": "before-next",
+        "elementNamePattern": [
+          "@[a-z]*/**",
+          "[a-m]*",
+          "[a-m]*/**",
+          "n[a-d]*",
+          "n[a-d]*/**"
+        ]
+      }
+    ],
+    "groups": [
+      "before-next",
+      { "newlinesBetween": false },
+      "next",
+      { "newlinesBetween": false },
+      ["builtin", "external"],
+      "internal",
+      "sibling",
+      { "newlinesBetween": false },
+      "parent",
+      "index"
+    ]
+  },
+  "sortTailwindcss": {
+    "config": "./tailwind.config.oxfmt.ts",
+    "preserveWhitespace": true,
+    "preserveDuplicates": true
+  },
+  "sortPackageJson": true,
+  "ignorePatterns": ["public/", "**/raw_map/data/us_states.json"]
+}
