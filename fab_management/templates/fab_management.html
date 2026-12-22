@@ -56,8 +56,14 @@
     </div>
 </form>
 <script>
-    {# Disable buttons after the browser has read the clicked button's value, so a double click can't submit twice. #}
+    {# Block repeat submits right away; disable the buttons only after the browser has read the clicked button's value. #}
+    let fabFormSubmitted = false;
     document.getElementById("fab-form").addEventListener("submit", (event) => {
+        if (fabFormSubmitted) {
+            event.preventDefault();
+            return;
+        }
+        fabFormSubmitted = true;
         setTimeout(() => {
             event.target.querySelectorAll("button").forEach((button) => { button.disabled = true; });
         });
