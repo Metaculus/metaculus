@@ -11,7 +11,12 @@ import FutureEvalModelBar from "./futureeval-model-bar";
 import { FE_COLORS, FE_TYPOGRAPHY } from "../../theme";
 import FutureEvalComingSoonBanner from "../futureeval-coming-soon-banner";
 import { useFutureEvalLeaderboard } from "../leaderboard/futureeval-leaderboard-provider";
-import { entryIconPair, entryLabel, isAggregate } from "../leaderboard/utils";
+import {
+  entryIconPair,
+  entryLabel,
+  isAggregate,
+  leaderboardRowId,
+} from "../leaderboard/utils";
 
 const MAX_VISIBLE_BOTS = 18; // 18 bots + up to 2 aggregates = ~20 total
 const MIN_HEIGHT_PCT = 20;
@@ -62,7 +67,7 @@ const FutureEvalModelBenchmark: React.FC = () => {
 
       return {
         id,
-        leaderboardRowId: String(entry.user?.id ?? name),
+        leaderboardRowId: leaderboardRowId(entry),
         name,
         score: entry.score,
         ciLower: entry.ci_lower,
