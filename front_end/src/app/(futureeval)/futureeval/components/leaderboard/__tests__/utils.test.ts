@@ -22,4 +22,14 @@ describe("leaderboardRowId", () => {
       leaderboardRowId(thirdPartyBot)
     );
   });
+
+  it("keeps a numeric third-party username apart from the same user id", () => {
+    const userBot = {
+      user: { id: 42, username: "some-bot" },
+    } as Partial<LeaderboardEntry>;
+    const thirdPartyBot: Partial<LeaderboardEntry> = {
+      aggregation_method: "42",
+    };
+    expect(leaderboardRowId(userBot)).not.toBe(leaderboardRowId(thirdPartyBot));
+  });
 });
