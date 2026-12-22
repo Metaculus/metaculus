@@ -84,5 +84,4 @@ To see lint errors and format on save in your editor, run `bun install`, then se
 bun run translations:generate
 ```
 
-
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.

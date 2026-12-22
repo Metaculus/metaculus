@@ -45,8 +45,8 @@ import { formatUsername } from "@/utils/formatters/users";
 import { isNewsKF } from "@/utils/key_factors";
 
 import { KeyFactorItem } from "./item_view";
-import { useQuestionLayoutSafe } from "../question_layout/question_layout_context";
 import QuestionLinkKeyFactorItem from "./item_view/question_link/question_link_key_factor_item";
+import { useQuestionLayoutSafe } from "../question_layout/question_layout_context";
 
 type Props = {
   questionLink: FetchedAggregateCoherenceLink | null;

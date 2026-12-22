@@ -59,7 +59,7 @@ export async function ForecastCard({ forecast, state, locale, id }: Props) {
 
   const forecastLevel =
     forecast.unit === "weeks"
-      ? forecast.value?.median ?? null
+      ? (forecast.value?.median ?? null)
       : percentChangeToLevel(level2025, change?.median);
 
   const headValue = isShare

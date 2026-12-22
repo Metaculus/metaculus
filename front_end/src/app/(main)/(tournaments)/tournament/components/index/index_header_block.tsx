@@ -14,13 +14,13 @@ import {
   isMultiYearIndexData,
 } from "@/utils/projects/helpers";
 
-import VerticalGradientArrow from "../vertical_legend_arrow";
 import IndexGauge from "./index_gauge";
 import IndexTimeline from "./index_timeline";
 import {
   getIndexBounds,
   getVerticalLegendProps,
 } from "../../helpers/index_legend";
+import VerticalGradientArrow from "../vertical_legend_arrow";
 
 type YearTab = "overview" | string;
 

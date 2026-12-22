@@ -157,7 +157,7 @@ const mapHistogramData = (
   userHistogram.forEach((data) => {
     mappedArray.push(
       { x: data.bin_start, y: Math.max(data.score_count, 0) },
-        { x: data.bin_end - 1, y: Math.max(data.score_count, 0) }
+      { x: data.bin_end - 1, y: Math.max(data.score_count, 0) }
     );
   });
   return mappedArray;

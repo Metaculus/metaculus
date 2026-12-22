@@ -368,7 +368,7 @@ export function StateForecastChart({
         ]
       : [];
   const hovered = zoomedIn
-    ? series.find((s) => s.key === hoverKey) ?? null
+    ? (series.find((s) => s.key === hoverKey) ?? null)
     : null;
   const dim = (key: string) => (hovered && hovered.key !== key ? 0.35 : 1);
 

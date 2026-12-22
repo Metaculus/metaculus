@@ -70,7 +70,9 @@ const PostSubscribeCustomizeModal: FC<Props> = ({
           } as PostSubscriptionConfigItem,
         ]);
       } else {
-        setModalSubscriptions(modalSubscriptions.filter((sub) => sub.type !== subscriptionType));
+        setModalSubscriptions(
+          modalSubscriptions.filter((sub) => sub.type !== subscriptionType)
+        );
       }
     },
     [modalSubscriptions]
