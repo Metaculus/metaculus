@@ -1,4 +1,3 @@
-import FutureEvalTournaments from "../futureeval-tournaments";
 import FutureEvalBenchmarkData from "./futureeval-benchmark-data";
 import {
   FutureEvalForecastingPerformanceHeader,
@@ -8,6 +7,7 @@ import FutureEvalBiggestBotWins from "./futureeval-biggest-bot-wins";
 import FutureEvalModelBenchmark from "./futureeval-model-benchmark";
 import FutureEvalBenchmarkForecastingPerformance from "./performance-over-time/futureeval-benchmark-forecasting-performance";
 import { FutureEvalProsVsBotsDiffExample } from "./pros-vs-bots/futureeval-pros-vs-bots-comparison";
+import FutureEvalTournaments from "../futureeval-tournaments";
 
 const FutureEvalBenchmarkTab: React.FC = () => {
   return (

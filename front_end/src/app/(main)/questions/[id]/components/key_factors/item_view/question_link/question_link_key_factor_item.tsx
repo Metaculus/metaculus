@@ -20,14 +20,14 @@ import {
 import cn from "@/utils/core/cn";
 import { getPostLink } from "@/utils/navigation";
 
+import QuestionLinkAgreeVoter from "./question_link_agree_voter";
+import { useQuestionLinkCopy } from "./use_question_link_copy";
 import { KeyFactorImpactDirectionLabel } from "../../item_creation/driver/impact_direction_label";
 import KeyFactorCardContainer from "../key_factor_card_container";
 import KeyFactorVotePanels, {
   useKeyFactorVotePanels,
 } from "../key_factor_vote_panels";
 import { ActionItem } from "../more_panel";
-import QuestionLinkAgreeVoter from "./question_link_agree_voter";
-import { useQuestionLinkCopy } from "./use_question_link_copy";
 
 type Props = {
   link: FetchedAggregateCoherenceLink;

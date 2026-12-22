@@ -4,12 +4,12 @@ import cn from "@/utils/core/cn";
 import { getPublicSettings } from "@/utils/public_settings.server";
 
 import FutureEvalSubsectionHeader from "./futureeval-benchmark-headers";
-import { FE_COLORS, FE_TYPOGRAPHY } from "../../theme";
 import { MINIBENCH_SCORED_QUESTIONS } from "./pros-vs-bots/config";
 import {
   PROS_VS_BOTS_CSV_PATH,
   SEASON_SUMMARY_ROWS,
 } from "./pros-vs-bots/rows";
+import { FE_COLORS, FE_TYPOGRAPHY } from "../../theme";
 
 const formatCount = (value: number) => value.toLocaleString("en-US");
 const formatScore = (value: number) =>

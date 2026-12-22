@@ -13,12 +13,15 @@ from comments.models import (
     KeyFactorDriver,
     KeyFactor,
     KeyFactorNews,
+    KeyFactorVote,
 )
 from comments.services.feed import get_comments_feed
+from notifications.services import send_comment_report_notification_to_staff
 from posts.models import PostUserSnapshot
 from questions.models import Forecast, Question
 from questions.services.forecasts import create_forecast
 from projects.models import Project
+from projects.permissions import ObjectPermission
 from tests.unit.test_comments.factories import factory_comment, factory_key_factor
 from tests.unit.test_misc.factories import factory_itn_article
 from tests.unit.test_posts.factories import factory_post
@@ -303,6 +306,45 @@ def test_upvote_own_comment(user1, user2, user2_client, user1_client):
 
     response = user2_client.post(url, data={"vote": 1})
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("owned_by_author", [True, False])
+def test_bots_cannot_vote_on_comments(
+    owned_by_author, user1, user2, create_client_for_user
+):
+    post = factory_post(author=user2)
+    comment = factory_comment(author=user1, on_post=post)
+    bot = factory_user(is_bot=True, bot_owner=user1 if owned_by_author else user2)
+
+    response = create_client_for_user(bot).post(
+        reverse("comment-vote", kwargs={"pk": comment.pk}), {"vote": 1}, format="json"
+    )
+
+    assert response.status_code == 400
+    comment.refresh_from_db()
+    assert comment.vote_score == 0
+
+
+def test_toggle_cmm_rejects_author_and_their_bots(
+    user1, user2, user1_client, user2_client, create_client_for_user
+):
+    post = factory_post(author=user2)
+    comment = factory_comment(author=user1, on_post=post)
+    url = reverse("comment-toggle-cmm", kwargs={"pk": comment.pk})
+    own_bot = factory_user(is_bot=True, bot_owner=user1)
+    other_bot = factory_user(is_bot=True, bot_owner=user2)
+
+    for client in (user1_client, create_client_for_user(own_bot)):
+        assert client.post(url, {"enabled": True}, format="json").status_code == 400
+
+    comment.refresh_from_db()
+    assert comment.cmm_count == 0
+
+    for client in (user2_client, create_client_for_user(other_bot)):
+        assert client.post(url, {"enabled": True}, format="json").status_code == 200
+
+    comment.refresh_from_db()
+    assert comment.cmm_count == 2
 
 
 class TestCommentTogglePin:
@@ -848,6 +890,25 @@ class TestKeyFactorVoting:
         assert response.status_code == 200
         assert response.data["count"] == 2
 
+    @pytest.mark.parametrize("owned_by_author", [True, False])
+    def test_bots_cannot_vote(
+        self, owned_by_author, user1, user2, post, create_client_for_user
+    ):
+        comment = factory_comment(author=user1, on_post=post)
+        kf = factory_key_factor(
+            comment=comment, driver=KeyFactorDriver.objects.create(text="Driver")
+        )
+        bot = factory_user(is_bot=True, bot_owner=user1 if owned_by_author else user2)
+
+        response = create_client_for_user(bot).post(
+            reverse("key-factor-vote", kwargs={"pk": kf.pk}),
+            data={"vote": 5},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert not KeyFactorVote.objects.filter(key_factor=kf).exists()
+
     def test_vote_news(self, user1, post, user2_client, user1_client):
         comment = factory_comment(author=user1, on_post=post)
         kf = factory_key_factor(comment=comment, news=G(KeyFactorNews))
@@ -1252,3 +1313,180 @@ class TestPublishProjectBotComments:
         )
 
         assert response.status_code == 403
+
+
+class TestCommentActionsRespectCommentVisibility:
+    """
+    Votes, changed-my-mind, reports and key-factor actions follow the comment's
+    own visibility: a private comment is visible to its author only.
+    """
+
+    @pytest.fixture()
+    def post(self, user1):
+        return factory_post(author=user1)
+
+    @pytest.fixture()
+    def send_email(self, mocker):
+        return mocker.patch(
+            "notifications.services.send_notification_email_with_template"
+        )
+
+    actions = {
+        "comment-vote": {"vote": 1},
+        "comment-toggle-cmm": {"enabled": True},
+        "comment-report": {"reason": "spam"},
+        "key-factor-vote": {"vote": 1},
+        "key-factor-report": {"reason": "spam"},
+    }
+
+    def _act(self, client, action: str, comment: Comment):
+        if action in ("key-factor-vote", "key-factor-report"):
+            target = factory_key_factor(
+                comment=comment, driver=KeyFactorDriver.objects.create(text="Driver")
+            )
+        else:
+            target = comment
+
+        return client.post(
+            reverse(action, kwargs={"pk": target.pk}),
+            self.actions[action],
+            format="json",
+        )
+
+    @pytest.mark.parametrize("action", actions)
+    def test_rejects_inaccessible_post(self, action, user1, user2_client, send_email):
+        post = factory_post(
+            author=user1, default_project=factory_project(default_permission=None)
+        )
+        comment = factory_comment(author=user1, on_post=post, is_private=False)
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code == 403
+        send_email.assert_not_called()
+
+    def test_comment_author_loses_access_with_project_membership(
+        self, user1, user2, user2_client
+    ):
+        project = factory_project(
+            default_permission=None,
+            override_permissions={user2.id: ObjectPermission.FORECASTER},
+        )
+        post = factory_post(author=user1, default_project=project)
+        comment = factory_comment(author=user2, on_post=post, is_private=True)
+        project.override_permissions.remove(user2)
+
+        response = self._act(user2_client, "key-factor-vote", comment)
+
+        assert response.status_code == 403
+        assert not KeyFactorVote.objects.filter(key_factor__comment=comment).exists()
+
+    @pytest.mark.parametrize("action", actions)
+    def test_rejects_other_users_private_comment(
+        self, action, user1, post, user2_client, send_email
+    ):
+        comment = factory_comment(
+            author=user1, on_post=post, text_original="Private note", is_private=True
+        )
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code == 403
+        assert "Private note" not in str(response.data)
+        comment.refresh_from_db()
+        assert comment.vote_score == 0
+        assert comment.cmm_count == 0
+        assert not KeyFactorVote.objects.filter(key_factor__comment=comment).exists()
+        send_email.assert_not_called()
+
+    @pytest.mark.parametrize("action", actions)
+    def test_rejects_deleted_comment(
+        self, action, user1, post, user2_client, send_email
+    ):
+        comment = factory_comment(
+            author=user1, on_post=post, text_original="Deleted", is_soft_deleted=True
+        )
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code == 403
+        send_email.assert_not_called()
+
+    @pytest.mark.parametrize("action", actions)
+    def test_allows_public_comment(self, action, user1, post, user2_client, send_email):
+        comment = factory_comment(author=user1, on_post=post, text_original="Public")
+
+        response = self._act(user2_client, action, comment)
+
+        assert response.status_code in (200, 204)
+
+    def test_author_can_vote_on_key_factor_of_own_private_comment(
+        self, user1, post, user1_client
+    ):
+        comment = factory_comment(author=user1, on_post=post, is_private=True)
+
+        response = self._act(user1_client, "key-factor-vote", comment)
+
+        assert response.status_code == 200
+
+    def test_cannot_reply_to_other_users_private_comment(
+        self, user1, user2, post, user1_client, user2_client
+    ):
+        comment = factory_comment(author=user1, on_post=post, is_private=True)
+        url = reverse("comment-create")
+        data = {"on_post": post.pk, "parent": comment.pk, "text": "Reply"}
+
+        response = user2_client.post(url, data, format="json")
+        assert response.status_code == 400
+        assert not Comment.objects.filter(parent=comment).exists()
+
+        response = user1_client.post(url, data, format="json")
+        assert response.status_code == 201
+
+    @pytest.mark.parametrize("is_private", [False, True])
+    def test_cannot_reply_to_deleted_comment(
+        self, is_private, user1, user2, post, user2_client
+    ):
+        parent = factory_comment(
+            author=user2 if is_private else user1,
+            on_post=post,
+            is_private=is_private,
+            is_soft_deleted=True,
+        )
+        response = user2_client.post(
+            reverse("comment-create"),
+            {"on_post": post.pk, "parent": parent.pk, "text": "Reply"},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert "parent" in response.data
+        assert not Comment.objects.filter(parent=parent).exists()
+
+    def test_report_email_leaves_out_private_and_deleted_text(
+        self, user1, user2, post, send_email
+    ):
+        for kwargs in ({"is_private": True}, {"is_soft_deleted": True}):
+            send_email.reset_mock()
+            comment = factory_comment(
+                author=user1, on_post=post, text_original="Secret words", **kwargs
+            )
+
+            send_comment_report_notification_to_staff(comment, "spam", user2)
+
+            subject = send_email.call_args.args[1]
+            params = send_email.call_args.kwargs["context"]["params"]
+            assert "Secret" not in subject
+            assert "Secret" not in params["preview_text"]
+
+    def test_feed_search_skips_deleted_comments(self, user1, post):
+        visible = factory_comment(author=user1, on_post=post, text_original="Kiwi")
+        factory_comment(
+            author=user1, on_post=post, text_original="Kiwi", is_soft_deleted=True
+        )
+
+        results = get_comments_feed(
+            Comment.objects.all(), user=user1, search="kiwi", include_deleted=True
+        )
+
+        assert [c.pk for c in results] == [visible.pk]

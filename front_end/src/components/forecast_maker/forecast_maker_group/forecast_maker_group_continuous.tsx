@@ -59,6 +59,7 @@ import {
 } from "@/utils/forecasts/switch_forecast_type";
 import { computeQuartilesFromCDF } from "@/utils/math";
 
+import ForecastMakerGroupControls from "./forecast_maker_group_menu";
 import GroupForecastAccordion, {
   ContinuousGroupOption,
 } from "../continuous_group_accordion/group_forecast_accordion";
@@ -72,7 +73,6 @@ import {
 } from "../forecast_expiration";
 import { validateUserQuantileData } from "../helpers";
 import PredictButton from "../predict_button";
-import ForecastMakerGroupControls from "./forecast_maker_group_menu";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {

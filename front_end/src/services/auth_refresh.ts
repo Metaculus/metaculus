@@ -1,5 +1,4 @@
 import "server-only";
-
 import ServerAuthApi from "@/services/api/auth/auth.server";
 import { type AuthTokens } from "@/services/auth_tokens";
 

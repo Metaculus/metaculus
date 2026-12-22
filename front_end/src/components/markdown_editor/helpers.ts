@@ -8,7 +8,7 @@ import type { LegacyEntityDecoding } from "./plugins/literal_entities";
 // match block math: $$...$$
 const BLOCK_MATH_REGEX = /\$\$(?:[^$]|\\\$)*?\$\$/g;
 // match valid inline math: $...$ with a non-word/non-backslash boundary before it
-const INLINE_MATH_REGEX = /(^|[^\w\\])(\$([^\$]+?)\$(?!\w))/gs;
+const INLINE_MATH_REGEX = /(^|[^\w\\])(\$([^$]+?)\$(?!\w))/gs;
 
 const isEscapedAt = (input: string, index: number): boolean => {
   let backslashCount = 0;
@@ -136,7 +136,7 @@ const transformMathJaxToLatex = (markdown: string): string => {
 
   // convert MathJax expressions to markdown math syntax
   // \[ and \] are used for block math, \( and \) are used for inline math
-  const simpleMathJaxExpression = /\\([\(\[])(.*?)(\\[\)\]])/gs;
+  const simpleMathJaxExpression = /\\([([])(.*?)(\\[)\]])/gs;
   markdown = markdown.replace(simpleMathJaxExpression, (_match, p1, p2, p3) => {
     if (p1.includes("(") && p3.includes(")")) {
       return `$${p2}$`;

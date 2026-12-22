@@ -56,7 +56,7 @@ export default async function MedalsPage(props: Props) {
               </span>
             </div>
             <div className="flex min-h-[65px] flex-col content-center items-center justify-center gap-3 self-stretch rounded-b bg-blue-100 p-4 pt-0 dark:bg-blue-900/75 md:flex-row md:flex-wrap md:pt-4">
-              {!!category.medals.length ? (
+              {category.medals.length ? (
                 category.medals.map((medal, index) => {
                   const href =
                     category.name === "tournament"

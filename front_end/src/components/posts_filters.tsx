@@ -283,7 +283,7 @@ const PostsFilters: FC<Props> = ({
 
       // Globally handle Withdrawn conditions
       if (optionId === POST_WITHDRAWN_FILTER) {
-        extraValues = { ...(extraValues ?? {}), [POST_STATUS_FILTER]: "open" };
+        extraValues = { ...extraValues, [POST_STATUS_FILTER]: "open" };
       }
 
       if (!optionValue) {

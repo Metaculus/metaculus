@@ -174,7 +174,6 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
         fields = (
             "bio",
             "website",
-            "is_bot",
             "twitter",
             "linkedin",
             "facebook",

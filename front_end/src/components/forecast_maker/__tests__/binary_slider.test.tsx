@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { FC } from "react";
+import { renderToString } from "react-dom/server";
 
 import messages from "../../../../messages/en.json";
 import BinarySlider from "../binary_slider";
@@ -97,6 +98,21 @@ describe("forecast input helpers", () => {
 });
 
 describe("BinarySlider keyboard entry", () => {
+  it("only enables the slider after hydration", () => {
+    const slider = (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <BinarySlider forecast={50} onChange={jest.fn()} isDirty={false} />
+      </NextIntlClientProvider>
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(slider);
+    const thumb = container.querySelector('[role="slider"]');
+    expect(thumb?.getAttribute("aria-disabled")).toBe("true");
+
+    render(slider, { container, hydrate: true });
+    expect(thumb?.getAttribute("aria-disabled")).toBe("false");
+  });
+
   it("renders the current value inside the thumb", () => {
     renderSlider();
     expect(screen.getByText("50%")).toBeInTheDocument();

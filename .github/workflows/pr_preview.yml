@@ -138,32 +138,6 @@ jobs:
             echo "✅ This PR is from the same repository"
           fi
 
-      - name: Post comment for fork PRs
-        if: |
-          steps.check.outputs.is_fork == 'true' &&
-          github.event.action != 'closed'
-        uses: peter-evans/find-comment@v3
-        id: find_comment
-        with:
-          issue-number: ${{ github.event.number }}
-          comment-author: "github-actions[bot]"
-          body-includes: "Preview environments are not available for fork PRs"
-
-      - name: Create comment for fork PRs
-        if: |
-          steps.check.outputs.is_fork == 'true' &&
-          github.event.action != 'closed' &&
-          steps.find_comment.outputs.comment-id == ''
-        uses: peter-evans/create-or-update-comment@v4
-        with:
-          issue-number: ${{ github.event.number }}
-          body: |
-            ## ℹ️ Preview Environment Not Available
-
-            Preview environments are not available for fork PRs due to GitHub Actions security restrictions.
-
-            Your changes will be reviewed and tested by maintainers. Thank you for contributing!
-
   # ===========================================================================
   # Setup Job - Get branch name and PR info
   # ===========================================================================

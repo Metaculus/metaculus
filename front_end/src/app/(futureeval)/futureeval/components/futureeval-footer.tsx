@@ -6,8 +6,8 @@ import React from "react";
 import { useModal } from "@/contexts/modal_context";
 import cn from "@/utils/core/cn";
 
-import { FE_COLORS, FE_TYPOGRAPHY } from "../theme";
 import FutureEvalSymbol from "./futureeval-symbol";
+import { FE_COLORS, FE_TYPOGRAPHY } from "../theme";
 
 /**
  * Simple FutureEval footer

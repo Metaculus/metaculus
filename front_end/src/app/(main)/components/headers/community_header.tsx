@@ -10,10 +10,10 @@ import ThemeToggle from "@/components/theme_toggle";
 import { Community } from "@/types/projects";
 import cn from "@/utils/core/cn";
 
-import { useShowActiveCommunityContext } from "../../c/components/community_context";
-import CommunitiesDropdown from "../communities_dropdown";
 import CommunityMobileMenu from "./components/community_mobile_menu";
 import useNavbarLinks from "./hooks/useNavbarLinks";
+import { useShowActiveCommunityContext } from "../../c/components/community_context";
+import CommunitiesDropdown from "../communities_dropdown";
 type Props = {
   community: Community | null;
   alwaysShowName?: boolean;

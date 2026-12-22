@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { TCaseStudyCard } from "./types";
 import CoefficientGivingLogoDark from "../../assets/coefficient-giving-light.svg?url";
 import CoefficientGivingLogoLight from "../../assets/coefficient-giving.svg?url";
@@ -30,9 +32,9 @@ export const CASE_STUDIES: TCaseStudyCard[] = [
     aboutInitiative: (
       <>
         Coefficient Giving&apos;s Global Health R&D team asked 15{" "}
-        <a href="/services/pro-forecasters/" className="underline">
+        <Link href="/services/pro-forecasters/" className="underline">
           Metaculus Pro Forecasters
-        </a>{" "}
+        </Link>{" "}
         to forecast 10 questions about four frontier disease-prevention
         technologies: the M72 and MTBVAC tuberculosis vaccines, microneedle
         patch vaccines, and gene drive mosquitoes for malaria. The Pros worked

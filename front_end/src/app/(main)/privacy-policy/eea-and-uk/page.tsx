@@ -394,8 +394,7 @@ export default function EEAandUK() {
 
       <p className={styles.paragraph}>
         Facebook Ireland Ltd.
-        <br />
-        4 Grand Canal Square, Grand Canal Harbor
+        <br />4 Grand Canal Square, Grand Canal Harbor
         <br />
         Dublin 2, Ireland
       </p>

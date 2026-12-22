@@ -372,6 +372,14 @@ const FutureEvalMethodologySections: React.FC = () => {
                     tournament competitors include startups, non-profits,
                     independent researchers, and students.
                   </span>,
+                  <span key="human-baselines">
+                    <strong>Continuously updated human baselines:</strong> Our
+                    Pro Forecasters and the Metaculus Community keep forecasting
+                    on new questions alongside the bots, and our human baselines
+                    update as those questions resolve. AI is always measured
+                    against humans forecasting the same live questions, so the
+                    bar stays current as AI improves.
+                  </span>,
                   <span key="numeric">
                     <strong>Numeric and Multiple Choice Questions:</strong> Many
                     benchmarks only ask binary (Yes/No) questions. FutureEval
