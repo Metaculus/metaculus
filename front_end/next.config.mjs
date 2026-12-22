@@ -28,6 +28,17 @@ const nextConfig = {
       bodySizeLimit: "3mb", // match GIF size limit on the server
     },
   },
+  turbopack: {
+    rules: {
+      // *.svg is a React component, *.svg?url is a file. In CSS, always use ?url:
+      // Turbopack can't tell a url() from an import.
+      "*.svg": {
+        condition: { not: { query: "?url" } },
+        loaders: ["@svgr/webpack"],
+        as: "*.js",
+      },
+    },
+  },
   images: {
     qualities: [75, 100],
     remotePatterns: [

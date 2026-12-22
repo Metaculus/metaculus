@@ -41,6 +41,7 @@
     "@sentry/nextjs": "^10.78.0",
     "@storybook/addon-themes": "^10.6.2",
     "@storybook/nextjs-vite": "^10.6.2",
+    "@svgr/webpack": "^8.1.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tanstack/react-query": "^5.100.9",
     "@tanstack/react-query-devtools": "^5.100.9",
