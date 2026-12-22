@@ -183,7 +183,7 @@ def signup_simplified_api_view(request):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def resend_activation_link_api_view(request):
-    login = request.data.get("login")
+    login = serializers.CharField().run_validation(request.data.get("login"))
     redirect_url = request.data.get("redirect_url")
 
     try:
