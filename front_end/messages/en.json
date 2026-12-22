@@ -2703,6 +2703,6 @@
   "resolutionRangeTooltip": "Forecasts are scored on their probability across this whole range, not just at the resolution value. <link>Learn more</link>",
   "resolutionRangeInfoLabel": "Scored as a range",
   "outdatedPageTitle": "This page may be out of date",
-  "outdatedPageMessage": "Refresh to keep going. Draft comments and posts are saved, but copy anything else you've typed.",
+  "outdatedPageMessage": "Refresh to try again. Draft comments and posts are saved, but unsubmitted forecasts and other unsaved changes will be lost.",
   "refresh": "Refresh"
 }

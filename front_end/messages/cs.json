@@ -2714,6 +2714,6 @@
   "resolutionRangeTooltip": "Předpovědi jsou hodnoceny podle pravděpodobnosti v celém tomto rozsahu, nejen v hodnotě rozhodnutí. <link>Více informací</link>",
   "resolutionRangeInfoLabel": "Hodnoceno jako rozsah",
   "outdatedPageTitle": "Tato stránka může být zastaralá",
-  "outdatedPageMessage": "Pokračujte obnovením stránky. Koncepty komentářů a příspěvků jsou uložené, ale vše ostatní, co jste napsali, si zkopírujte.",
+  "outdatedPageMessage": "Obnovte stránku a zkuste to znovu. Koncepty komentářů a příspěvků jsou uložené, ale neodeslané předpovědi a další neuložené změny se ztratí.",
   "refresh": "Obnovit"
 }
