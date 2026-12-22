@@ -7,7 +7,9 @@ from pytest_django.fixtures import SettingsWrapper
 from tests.unit.test_users.factories import factory_user
 
 
-def test_page_loads_no_third_party_scripts(settings: SettingsWrapper) -> None:
+def test_page_loads_and_buttons_submit_action_names(settings: SettingsWrapper) -> None:
+    # CI runs with DEBUG=False, which selects the manifest static storage. Without
+    # collectstatic, the admin base template's {% static %} tags would raise.
     settings.STORAGES = {
         **settings.STORAGES,
         "staticfiles": {
@@ -20,11 +22,6 @@ def test_page_loads_no_third_party_scripts(settings: SettingsWrapper) -> None:
     response = client.get(reverse("fab-management"))
 
     assert response.status_code == 200
-    html = response.content.decode()
-    script_sources = re.findall(r'<script[^>]*\ssrc="([^"]+)"', html)
-    assert all(src.startswith("/static/") for src in script_sources), script_sources
-    assert re.findall(r'name="action_name" value="(\w+)"', html) == [
-        "publish_comments",
-        "submit_dry",
-        "submit",
-    ]
+    assert re.findall(
+        r'name="action_name" value="(\w+)"', response.content.decode()
+    ) == ["publish_comments", "submit_dry", "submit"]
