@@ -225,8 +225,7 @@ const useNavbarLinks = ({
   ]);
 
   const mobileMenuLinks = useMemo(() => {
-    const mainLinks: MobileMenuItemDefinition[] = [
-      ...(!isNil(community)
+    const mainLinks: MobileMenuItemDefinition[] = (!isNil(community)
         ? [
             { href: null, label: t("community"), isTitle: true },
             { href: `/c/${community.slug}`, label: t("questions") },
@@ -257,8 +256,7 @@ const useNavbarLinks = ({
                   LINKS.trackRecord,
                   LINKS.faq,
                 ]),
-          ]),
-    ];
+          ]);
 
     let accountLinks: MobileMenuItemDefinition[] = [];
 

@@ -146,17 +146,17 @@ export function generateChoiceItemsFromMultipleChoiceForecast(
         );
       });
       aggregationValues.push(
-        !!aggregationForecast?.centers
+        aggregationForecast?.centers
           ? aggregationForecast.centers[index] ?? null
           : null
       );
       aggregationMinValues.push(
-        !!aggregationForecast?.interval_lower_bounds
+        aggregationForecast?.interval_lower_bounds
           ? aggregationForecast.interval_lower_bounds[index] ?? null
           : null
       );
       aggregationMaxValues.push(
-        !!aggregationForecast?.interval_upper_bounds
+        aggregationForecast?.interval_upper_bounds
           ? aggregationForecast.interval_upper_bounds[index] ?? null
           : null
       );
@@ -182,7 +182,7 @@ export function generateChoiceItemsFromMultipleChoiceForecast(
         isUnsuccessfullyResolved(question.resolution)
           ? question.resolution
           : null,
-      displayedResolution: !!question.resolution
+      displayedResolution: question.resolution
         ? formatMultipleChoiceResolution(
             question.resolution,
             choice,

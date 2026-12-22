@@ -367,7 +367,7 @@ const GroupChart: FC<Props> = ({
     if (!prevWidth && chartWidth && onChartReady) {
       onChartReady();
       if (onCursorChange) {
-        onCursorChange(Number(xDomain[1]) ?? 0, xScale.tickFormat);
+        onCursorChange(Number(xDomain[1]), xScale.tickFormat);
       }
     }
   }, [onChartReady, prevWidth, chartWidth, onCursorChange, xDomain, xScale]);
@@ -1246,7 +1246,7 @@ function buildChartData({
         if (isFinite(Number(resolution))) {
           const yPos = scaling
             ? unscaleNominalLocation(Number(resolution), scaling)
-            : Number(resolution) ?? 0;
+            : Number(resolution);
           // continuous group case
           item.resolutionPoint = {
             x: resolveTime,

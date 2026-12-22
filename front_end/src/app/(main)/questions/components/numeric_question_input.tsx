@@ -241,7 +241,7 @@ const NumericQuestionInput: React.FC<{
       }
     }
 
-    setError([...current_errors.filter((item) => typeof item === "string")]);
+    setError(current_errors.filter((item) => typeof item === "string"));
     if (current_errors.length > 0) {
       return false;
     }

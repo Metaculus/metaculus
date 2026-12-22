@@ -178,7 +178,7 @@ const ForecastMakerGroupBinary: FC<Props> = ({
   );
 
   const sortedQuestionOptions = [...questionOptions].sort((a, b) => {
-    if (!!subQuestionId) {
+    if (subQuestionId) {
       if (a.id === subQuestionId) {
         return -1;
       } else if (b.id === subQuestionId) {

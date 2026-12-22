@@ -207,7 +207,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       (option) => option.id !== activeTableOption
     );
 
-    if (!!inactiveOption?.value) {
+    if (inactiveOption?.value) {
       // Copy forecast from inactive option if there is a prediction
       return {
         label: t("copyFromBranch", {
@@ -218,7 +218,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       };
     }
 
-    if (!!condition_child.my_forecasts?.latest) {
+    if (condition_child.my_forecasts?.latest) {
       // Copy forecast from child question if there is a prediction
       return {
         label: "Copy from Child",
@@ -453,7 +453,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
                 >
                   {copyForecastButton?.label ?? "Copy from Child"}
                 </Button>
-                {!!isPickerDirty ? (
+                {isPickerDirty ? (
                   <Button
                     variant="secondary"
                     type="reset"

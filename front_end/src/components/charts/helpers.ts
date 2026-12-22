@@ -130,7 +130,7 @@ export function buildNumericChartData({
       });
     }
 
-    if (!!forecast.end_time) {
+    if (forecast.end_time) {
       line.push({
         x: forecast.end_time,
         y: center,
@@ -208,7 +208,7 @@ export function buildNumericChartData({
       }
 
       points.push(newPoint);
-      if (!!forecast.end_time) {
+      if (forecast.end_time) {
         points.push({
           x: forecast.end_time,
           y: newPoint.y,

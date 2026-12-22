@@ -71,13 +71,13 @@ const ChartContainer = forwardRef<HTMLDivElement, PropsWithChildren<Props>>(
             <div
               className={cn(
                 "flex w-full",
-                !!headerLeft
+                headerLeft
                   ? "flex-col items-start gap-1 md:flex-row md:items-center md:gap-0"
                   : "items-center",
                 !isEmbed ? "mb-2.5 md:mb-5" : "mb-3"
               )}
             >
-              {!!headerLeft ? (
+              {headerLeft ? (
                 <div className="flex w-full min-w-0 flex-col gap-1 md:flex-1">
                   {!!chartTitle && (
                     <div
@@ -92,7 +92,7 @@ const ChartContainer = forwardRef<HTMLDivElement, PropsWithChildren<Props>>(
                   )}
                   {headerLeft}
                 </div>
-              ) : !!chartTitle ? (
+              ) : chartTitle ? (
                 <div
                   className={cn(
                     isEmbed
@@ -107,8 +107,8 @@ const ChartContainer = forwardRef<HTMLDivElement, PropsWithChildren<Props>>(
                 <div
                   className={cn(
                     "ChartZoomControls items-center gap-2 self-end",
-                    !!headerExtra ? "flex" : "hidden md:flex",
-                    !!headerLeft ? "md:ml-auto" : "ml-auto"
+                    headerExtra ? "flex" : "hidden md:flex",
+                    headerLeft ? "md:ml-auto" : "ml-auto"
                   )}
                 >
                   {!!zoom && (

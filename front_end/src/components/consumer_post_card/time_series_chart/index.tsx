@@ -588,8 +588,7 @@ function adjustLabelsForDisplay(
   const labelMargin = 5;
   const charWidth = calculateCharWidth(isBarLabel ? 14 : 14);
 
-  const labels = [
-    ...datum.map((item) => {
+  const labels = datum.map((item) => {
       let adjustedLabel = isBarLabel ? item.label : item.x;
       if (isBarLabel) {
         if (item.isEmpty) {
@@ -602,8 +601,7 @@ function adjustLabelsForDisplay(
       }
 
       return truncateLabel(adjustedLabel, 25);
-    }),
-  ];
+    });
 
   if (!charWidth) {
     return { labelVisibilityMap: labels.map(() => true), widthPerLabel: 0 };

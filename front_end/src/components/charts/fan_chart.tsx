@@ -1301,7 +1301,7 @@ function getFanOptionsFromBinaryGroup(
 
     return {
       name: q.label,
-      communityQuartiles: !!aggregation
+      communityQuartiles: aggregation
         ? {
             median: aggregation.centers?.[0] ?? 0,
             lower25: aggregation.interval_lower_bounds?.[0] ?? 0,
