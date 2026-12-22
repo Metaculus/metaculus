@@ -273,16 +273,16 @@ def apply_pending_action(user: User) -> dict | None:
     Pop and apply the user's pending gated action. Never raises - sign-in must
     not be rolled back by action failure. Returns the action's result, if any.
     """
-    entry = pop_pending_action(user.id)
-
-    if entry is None:
-        logger.info(f"email_link: no pending action for user={user.id}")
-        return None
-
     try:
+        entry = pop_pending_action(user.id)
+
+        if entry is None:
+            logger.info(f"email_link: no pending action for user={user.id}")
+            return None
+
         return apply_gated_action(user, entry["type"], entry["payload"])
     except Exception as exc:
         logger.warning(
-            f"email_link: malformed pending action for user={user.id}: {exc}"
+            f"email_link: could not apply pending action for user={user.id}: {exc}"
         )
         return None
