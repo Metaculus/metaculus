@@ -124,9 +124,6 @@ RUN cd front_end \
         NODE_OPTIONS=--max-old-space-size=8192 bun run build \
     && rm -rf .next/cache
 
-# Inject Sentry sourcemaps
-RUN cd front_end && bun x sentry-cli sourcemaps inject .next
-
 # ============================================================
 # FINAL ENVIRONMENT
 # ============================================================

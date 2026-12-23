@@ -133,6 +133,8 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   silent: false,
   telemetry: false,
   sourcemaps: {
-    disable: true,
+    // Turbopack adds the debug IDs, the production deploy uploads the maps.
+    // `sentry-cli sourcemaps inject` can't do it: it misses maps with encoded names.
+    disable: "disable-upload",
   },
 });
