@@ -1,4 +1,7 @@
-const DIRECTIVES = new Set(["use server", "use cache"]);
+const DIRECTIVE_FILES = new Map([
+  ["use server", "an actions.ts(x) file"],
+  ["use cache", "a file"],
+]);
 
 // Next.js encrypts the variables that inline server actions capture. We build and
 // run with different encryption keys (see the Dockerfile), so an inline action on
@@ -9,11 +12,12 @@ const noInlineServerDirective = {
       if (node.body?.type !== "BlockStatement") return;
 
       for (const statement of node.body.body) {
-        if (!DIRECTIVES.has(statement.directive)) continue;
+        const file = DIRECTIVE_FILES.get(statement.directive);
+        if (!file) continue;
 
         context.report({
           node: statement,
-          message: `Move this function to a file that starts with "${statement.directive}". Inline ones encrypt captured variables, which breaks on prerendered pages because our build and runtime keys differ (see Dockerfile).`,
+          message: `Move this function to ${file} that starts with "${statement.directive}". Inline ones encrypt captured variables, which breaks on prerendered pages because our build and runtime keys differ (see Dockerfile).`,
         });
       }
     };
@@ -22,6 +26,29 @@ const noInlineServerDirective = {
       FunctionDeclaration: check,
       FunctionExpression: check,
       ArrowFunctionExpression: check,
+    };
+  },
+};
+
+// Every export of a file that starts with "use server" can be called from the
+// browser.
+const serverDirectiveOnlyInActions = {
+  create(context) {
+    return {
+      Program(node) {
+        if (/[\\/]actions\.tsx?$/.test(context.filename)) return;
+
+        const directive = node.body.find(
+          (statement) => statement.directive === "use server"
+        );
+        if (!directive) return;
+
+        context.report({
+          node: directive,
+          message:
+            'Only actions.ts(x) files can start with "use server". Move the actions there and keep the rest as plain server code.',
+        });
+      },
     };
   },
 };
@@ -87,6 +114,7 @@ export default {
   meta: { name: "metaculus" },
   rules: {
     "no-inline-server-directive": noInlineServerDirective,
+    "server-directive-only-in-actions": serverDirectiveOnlyInActions,
     "require-missing-chunk-handler": requireMissingChunkHandler,
   },
 };
