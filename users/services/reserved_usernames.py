@@ -31,8 +31,8 @@ def canonical_words(text: str) -> set[str]:
 def find_reserved_term(username: str) -> str | None:
     username = unicodedata.normalize("NFKC", username)
     squashed = canonicalize(SEPARATORS.sub("", username))
-    words = canonical_words(CAMEL_CASE_BOUNDARY.sub("-", username))
     separated_words = canonical_words(username)
+    words = separated_words | canonical_words(CAMEL_CASE_BOUNDARY.sub("-", username))
 
     for term, match in reserved_username_terms.items():
         canonical_term = canonicalize(term)

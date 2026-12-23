@@ -22,6 +22,8 @@ from users.services.reserved_usernames import find_reserved_term
         ("metac-gpt", "metac"),
         ("METAC-gpt-5", "metac"),
         ("MetacGPT", "metac"),
+        ("MetaC-gpt", "metac"),
+        ("mEtAc-gpt-5", "metac"),
         ("my-metac-bot", "metacbot"),
         ("metac", "metac"),
         ("metac2", "metac"),
