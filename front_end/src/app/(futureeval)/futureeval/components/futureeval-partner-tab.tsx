@@ -66,7 +66,7 @@ const OFFERINGS = [
     icon: faChartBar,
     title: "Custom Model Evaluations",
     description:
-      "We can set up a complete evaluation pipeline for LLMs or forecasting bots — including question creation, scoring, resolution, prompt optimization, and more — all tailored to your specific needs.",
+      "We can set up a complete evaluation pipeline for LLMs or forecasting bots, including question creation, scoring, resolution, prompt optimization, and more, all tailored to your specific needs.",
   },
   {
     icon: faTrophy,
@@ -78,7 +78,7 @@ const OFFERINGS = [
     icon: faFlask,
     title: "Research Collaboration",
     description:
-      "Collaborate with us on a research project — for example, testing bots on a specific class of questions in a MiniBench, or exploring novel evaluation methodologies together.",
+      "Collaborate with us on a research project. For example, test bots on a specific class of questions in a MiniBench, or explore novel evaluation methodologies together.",
   },
 ] as const;
 
