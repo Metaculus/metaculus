@@ -25,6 +25,7 @@
     "react/jsx-no-comment-textnodes": "error",
     "react/rules-of-hooks": "error",
     "metaculus/no-inline-server-directive": "error",
+    "metaculus/require-missing-chunk-handler": "error",
 
     // Existing code breaks these, so they only warn. Fix incrementally.
     "react/exhaustive-deps": "warn",

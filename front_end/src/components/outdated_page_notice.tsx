@@ -66,7 +66,7 @@ const MissingComponent: FC<{
 };
 
 /**
- * Use with every lazy-loaded client component:
+ * Use with every lazy-loaded client component (enforced by a lint rule):
  * `dynamic(() => import("./modal").catch(keepPageOnMissingChunk))`
  *
  * A tab opened before a deploy can request a chunk that no longer exists. Without

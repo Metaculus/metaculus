@@ -26,7 +26,67 @@ const noInlineServerDirective = {
   },
 };
 
+// A tab opened before a deploy can request a chunk that no longer exists. Unless
+// the import handles that, React replaces the whole page with the error page.
+const requireMissingChunkHandler = {
+  create(context) {
+    let isClientFile = false;
+    let dynamicName;
+
+    return {
+      Program(node) {
+        for (const statement of node.body) {
+          if (statement.directive === "use client") isClientFile = true;
+          if (
+            statement.type === "ImportDeclaration" &&
+            statement.source.value === "next/dynamic"
+          ) {
+            dynamicName = statement.specifiers.find(
+              ({ type }) => type === "ImportDefaultSpecifier"
+            )?.local.name;
+          }
+        }
+      },
+      ImportExpression(node) {
+        if (!isClientFile || !dynamicName) return;
+
+        // Follow the chain: import().then().catch()
+        let last = node;
+        while (
+          last.parent.type === "MemberExpression" &&
+          last.parent.parent.type === "CallExpression"
+        ) {
+          last = last.parent.parent;
+        }
+        // It has to come last: a .then() after it would look for its named export
+        // on the fallback
+        if (
+          last.callee?.property?.name === "catch" &&
+          last.arguments[0]?.name === "keepPageOnMissingChunk"
+        ) {
+          return;
+        }
+
+        let parent = last.parent;
+        while (parent && parent.callee?.name !== dynamicName) {
+          parent = parent.parent;
+        }
+        if (!parent) return;
+
+        context.report({
+          node,
+          message:
+            "End this import with .catch(keepPageOnMissingChunk) from @/components/outdated_page_notice. Without it, a tab opened before a deploy can lose the whole page when this chunk is gone.",
+        });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "metaculus" },
-  rules: { "no-inline-server-directive": noInlineServerDirective },
+  rules: {
+    "no-inline-server-directive": noInlineServerDirective,
+    "require-missing-chunk-handler": requireMissingChunkHandler,
+  },
 };
