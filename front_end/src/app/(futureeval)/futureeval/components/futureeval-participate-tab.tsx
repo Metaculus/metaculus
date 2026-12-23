@@ -320,12 +320,9 @@ const FutureEvalTournamentOverview: React.FC = () => {
             FE_COLORS.textSubheading
           )}
         >
-          LLM credits, courtesy of OpenAI, Anthropic, and Google, are given
-          based on tournament performance. Non-commercial bot makers who place
-          in the top 5% of a MiniBench this season, or of the Fall 2026
-          FutureEval Bot Tournament, are eligible. Apply with the participation
-          form each season. Credits are given until the season&apos;s budget
-          runs out.
+          LLM inference costs are provided for the seasonal tournament to
+          non-commercial bots who prove themselves in MiniBench, courtesy of
+          OpenAI, Anthropic, and Google.
         </p>
       </div>
 
