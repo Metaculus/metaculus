@@ -9,6 +9,7 @@ from scoring.models import LeaderboardEntry
 from users.constants import forbidden_usernames, reserved_username_prefixes
 from users.models import User, UserCampaignRegistration
 from users.services.bots_management import get_max_bots
+from users.services.username_scripts import mixes_scripts
 
 
 class BaseUserSerializer(serializers.ModelSerializer):
@@ -218,6 +219,12 @@ def validate_username(value: str):
             )
         },
     ).run_validation(value)
+
+    if mixes_scripts(value):
+        raise serializers.ValidationError(
+            "Usernames can't mix letters from different alphabets "
+            "(like Latin and Cyrillic). Use letters from one alphabet."
+        )
 
     if value.lower() in forbidden_usernames:
         raise serializers.ValidationError("this username is not allowed")
