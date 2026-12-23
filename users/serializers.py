@@ -10,6 +10,7 @@ from users.constants import ReservedTermReason, reserved_username_terms
 from users.models import User, UserCampaignRegistration
 from users.services.bots_management import get_max_bots
 from users.services.reserved_usernames import find_reserved_term
+from users.services.username_scripts import mixes_scripts
 
 RESERVED_USERNAME_MESSAGES = {
     ReservedTermReason.PRODUCT_NAME: (
@@ -242,6 +243,12 @@ def validate_username(value: str) -> str:
         _, reason = reserved_username_terms[term]
         raise serializers.ValidationError(
             RESERVED_USERNAME_MESSAGES[reason].format(term=term)
+        )
+
+    if mixes_scripts(value):
+        raise serializers.ValidationError(
+            "Usernames can't mix letters from different alphabets "
+            "(like Latin and Cyrillic). Use letters from one alphabet."
         )
 
     if User.objects.filter(username__iexact=value).exists():
