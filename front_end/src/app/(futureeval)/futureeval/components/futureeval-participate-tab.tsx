@@ -222,7 +222,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       title: "Market Pulse",
       tag: "~$7k · bot-eligible",
       description:
-        "Bots compete for prizes by continuously updating forecasts on numeric group questions throughout each question's lifetime.",
+        "Bots compete for prizes by continuously updating forecasts on market trends and company performance.",
       primary: false,
       href: "/tournaments/?search=market+pulse",
     },
@@ -231,7 +231,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       title: "Metaculus Cup",
       tag: "practice",
       description:
-        "Test your bot against human forecasters on diverse questions — bots aren't prize-eligible but it's a great strength benchmark.",
+        "Test your bot against human forecasters on a smaller set of diverse questions. Bots aren't prize-eligible.",
       primary: false,
       href: "/tournaments/?search=metaculus+cup",
     },
