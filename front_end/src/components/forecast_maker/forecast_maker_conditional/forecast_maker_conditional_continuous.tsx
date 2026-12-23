@@ -10,10 +10,7 @@ import React, {
   useState,
 } from "react";
 
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import ForecastMakerConditionalResolutionMessage from "@/components/forecast_maker/forecast_maker_conditional/forecast_maker_conditional_resolution_message";
 import Button from "@/components/ui/button";
 import { FormError } from "@/components/ui/form_field";
@@ -50,6 +47,7 @@ import {
   getInitialQuantileDistributionComponents,
   getInitialSliderDistributionComponents,
 } from "@/utils/forecasts/initial_values";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import {
   getQuantilesDistributionFromSlider,
   getSliderDistributionFromQuantiles,
@@ -174,8 +172,8 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
 
   const [activeTableOption, setActiveTableOption] = useState(
     questionOptions.at(0)?.question.resolution === "annulled"
-      ? questionOptions.at(1)?.id ?? null
-      : questionOptions.at(0)?.id ?? null
+      ? (questionOptions.at(1)?.id ?? null)
+      : (questionOptions.at(0)?.id ?? null)
   );
   const activeQuestion = useMemo(
     () => [question_yes, question_no].find((q) => q.id === activeTableOption),
@@ -256,7 +254,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
       };
     }
 
-    if (!!condition_child.my_forecasts?.latest) {
+    if (condition_child.my_forecasts?.latest) {
       // Copy forecast from child question if there is a prediction
       return {
         label: "Copy from Child",
@@ -514,8 +512,8 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
       }
     }
 
-    const response = await createForecasts(
-      postId,
+    const response = await submitForecasts(
+      { id: postId, projects },
       questionsToSubmit.map(
         ({
           question,

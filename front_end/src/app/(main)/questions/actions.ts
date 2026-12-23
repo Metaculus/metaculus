@@ -85,12 +85,17 @@ export async function createForecasts(
   postId: number,
   forecasts: ForecastPayload[],
   revalidate = true
-) {
+): Promise<
+  { firstForecastProjectIds: number[] } | { errors: ErrorResponse | undefined }
+> {
   try {
-    await ServerQuestionsApi.createForecasts(forecasts);
+    const response = await ServerQuestionsApi.createForecasts(forecasts);
     if (revalidate) {
       revalidatePath(`/questions/${postId}`);
     }
+    return {
+      firstForecastProjectIds: response.first_forecast_project_ids ?? [],
+    };
   } catch (err) {
     return {
       errors: ApiError.isApiError(err) ? err.data : undefined,

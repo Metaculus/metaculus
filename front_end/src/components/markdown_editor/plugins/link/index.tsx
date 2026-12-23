@@ -8,6 +8,7 @@ import {
   addNestedEditorChild$,
   addTableCellEditorChild$,
   addLexicalNode$,
+  addMdastExtension$,
   realmPlugin,
 } from "@mdxeditor/editor";
 import { Cell } from "@mdxeditor/gurx";
@@ -16,6 +17,7 @@ import React from "react";
 import { LexicalAutoLinkPlugin } from "./AutoLinkPlugin";
 import { LexicalLinkVisitor } from "./LexicalLinkVisitor";
 import { createMdastLinkVisitor } from "./MdastLinkVisitor";
+import { parenthesizedUrlsFromMarkdown } from "./parenthesized_urls";
 
 /**
  * Holds whether the auto-linking of URLs and email addresses is disabled.
@@ -43,6 +45,12 @@ export const linkPlugin = realmPlugin<{
    * @default false
    */
   withUgcLinks?: boolean;
+  /**
+   * Link bare URLs wrapped in or touching parentheses at import, which the
+   * Lexical auto-link plugin rejects. Read mode only, so stored Markdown is not rewritten.
+   * @default false
+   */
+  linkParenthesizedUrls?: boolean;
 }>({
   init(realm, params) {
     const disableAutoLink = Boolean(params?.disableAutoLink);
@@ -69,5 +77,8 @@ export const linkPlugin = realmPlugin<{
       [addNestedEditorChild$]: LinkPlugins,
       [addTableCellEditorChild$]: LinkPlugins,
     });
+    if (params?.linkParenthesizedUrls) {
+      realm.pub(addMdastExtension$, parenthesizedUrlsFromMarkdown);
+    }
   },
 });

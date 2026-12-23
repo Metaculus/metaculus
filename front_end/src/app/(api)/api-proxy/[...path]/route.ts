@@ -90,13 +90,13 @@ async function handleProxyRequest(request: NextRequest, method: string) {
       request.cookies.get(SHADOW_AGGREGATIONS_COOKIE)?.value) === "true";
 
   const buildHeaders = (accessToken?: string): Headers => {
-    const headers = new Headers({
-      ...Object.fromEntries(
+    const headers = new Headers(
+      Object.fromEntries(
         Array.from(request.headers.entries()).filter(
           ([key]) => !blocklistHeaders.includes(key.toLowerCase())
         )
-      ),
-    });
+      )
+    );
 
     headers.set("Accept", "application/json");
     headers.set("Accept-Language", locale);

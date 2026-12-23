@@ -5,6 +5,7 @@ import { ReactNode } from "react";
 
 import cn from "@/utils/core/cn";
 
+import { TokenHoverCard, tokenBaseClassName } from "./token_hover_card";
 import { GHM_VALUES, GhmValueKey } from "../../config/questions";
 import {
   formatInlineChange,
@@ -15,7 +16,6 @@ import { TokenDatum } from "../../helpers/snapshot";
 import { ChangeChip } from "../change_chip";
 import { ForecastSparkline } from "../forecast_sparkline";
 import { useGhmSnapshot } from "../ghm_data_provider";
-import { TokenHoverCard, tokenBaseClassName } from "./token_hover_card";
 import { useLinkedTimeline } from "../linked_timeline/linked_timeline_context";
 import { useResolutionLabel } from "../resolved_chip";
 

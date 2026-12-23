@@ -15,11 +15,11 @@ import { useAuth } from "@/contexts/auth_context";
 import cn from "@/utils/core/cn";
 import { isPathEqual } from "@/utils/navigation";
 
-import GlobalSearch from "../global_search";
 import MobileMenu from "./components/mobile_menu";
 import NavbarLinks from "./components/navbar_links";
 import NavbarLogo from "./components/navbar_logo";
 import useNavbarLinks from "./hooks/useNavbarLinks";
+import GlobalSearch from "../global_search";
 
 type Props = {
   className?: string;

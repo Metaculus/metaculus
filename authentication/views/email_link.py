@@ -1,5 +1,6 @@
 import logging
 
+from django.conf import settings
 from django.db import transaction
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
@@ -53,6 +54,11 @@ def email_link_request_api_view(request):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     if user is None:
+        if not settings.PUBLIC_ALLOW_SIGNUP:
+            # Invite-only: no account is created, and the response stays the same
+            logger.info("email_link request ignored: signup is disabled")
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
         user = User.objects.create_user(
             username=generate_username(),
             email=email,
@@ -96,8 +102,17 @@ def email_link_verify_api_view(request):
     # cannot interleave with a concurrent request holding the same token.
     with transaction.atomic():
         user = verify_email_link_auth(**serializer.validated_data)
+        # Must precede get_tokens_for_user, which sets last_login
+        is_new_account = user.last_login is None
         tokens = get_tokens_for_user(user)
 
-    apply_pending_action(user)
+    action_result = apply_pending_action(user)
 
-    return Response({"tokens": tokens, "user": UserPrivateSerializer(user).data})
+    return Response(
+        {
+            "tokens": tokens,
+            "user": UserPrivateSerializer(user).data,
+            "is_new_account": is_new_account,
+            "action_result": action_result,
+        }
+    )

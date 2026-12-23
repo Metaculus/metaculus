@@ -20,6 +20,7 @@ from questions.serializers.common import (
 )
 from questions.types import OptionsHistoryType
 from questions.tasks import check_and_schedule_forecast_widrawal_due_notifications
+from tests.unit.test_auth.factories import open_tournament_post
 from tests.unit.test_posts.conftest import *  # noqa
 from tests.unit.test_posts.factories import factory_post
 from tests.unit.test_projects.factories import factory_project
@@ -484,6 +485,43 @@ class TestQuestionForecast:
             content_type="application/json",
         )
         assert response.status_code == status_code
+
+
+class TestFirstProjectForecast:
+    def _forecast(self, client, post, is_internal=True):
+        with patch("questions.views.is_internal_request", return_value=is_internal):
+            response = client.post(
+                reverse("create-forecast"),
+                [{"question": post.question_id, "probability_yes": 0.5}],
+                format="json",
+            )
+        assert response.status_code == 201
+        return response.data["first_forecast_project_ids"]
+
+    def test_reports_each_project_once(self, user1_client):
+        community = factory_project(
+            type=Project.ProjectTypes.COMMUNITY, default_permission="forecaster"
+        )
+        hidden = factory_project(
+            type=Project.ProjectTypes.TOURNAMENT, default_permission=None
+        )
+        category = factory_project(type=Project.ProjectTypes.CATEGORY)
+        first = open_tournament_post(projects=[category, hidden])
+        second = open_tournament_post(
+            default_project=first.default_project, projects=[community]
+        )
+
+        assert self._forecast(user1_client, first) == [first.default_project_id]
+        assert self._forecast(user1_client, first) == []
+        assert self._forecast(user1_client, second) == [community.pk]
+
+    def test_skips_api_forecasts(self, user1, user1_client):
+        user1.api_forecasting_access = ApiForecastingAccess.ENABLED
+        user1.save(update_fields=["api_forecasting_access"])
+
+        assert not self._forecast(
+            user1_client, open_tournament_post(), is_internal=False
+        )
 
 
 class TestForecastHiddenQuestions:

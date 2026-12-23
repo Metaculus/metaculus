@@ -4,10 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import React, { FC, ReactNode, useEffect, useState } from "react";
 
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import ForecastPredictionMessage from "@/components/forecast_maker/prediction_message";
 import { FormError } from "@/components/ui/form_field";
 import LoadingIndicator from "@/components/ui/loading_indicator";
@@ -22,6 +19,7 @@ import { sendPredictEvent } from "@/utils/analytics";
 import cn from "@/utils/core/cn";
 import { isForecastActive } from "@/utils/forecasts/helpers";
 import { extractPrevBinaryForecastValue } from "@/utils/forecasts/initial_values";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import { isQuestionPrePrediction } from "@/utils/questions/predictions";
 
 import PredictionSuccessBox from "./prediction_success_box";
@@ -138,7 +136,7 @@ const ForecastMakerBinary: FC<Props> = ({
 
     sendPredictEvent(post, question, hideCP);
 
-    const response = await createForecasts(post.id, payload);
+    const response = await submitForecasts(post, payload);
     setIsForecastDirty(false);
 
     if (response && "errors" in response && !!response.errors) {

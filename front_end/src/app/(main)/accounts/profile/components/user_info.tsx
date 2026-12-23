@@ -6,7 +6,6 @@ import { FC, useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 
-import { LogOut } from "@/app/(main)/accounts/actions";
 import {
   updateProfileFormAction,
   UpdateProfileState,
@@ -23,7 +22,7 @@ import {
   Input,
   MarkdownEditorField,
 } from "@/components/ui/form_field";
-import { useAuth } from "@/contexts/auth_context";
+import { logOut, useAuth } from "@/contexts/auth_context";
 import useContainerSize from "@/hooks/use_container_size";
 import { UserProfileWithStats } from "@/types/users";
 import cn from "@/utils/core/cn";
@@ -121,7 +120,7 @@ const UserInfo: FC<UserInfoProps> = ({ profile, isCurrentUser }) => {
         alert(
           "Your account has been deactivated for detected spam. Please note that we set our links so that Google doesn't pick them up for SEO. Adding spam to the site does nothing to help your rankings. Please contact support@metaculus.com if you believe the spam detection was a mistake."
         );
-        LogOut();
+        logOut();
       }
       return;
     }
