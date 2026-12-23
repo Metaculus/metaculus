@@ -220,12 +220,6 @@ def validate_username(value: str):
         },
     ).run_validation(value)
 
-    if mixes_scripts(value):
-        raise serializers.ValidationError(
-            "Usernames can't mix letters from different alphabets "
-            "(like Latin and Cyrillic). Use letters from one alphabet."
-        )
-
     if value.lower() in forbidden_usernames:
         raise serializers.ValidationError("this username is not allowed")
 
@@ -234,6 +228,12 @@ def validate_username(value: str):
             raise serializers.ValidationError(
                 f'Usernames starting with "{prefix}" are reserved for Metaculus bots'
             )
+
+    if mixes_scripts(value):
+        raise serializers.ValidationError(
+            "Usernames can't mix letters from different alphabets "
+            "(like Latin and Cyrillic). Use letters from one alphabet."
+        )
 
     if User.objects.filter(username__iexact=value).exists():
         raise serializers.ValidationError("The username is already taken")
