@@ -22,12 +22,25 @@ export const toUrl = (text: string) =>
 
 const count = (text: string, char: string) => text.split(char).length - 1;
 
-export function trimUnmatchedParens(text: string) {
-  let end = text.length;
+const PROSE_PUNCTUATION = /[.,;:!?]/;
+
+// Trailing punctuation can be part of a bare URL (`…/Martin_Luther_King_Jr.`), so
+// it is dropped only along with an unmatched `)`.
+function trimUrl(text: string) {
   let unmatched = count(text, ")") - count(text, "(");
-  while (unmatched > 0 && text[end - 1] === ")") {
-    end--;
-    unmatched--;
+  let closed = false;
+  let end = text.length;
+  for (let i = end; i > 0; i--) {
+    const char = text.charAt(i - 1);
+    if (char === ")" && unmatched > 0) {
+      unmatched--;
+      closed = true;
+      end = i - 1;
+    } else if (!PROSE_PUNCTUATION.test(char)) {
+      break;
+    } else if (closed) {
+      end = i - 1;
+    }
   }
   return text.slice(0, end);
 }
@@ -35,7 +48,7 @@ export function trimUnmatchedParens(text: string) {
 const urlMatcher: LinkMatcher = (text) => {
   const match = text.matchAll(URL_REGEX).next().value;
   if (!match) return null;
-  const url = trimUnmatchedParens(match[0]);
+  const url = trimUrl(match[0]);
   return { index: match.index, text: url, url: toUrl(url), length: url.length };
 };
 
