@@ -98,6 +98,14 @@ class TestValidateGatedAction:
 
 
 class TestApplyPendingAction:
+    def test_swallows_cache_failure(self, user1, mocker):
+        mocker.patch(
+            "authentication.services.gated_actions.pop_pending_action",
+            side_effect=ConnectionError,
+        )
+
+        assert apply_pending_action(user1) is None
+
     def test_applies_vote(self, user1, user2, public_post):
         set_pending_action(
             user2.id, "post_vote", {"post": public_post.pk, "direction": 1}

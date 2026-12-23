@@ -262,7 +262,11 @@ export async function verifyEmailLinkAction(
   userId: string,
   token: string
 ): Promise<
-  | { user: CurrentUser; shouldTrackSignup: boolean }
+  | {
+      user: CurrentUser;
+      isNewAccount: boolean;
+      firstForecastProjectIds: number[];
+    }
   | { errors: ApiErrorPayload }
 > {
   try {
@@ -275,14 +279,11 @@ export async function verifyEmailLinkAction(
       await LanguageService.setLocaleCookie(response.user.language);
     }
 
-    const signupMethod = response.user.metadata?.signup_details?.method;
     return {
       user: response.user,
-      // Password signups are tracked on form submit, older ones have no method
-      shouldTrackSignup:
-        response.is_new_account &&
-        !!signupMethod &&
-        signupMethod !== "password",
+      isNewAccount: response.is_new_account,
+      firstForecastProjectIds:
+        response.action_result?.first_forecast_project_ids ?? [],
     };
   } catch (err: unknown) {
     return {
