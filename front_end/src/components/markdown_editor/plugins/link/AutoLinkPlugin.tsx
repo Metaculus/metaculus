@@ -1,6 +1,5 @@
 import {
   AutoLinkPlugin,
-  createLinkMatcherWithRegExp,
   LinkMatcher,
 } from "@lexical/react/LexicalAutoLinkPlugin.js";
 import React, { FC } from "react";
@@ -14,7 +13,7 @@ const URL_REGEX = new RegExp(
   "g"
 );
 
-// 64: max local part length, RFC 5321
+// Covers up to 64 characters before the `@`; emailMatcher extends it to the full address.
 const EMAIL_REGEX =
   /(?=.{1,64}@)(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".{1,62}"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))/;
 
@@ -53,12 +52,26 @@ const urlMatcher: LinkMatcher = (text) => {
   return { index: match.index, text: url, url: toUrl(url), length: url.length };
 };
 
-const MATCHERS = [
-  urlMatcher,
-  createLinkMatcherWithRegExp(EMAIL_REGEX, (text) => {
-    return `mailto:${text}`;
-  }),
-];
+const EMAIL_CHAR = /[^<>()[\]\\.,;:\s@"]/;
+
+const emailMatcher: LinkMatcher = (text) => {
+  const match = EMAIL_REGEX.exec(text);
+  if (!match) return null;
+  let index = match.index;
+  if (text.charAt(index) !== '"') {
+    while (
+      EMAIL_CHAR.test(text.charAt(index - 1)) ||
+      (text.charAt(index - 1) === "." &&
+        EMAIL_CHAR.test(text.charAt(index - 2)))
+    ) {
+      index--;
+    }
+  }
+  const email = text.slice(index, match.index + match[0].length);
+  return { index, text: email, url: `mailto:${email}`, length: email.length };
+};
+
+const MATCHERS = [urlMatcher, emailMatcher];
 
 export const LexicalAutoLinkPlugin: FC = () => {
   return <AutoLinkPlugin matchers={MATCHERS} />;

@@ -283,7 +283,7 @@ describe("bare URLs in parentheses", () => {
 });
 
 describe("bare emails", () => {
-  const longest = `${"a".repeat(64)}@example.com`;
+  const long = `a.${"b".repeat(64)}@example.com`;
 
   it.each([
     [
@@ -292,8 +292,7 @@ describe("bare emails", () => {
     ],
     ["a@example.com, b@example.org", ["a@example.com", "b@example.org"]],
     ['Contact "first last"@example.com', ['"first last"@example.com']],
-    [`Contact ${longest}`, [longest]],
-    [`Contact a${longest}`, []],
+    [`Contact ${long}`, [long]],
   ])("links the emails in %s", async (markdown, emails) => {
     const { editor, links } = await renderRead(markdown);
 
