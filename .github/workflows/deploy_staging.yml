@@ -45,6 +45,25 @@ jobs:
           sparse-checkout: scripts
           sparse-checkout-cone-mode: false
 
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Sentry: Upload sourcemaps"
+        # A Sentry problem shouldn't block the deploy
+        continue-on-error: true
+        run: |
+          docker run \
+            -w /app/front_end \
+            -e SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }} \
+            ${{ needs.build.outputs.image_url }} \
+            bun x sentry-cli sourcemaps upload /app/front_end/.next/ \
+              --project metaculus-frontend \
+              --org metaculus
+
       - name: Deploy to Heroku
         run: |
           heroku container:release ${{ needs.build.outputs.heroku_targets }} -a ${{ env.HEROKU_APP }}
