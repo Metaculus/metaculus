@@ -15,10 +15,7 @@ import {
 } from "react";
 
 import { SLUG_POST_SUB_QUESTION_ID } from "@/app/(main)/questions/[id]/search_params";
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import ForecastPredictionMessage from "@/components/forecast_maker/prediction_message";
 import Button from "@/components/ui/button";
 import { FormError } from "@/components/ui/form_field";
@@ -53,6 +50,7 @@ import {
   getInitialQuantileDistributionComponents,
   getInitialSliderDistributionComponents,
 } from "@/utils/forecasts/initial_values";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import {
   getQuantilesDistributionFromSlider,
   getSliderDistributionFromQuantiles,
@@ -361,7 +359,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       if (!optionToSubmit) return;
 
       setIsSubmitting(true);
-      const response = await createForecasts(postId, [
+      const response = await submitForecasts(post, [
         {
           questionId: optionToSubmit.question.id,
           forecastEndTime: forecastExpirationToDate(
@@ -416,7 +414,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       setIsSubmitting(false);
       return response;
     },
-    [postId, onPredictionSubmit, groupOptions]
+    [post, onPredictionSubmit, groupOptions]
   );
 
   const handlePredictSubmit = useCallback(async () => {
@@ -447,8 +445,8 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       }
     }
 
-    const response = await createForecasts(
-      postId,
+    const response = await submitForecasts(
+      post,
       questionsToSubmit.map(
         ({
           question,
@@ -509,7 +507,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     );
     onPredictionSubmit?.();
     setIsSubmitting(false);
-  }, [postId, questionsToSubmit, t, onPredictionSubmit]);
+  }, [post, questionsToSubmit, t, onPredictionSubmit]);
 
   const predictedQuestions = useMemo(() => {
     return questions
@@ -599,8 +597,8 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     resetTarget.current = "all";
     setSubmitError(undefined);
     setIsSubmitting(true);
-    const response = await createForecasts(
-      postId,
+    const response = await submitForecasts(
+      post,
       predictedQuestions.map(
         ({ my_forecasts, id, forecastExpiration, status, open_time }) => {
           const latest = my_forecasts?.latest as NumericUserForecast;
@@ -628,7 +626,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     }
     setIsSubmitting(false);
     onPredictionSubmit?.();
-  }, [postId, predictedQuestions, onPredictionSubmit]);
+  }, [post, predictedQuestions, onPredictionSubmit]);
 
   return (
     <>

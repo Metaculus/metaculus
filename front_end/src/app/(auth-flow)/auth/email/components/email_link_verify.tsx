@@ -18,8 +18,9 @@ import { useAuth } from "@/contexts/auth_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 import { useServerAction } from "@/hooks/use_server_action";
 import {
+  deferAccountSignup,
+  deferFirstTournamentForecasts,
   sendAnalyticsEvent,
-  trackAccountSignupAfterRedirect,
 } from "@/utils/analytics";
 import cn from "@/utils/core/cn";
 import { withConfirmedEvent } from "@/utils/email_link_confirmation";
@@ -115,9 +116,13 @@ const EmailLinkVerify: FC<Props> = ({ userId, token, redirectUrl }) => {
         surface: pending?.surface,
         sameDevice: !!pending,
       });
-      if (result.shouldTrackSignup) {
-        trackAccountSignupAfterRedirect();
+      if (result.isNewAccount) {
+        deferAccountSignup();
       }
+      deferFirstTournamentForecasts(
+        result.firstForecastProjectIds,
+        safeRedirect(redirectUrl)
+      );
 
       // Arriving by magic link means exploring, not enrolling: skip the
       // forecaster tutorial for good rather than interrupting the action the

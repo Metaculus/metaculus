@@ -1,17 +1,21 @@
 import { beforeEach, expect, it } from "bun:test";
 
-import { trackAccountSignupAfterRedirect } from "../analytics";
+import { CurrentUser } from "@/types/users";
+
+import { deferAccountSignup, trackDeferredAccountSignup } from "../analytics";
 
 const callbackUrl = "/auth/email/?user_id=1&token=one-time-token";
 let pushedFrom: string[] = [];
 
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function userWith(method: string) {
+  return { metadata: { signup_details: { method } } } as CurrentUser;
 }
 
 beforeEach(() => {
   window.history.replaceState(null, "", callbackUrl);
   window.localStorage.setItem("analytic_cookies_consent", "yes");
+  window.sessionStorage.clear();
+  window.twq = () => {};
   pushedFrom = [];
   window.dataLayer = [];
   const dataLayer = window.dataLayer;
@@ -22,26 +26,37 @@ beforeEach(() => {
   };
 });
 
-it("sends account_signup once, only after leaving the callback URL", async () => {
-  trackAccountSignupAfterRedirect();
-  trackAccountSignupAfterRedirect();
-  await wait(250);
+it("sends account_signup once, only after leaving the callback URL", () => {
+  const user = userWith("email_link");
+  deferAccountSignup();
+  trackDeferredAccountSignup(user);
   expect(window.dataLayer).toEqual([]);
 
   window.history.pushState(null, "", "/questions/1/?event=emailLinkConfirmed");
-  await wait(250);
+  trackDeferredAccountSignup(null);
+  expect(window.dataLayer).toEqual([]);
 
+  trackDeferredAccountSignup(user);
+  trackDeferredAccountSignup(user);
   expect(window.dataLayer).toEqual([{ event: "account_signup" }]);
   expect(pushedFrom).toHaveLength(1);
   expect(pushedFrom[0]).not.toContain("token");
 });
 
-it("sends nothing without analytics consent", async () => {
+it("skips password signups, which are tracked on form submit", () => {
+  deferAccountSignup();
+  window.history.pushState(null, "", "/questions/1/");
+  trackDeferredAccountSignup(userWith("password"));
+
+  expect(window.dataLayer).toEqual([]);
+});
+
+it("sends nothing without analytics consent", () => {
   window.localStorage.setItem("analytic_cookies_consent", "no");
 
-  trackAccountSignupAfterRedirect();
+  deferAccountSignup();
   window.history.pushState(null, "", "/questions/1/");
-  await wait(250);
+  trackDeferredAccountSignup(userWith("email_link"));
 
   expect(window.dataLayer).toEqual([]);
 });

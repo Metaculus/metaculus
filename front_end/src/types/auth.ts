@@ -1,3 +1,4 @@
+import { FirstForecastResult } from "@/types/question";
 import { CurrentUser } from "@/types/users";
 
 export type AuthContextType = {
@@ -13,6 +14,7 @@ export type AuthTokens = {
 export type SocialAuthResponse = {
   tokens: AuthTokens;
   is_new_account: boolean;
+  action_result?: FirstForecastResult | null;
 };
 
 export type SocialProviderType = "facebook" | "google-oauth2";
@@ -29,6 +31,7 @@ export type AuthResponse = {
 
 export type EmailLinkVerifyResponse = AuthResponse & {
   is_new_account: boolean;
+  action_result?: FirstForecastResult | null;
 };
 
 export type SignUpResponse = {
