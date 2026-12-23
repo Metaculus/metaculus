@@ -6,9 +6,10 @@ from rest_framework.exceptions import ValidationError
 
 from comments.models import KeyFactor
 from scoring.models import LeaderboardEntry
-from users.constants import forbidden_usernames, reserved_username_prefixes
+from users.constants import forbidden_usernames
 from users.models import User, UserCampaignRegistration
 from users.services.bots_management import get_max_bots
+from users.services.reserved_usernames import find_reserved_term
 
 
 class BaseUserSerializer(serializers.ModelSerializer):
@@ -208,7 +209,9 @@ class BotUpdateProfileSerializer(UserUpdateProfileSerializer):
         fields = UserUpdateProfileSerializer.Meta.fields + ("username",)
 
 
-def validate_username(value: str):
+def validate_username(value: str) -> str:
+    # create_user NFKC-normalizes too, so check the name that will be stored
+    value = User.normalize_username(value)
     value = serializers.RegexField(
         r"^\w([\w.@+-]*\w)?$",
         error_messages={
@@ -222,11 +225,12 @@ def validate_username(value: str):
     if value.lower() in forbidden_usernames:
         raise serializers.ValidationError("this username is not allowed")
 
-    for prefix in reserved_username_prefixes:
-        if value.lower().startswith(prefix):
-            raise serializers.ValidationError(
-                f'Usernames starting with "{prefix}" are reserved for Metaculus bots'
-            )
+    if term := find_reserved_term(value):
+        raise serializers.ValidationError(
+            f'Usernames can\'t include "{term}" or other Metaculus product names, '
+            "so they aren't mistaken for official accounts. "
+            "Choose a different username."
+        )
 
     if User.objects.filter(username__iexact=value).exists():
         raise serializers.ValidationError("The username is already taken")

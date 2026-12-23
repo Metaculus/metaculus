@@ -57,12 +57,14 @@ class TestVerifyEmail:
         assert response.data["tokens"]
         mock_send_activation_email.assert_not_called()
 
-    def test_signup__reserved_username_prefix(self, anon_client):
+    # Full-width letters would be NFKC-normalized to "Metaculus" on create
+    @pytest.mark.parametrize("username", ["metac-new-bot", "Ｍｅｔａｃｕｌｕｓ"])
+    def test_signup__reserved_username(self, anon_client, username):
         response = anon_client.post(
             self.url,
             {
                 "email": "user@metaculus.com",
-                "username": "metac-new-bot",
+                "username": username,
                 "password": "StrongPassword@1",
                 "is_bot": False,
             },
@@ -70,7 +72,7 @@ class TestVerifyEmail:
 
         assert response.status_code == 400
         assert "username" in response.data
-        assert not User.objects.filter(username="metac-new-bot").exists()
+        assert not User.objects.filter(email="user@metaculus.com").exists()
 
     @override_settings(PUBLIC_ALLOW_SIGNUP=False)
     def test_signup_invitation(self, anon_client):
