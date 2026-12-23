@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { FC, useActionState, useEffect, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 
 import {
@@ -99,11 +98,10 @@ const UserInfo: FC<UserInfoProps> = ({ profile, isCurrentUser }) => {
   const { register, control } = useForm<UpdateProfileSchema>({
     resolver: zodResolver(updateProfileSchema),
   });
-  const [state, formAction] = useActionState<UpdateProfileState, FormData>(
-    updateProfileFormAction,
-    null
-  );
-  const { pending } = useFormStatus();
+  const [state, formAction, isPending] = useActionState<
+    UpdateProfileState,
+    FormData
+  >(updateProfileFormAction, null);
 
   const locale = useLocale();
 
@@ -312,7 +310,7 @@ const UserInfo: FC<UserInfoProps> = ({ profile, isCurrentUser }) => {
         <Button variant="secondary" onClick={() => setEditMode(false)}>
           {t("cancel")}
         </Button>
-        <Button variant="primary" type="submit" disabled={pending}>
+        <Button variant="primary" type="submit" disabled={isPending}>
           {t("saveChange")}
         </Button>
       </div>
