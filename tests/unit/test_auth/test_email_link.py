@@ -214,6 +214,7 @@ class TestEmailLinkVerify:
         assert response.data["tokens"]["access"]
         assert response.data["tokens"]["refresh"]
         assert response.data["user"]["id"] == user.id
+        assert response.data["is_new_account"] is True
         assert "action_result" not in response.data
         user.refresh_from_db()
         assert user.is_active
@@ -262,6 +263,8 @@ class TestEmailLinkVerify:
         send.assert_not_called()
 
     def test_existing_active_user_signs_in(self, anon_client, user1, mocker):
+        user1.last_login = timezone.now() - datetime.timedelta(days=1)
+        user1.save(update_fields=["last_login"])
         mocker.patch("authentication.views.email_link.send_email_link_auth_email")
         self._request_link(anon_client, user1.email, None)
         token = email_link_token_generator.make_token(user1)
@@ -271,6 +274,7 @@ class TestEmailLinkVerify:
         )
 
         assert response.status_code == 200
+        assert response.data["is_new_account"] is False
         user1.refresh_from_db()
         assert user1.last_login
 

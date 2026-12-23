@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 
 import ServerAuthApi from "@/services/api/auth/auth.server";
+import ServerProfileApi from "@/services/api/profile/profile.server";
 import { getAuthCookieManager } from "@/services/auth_tokens";
 import { SocialProviderType } from "@/types/auth";
 import { GatedActionInput } from "@/types/gated_actions";
@@ -36,4 +37,13 @@ export async function exchangeSocialOauthCode(
     const authManager = await getAuthCookieManager();
     authManager.setAuthTokens(response.tokens);
   }
+
+  if (!response?.is_new_account) {
+    return { shouldTrackSignup: false };
+  }
+
+  // Password signups are tracked on form submit, older ones have no method
+  const user = await ServerProfileApi.getMyProfile().catch(() => null);
+  const signupMethod = user?.metadata?.signup_details?.method;
+  return { shouldTrackSignup: !!signupMethod && signupMethod !== "password" };
 }

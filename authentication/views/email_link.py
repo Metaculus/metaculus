@@ -102,8 +102,16 @@ def email_link_verify_api_view(request):
     # cannot interleave with a concurrent request holding the same token.
     with transaction.atomic():
         user = verify_email_link_auth(**serializer.validated_data)
+        # Must precede get_tokens_for_user, which sets last_login
+        is_new_account = user.last_login is None
         tokens = get_tokens_for_user(user)
 
     apply_pending_action(user)
 
-    return Response({"tokens": tokens, "user": UserPrivateSerializer(user).data})
+    return Response(
+        {
+            "tokens": tokens,
+            "user": UserPrivateSerializer(user).data,
+            "is_new_account": is_new_account,
+        }
+    )

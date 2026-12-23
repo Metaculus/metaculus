@@ -8,6 +8,7 @@ from tests.unit.test_users.factories import factory_user
 def test_bearer_header_is_not_passed_to_the_pipeline(mocker):
     signed_in = factory_user(is_active=True)
     provider_user = factory_user(is_active=True)
+    provider_user.is_new = True
     complete = mocker.patch.object(GoogleOAuth2, "complete", return_value=provider_user)
 
     client = APIClient()
@@ -25,3 +26,4 @@ def test_bearer_header_is_not_passed_to_the_pipeline(mocker):
 
     assert response.status_code == 200
     assert complete.call_args.kwargs["user"] is None
+    assert response.data["is_new_account"] is True

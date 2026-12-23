@@ -47,6 +47,7 @@ def social_providers_api_view(request):
 class SocialCodeAuth(SocialTokenOnlyAuthView):
     class TokenSerializer(serializers.Serializer):
         tokens = serializers.SerializerMethodField()
+        is_new_account = serializers.BooleanField(source="is_new", default=False)
 
         def get_tokens(self, obj: User):
             return get_tokens_for_user(obj)

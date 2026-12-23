@@ -261,7 +261,10 @@ export async function requestEmailLinkAction(params: {
 export async function verifyEmailLinkAction(
   userId: string,
   token: string
-): Promise<{ user: CurrentUser } | { errors: ApiErrorPayload }> {
+): Promise<
+  | { user: CurrentUser; shouldTrackSignup: boolean }
+  | { errors: ApiErrorPayload }
+> {
   try {
     const response = await ServerAuthApi.verifyEmailLink(userId, token);
 
@@ -272,7 +275,15 @@ export async function verifyEmailLinkAction(
       await LanguageService.setLocaleCookie(response.user.language);
     }
 
-    return { user: response.user };
+    const signupMethod = response.user.metadata?.signup_details?.method;
+    return {
+      user: response.user,
+      // Password signups are tracked on form submit, older ones have no method
+      shouldTrackSignup:
+        response.is_new_account &&
+        !!signupMethod &&
+        signupMethod !== "password",
+    };
   } catch (err: unknown) {
     return {
       errors: ApiError.isApiError(err)
