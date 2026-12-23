@@ -3,15 +3,21 @@ from datetime import timedelta, datetime
 from datetime import timezone as dt_timezone
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 from django.utils import timezone
 from freezegun import freeze_time
+from rest_framework.exceptions import ValidationError
 from rest_framework.reverse import reverse
 
 from posts.models import Post
 from projects.models import Project
 from questions.models import Forecast, Question, UserForecastNotification
-from questions.serializers.common import QuestionSerializer
+from questions.serializers.common import (
+    ForecastWriteSerializer,
+    MyForecastSerializer,
+    QuestionSerializer,
+)
 from questions.types import OptionsHistoryType
 from questions.tasks import check_and_schedule_forecast_widrawal_due_notifications
 from tests.unit.test_auth.factories import open_tournament_post
@@ -32,6 +38,7 @@ class TestQuestionForecast:
         "props",
         [
             {"probability_yes": 0.5},
+            {"probability_yes": 0.5, "continuous_cdf": None},
             {"probability_yes": 0.1},
             {"probability_yes": 0.9},
             {"probability_yes": 0.001},
@@ -63,6 +70,7 @@ class TestQuestionForecast:
             {"probability_yes": 0.9999999},
             {"probability_yes_per_category": {"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4}},
             {"continuous_cdf": [0, 0.2, 0.5, 0.8, 1.0]},
+            {"probability_yes": 0.5, "continuous_cdf": []},
             {
                 "probability_yes": 0.5,
                 "probability_yes_per_category": {
@@ -269,6 +277,15 @@ class TestQuestionForecast:
             {"probability_yes": 0.5},
             {"continuous_cdf": [0, 0.2, 0.5, 0.8, 1.0]},
             {
+                "probability_yes_per_category": {
+                    "a": 0.1,
+                    "b": 0.2,
+                    "c": 0.3,
+                    "d": 0.4,
+                },
+                "continuous_cdf": [],
+            },
+            {
                 "probability_yes": 0.5,
                 "probability_yes_per_category": {
                     "a": 0.1,
@@ -338,6 +355,8 @@ class TestQuestionForecast:
             {"continuous_cdf": [0, 0.5, 0.5, 0.5, 1.0]},
             {"continuous_cdf": [0, 0.5, 1.0]},
             {"continuous_cdf": [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1.0]},
+            {"continuous_cdf": [0.5]},
+            {"continuous_cdf": None},
             {"probability_yes": 0.5},
             {"probability_yes_per_category": {"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4}},
             {
@@ -359,6 +378,55 @@ class TestQuestionForecast:
             content_type="application/json",
         )
         assert response.status_code == 400
+
+    @pytest.mark.parametrize("open_lower_bound", [False, True])
+    def test_forecast_numeric_empty_cdf(
+        self, post_numeric_public, user1_client, open_lower_bound
+    ):
+        post_numeric_public.question.open_lower_bound = open_lower_bound
+        post_numeric_public.question.save()
+        response = user1_client.post(
+            self.url,
+            data=json.dumps(
+                [{"question": post_numeric_public.question.id, "continuous_cdf": []}]
+            ),
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        assert "empty" in str(response.data).lower()
+
+    @pytest.mark.parametrize("open_lower_bound", [False, True])
+    @pytest.mark.parametrize("empty_cdf", [[], np.array([])])
+    def test_continuous_validation_rejects_empty_cdf(
+        self, post_numeric_public, open_lower_bound, empty_cdf
+    ):
+        post_numeric_public.question.open_lower_bound = open_lower_bound
+        post_numeric_public.question.save()
+        with pytest.raises(ValidationError):
+            ForecastWriteSerializer().continuous_validation(
+                empty_cdf, post_numeric_public.question
+            )
+
+    def test_continuous_validation_accepts_numpy_array(self, post_numeric_public):
+        cdf = np.array([0.0, 0.2, 0.5, 0.8, 1.0])
+        result = ForecastWriteSerializer().continuous_validation(
+            cdf, post_numeric_public.question
+        )
+        assert result == [0.0, 0.2, 0.5, 0.8, 1.0]
+
+    def test_my_forecast_serializer_handles_empty_cdf(self, post_binary_public, user1):
+        forecast = Forecast.objects.create(
+            question=post_binary_public.question,
+            post=post_binary_public,
+            author=user1,
+            probability_yes=0.5,
+            continuous_cdf=[],
+            start_time=timezone.now(),
+        )
+        data = MyForecastSerializer(forecast).data
+        assert data["interval_lower_bounds"] is None
+        assert data["centers"] is None
+        assert data["interval_upper_bounds"] is None
 
     @pytest.mark.parametrize(
         "status_code, q_props, f_props",
