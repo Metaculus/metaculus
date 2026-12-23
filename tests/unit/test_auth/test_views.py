@@ -31,6 +31,7 @@ class TestVerifyEmail:
         assert response.data["is_active"] == user.is_active == False
         assert not response.data["tokens"]
         assert not user.last_login
+        assert user.metadata == {"signup_details": {"method": "password"}}
         mock_send_activation_email.assert_called_once()
 
     def test_signup__do_not_verify_email(self, anon_client, mocker):

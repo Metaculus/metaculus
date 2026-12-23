@@ -40,7 +40,7 @@ class TestAssociateByEmail:
         result = associate_by_email(Mock(), details())
 
         existing.refresh_from_db()
-        assert result == {"user": existing, "is_new": False}
+        assert result == {"user": existing, "is_new": True}
         assert existing.is_active
         assert not existing.has_usable_password()
         assert User.objects.count() == 1
@@ -57,7 +57,7 @@ class TestAssociateByEmail:
             associate_by_email(Mock(), details())
 
     def test_associates_active_account(self):
-        existing = user_with_email(is_active=True)
+        existing = user_with_email(is_active=True, last_login=timezone.now())
 
         result = associate_by_email(Mock(), details())
 
@@ -100,13 +100,22 @@ class TestCreateUser:
     """
 
     def test_username_comes_from_the_generator(self):
-        result = create_user(Mock(), details(), Mock())
+        backend = Mock()
+        backend.name = "google-oauth2"
+
+        result = create_user(Mock(), details(), backend)
 
         assert result["is_new"]
         assert result["user"].email == EMAIL
         assert result["user"].username != details()["username"]
+        assert result["user"].metadata == {
+            "signup_details": {"method": "google-oauth2"}
+        }
         # Generated, not chosen, so it carries no human-set stamp.
         assert result["user"].username_set_at is None
+
+    def test_keeps_is_new_from_earlier_steps_for_existing_user(self):
+        assert create_user(Mock(), details(), Mock(), user=factory_user()) is None
 
     def test_pipeline_does_not_run_the_username_deriving_step(self):
         assert (

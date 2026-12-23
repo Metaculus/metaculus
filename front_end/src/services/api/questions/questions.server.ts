@@ -3,6 +3,7 @@ import { ApiService } from "@/services/api/api_service";
 import {
   DistributionQuantile,
   DistributionSlider,
+  FirstForecastResult,
   ForecastData,
   ResolutionBounds,
 } from "@/types/question";
@@ -20,7 +21,9 @@ export type WithdrawalPayload = {
 };
 
 class ServerQuestionsApiClass extends ApiService {
-  async createForecasts(forecasts: ForecastPayload[]): Promise<Response> {
+  async createForecasts(
+    forecasts: ForecastPayload[]
+  ): Promise<FirstForecastResult> {
     return await this.post(
       `/questions/forecast/`,
       forecasts.map(

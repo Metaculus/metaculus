@@ -117,6 +117,7 @@ def signup_api_view(request):
             language=language,
             app_theme=app_theme,
             newsletter_optin=newsletter_optin,
+            metadata={"signup_details": {"method": "password"}},
         )
 
         is_active = user.is_active
