@@ -40,9 +40,21 @@ from users.services.reserved_usernames import find_reserved_term
         ("FutureEval_Bot", "futureeval"),
         ("future-eval-bot", "futureeval"),
         ("MiniBench-Bot", "minibench"),
+        ("admin", "admin"),
+        ("Site-Admin", "admin"),
+        ("adm1n", "admin"),
+        ("Admin2", "admin"),
+        ("SiteAdmins", "admins"),
+        ("curator_bot", "curator"),
+        ("ModeratorTeam", "moderator"),
+        ("An0nymous", "anonymous"),
+        ("an-onymous", "anonymous"),
+        ("Ｐｒｅｄｉｃｔｏｒ", "predictor"),  # full-width
+        ("predict0r", "predictor"),
+        ("Predictors", "predictors"),
     ],
 )
-def test_find_reserved_term_catches_product_names(username: str, term: str) -> None:
+def test_find_reserved_term_catches_reserved_words(username: str, term: str) -> None:
     assert find_reserved_term(username) == term
 
 
@@ -59,6 +71,13 @@ def test_find_reserved_term_catches_product_names(username: str, term: str) -> N
         "radiantly",
         "CalibratedAugur",
         "meta_forecaster",
+        "badminton",
+        "moderation_fan",
+        "procurator",
+        "administrator",
+        "anonymous-forecaster",
+        "SuperPredictor",
+        "predictor_bot",
     ],
 )
 def test_find_reserved_term_allows_ordinary_words(username: str) -> None:
@@ -71,14 +90,28 @@ def test_validate_username_rejects_product_names(username: str) -> None:
         validate_username(username)
 
 
-@pytest.mark.parametrize("username", ["metacognition_bot", "RadiantSun"])
+@pytest.mark.parametrize("username", ["Site-Admin", "adm1n", "ModeratorTeam"])
+def test_validate_username_rejects_staff_roles(username: str) -> None:
+    with pytest.raises(ValidationError, match="mistaken for Metaculus staff"):
+        validate_username(username)
+
+
+@pytest.mark.parametrize("username", ["anonymous", "An0nymous", "predict0r"])
+def test_validate_username_rejects_reserved_names(username: str) -> None:
+    with pytest.raises(ValidationError, match="This username is reserved"):
+        validate_username(username)
+
+
+@pytest.mark.parametrize(
+    "username", ["metacognition_bot", "RadiantSun", "badminton", "SuperPredictor"]
+)
 def test_validate_username_allows_near_misses(username: str) -> None:
     assert validate_username(username) == username
 
 
 def test_validate_username_checks_and_returns_the_normalized_name() -> None:
     # Full-width letters NFKC-normalize to ASCII when the user is created
-    with pytest.raises(ValidationError, match="not allowed"):
+    with pytest.raises(ValidationError, match="mistaken for Metaculus staff"):
         validate_username("Ａｄｍｉｎ")
 
     assert validate_username("Ｆｏｒｅｃａｓｔｅｒ") == "Forecaster"

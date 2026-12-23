@@ -6,10 +6,26 @@ from rest_framework.exceptions import ValidationError
 
 from comments.models import KeyFactor
 from scoring.models import LeaderboardEntry
-from users.constants import forbidden_usernames
+from users.constants import ReservedTermReason, reserved_username_terms
 from users.models import User, UserCampaignRegistration
 from users.services.bots_management import get_max_bots
 from users.services.reserved_usernames import find_reserved_term
+
+RESERVED_USERNAME_MESSAGES = {
+    ReservedTermReason.PRODUCT_NAME: (
+        'Usernames can\'t include "{term}" or other Metaculus product names, '
+        "so they aren't mistaken for official accounts. "
+        "Choose a different username."
+    ),
+    ReservedTermReason.STAFF_ROLE: (
+        'Usernames can\'t include "{term}" or similar role names, '
+        "so they aren't mistaken for Metaculus staff. "
+        "Choose a different username."
+    ),
+    ReservedTermReason.RESERVED_NAME: (
+        "This username is reserved. Choose a different username."
+    ),
+}
 
 
 class BaseUserSerializer(serializers.ModelSerializer):
@@ -222,14 +238,10 @@ def validate_username(value: str) -> str:
         },
     ).run_validation(value)
 
-    if value.lower() in forbidden_usernames:
-        raise serializers.ValidationError("this username is not allowed")
-
     if term := find_reserved_term(value):
+        _, reason = reserved_username_terms[term]
         raise serializers.ValidationError(
-            f'Usernames can\'t include "{term}" or other Metaculus product names, '
-            "so they aren't mistaken for official accounts. "
-            "Choose a different username."
+            RESERVED_USERNAME_MESSAGES[reason].format(term=term)
         )
 
     if User.objects.filter(username__iexact=value).exists():

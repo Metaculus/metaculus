@@ -34,7 +34,7 @@ def find_reserved_term(username: str) -> str | None:
     separated_words = canonical_words(username)
     words = separated_words | canonical_words(CAMEL_CASE_BOUNDARY.sub("-", username))
 
-    for term, match in reserved_username_terms.items():
+    for term, (match, _) in reserved_username_terms.items():
         canonical_term = canonicalize(term)
 
         if (
@@ -44,6 +44,7 @@ def find_reserved_term(username: str) -> str | None:
                 match == ReservedTermMatch.SEPARATED_WORD
                 and canonical_term in separated_words
             )
+            or (match == ReservedTermMatch.EXACT and canonical_term == squashed)
         ):
             return term
 
