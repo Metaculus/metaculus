@@ -1,11 +1,11 @@
 import os
 import re
+import subprocess
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.template import Template, TemplateSyntaxError
 from django.template.utils import get_app_template_dirs
-from mjml.tools import mjml_render
 
 
 def process_mj_includes(mjml_content, base_path):
@@ -29,6 +29,21 @@ def process_mj_includes(mjml_content, base_path):
         mjml_content = include_pattern.sub(replace_match, mjml_content)
 
     return mjml_content
+
+
+def mjml_render(mjml_content: str) -> str:
+    result = subprocess.run(
+        ["mjml", "-i", "-s"],
+        input=mjml_content,
+        capture_output=True,
+        encoding="utf-8",
+    )
+
+    # mjml reports some template errors on stderr with a zero exit code
+    if result.returncode or result.stderr:
+        raise CommandError(f"mjml failed: {result.stderr}")
+
+    return result.stdout
 
 
 class Command(BaseCommand):

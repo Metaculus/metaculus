@@ -3,7 +3,6 @@ from typing import Iterable
 
 import numpy as np
 from django.db.models import Prefetch, Q
-from multidict import MultiDict
 from rest_framework import serializers
 
 from questions.models import Question
@@ -166,11 +165,11 @@ def serialize_aggregate_coherence_link_many(
     # Prefetching can't work because AggregateCoherenceLink share no relation with CoherenceLink
     all_matching_links = get_aggregations_links(aggregate_links)
 
-    matching_links_by_pair = MultiDict()
+    matching_links_by_pair = defaultdict(list)
 
     for link in all_matching_links:
         key = link_to_question_id_pair(link)
-        matching_links_by_pair.add(key, link)
+        matching_links_by_pair[key].append(link)
 
     # Extract user votes
     votes_map = get_votes_for_aggregate_coherence_links(aggregate_links)
@@ -180,9 +179,7 @@ def serialize_aggregate_coherence_link_many(
             link,
             question1=link.question1,
             question2=link.question2,
-            matching_links=matching_links_by_pair.getall(
-                link_to_question_id_pair(link), default=[]
-            ),
+            matching_links=matching_links_by_pair[link_to_question_id_pair(link)],
             votes=votes_map.get(link.id),
             user_vote=link.user_vote,
             current_question=current_question,
