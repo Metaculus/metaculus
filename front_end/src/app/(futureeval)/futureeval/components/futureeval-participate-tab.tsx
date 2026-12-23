@@ -320,7 +320,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
             FE_COLORS.textSubheading
           )}
         >
-          LLM inference costs are provided for the seasonal tournament to
+          LLM credit grants are provided for the seasonal tournament to
           non-commercial bots who prove themselves in MiniBench, courtesy of
           OpenAI, Anthropic, and Google.
         </p>
