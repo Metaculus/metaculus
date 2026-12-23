@@ -68,6 +68,17 @@ describe("keepPageOnMissingChunk", () => {
     expect(onCloseModal).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the text of a missing editor, so forms can't submit it unseen", () => {
+    const error = Object.assign(new Error(), { name: "ChunkLoadError" });
+    const { default: Missing } = keepPageOnMissingChunk(error) as {
+      default: ComponentType<{ markdown: string }>;
+    };
+
+    renderWithToaster(<Missing markdown="**saved** draft" />);
+
+    expect(screen.getByText("**saved** draft")).toBeInTheDocument();
+  });
+
   it("rethrows other errors", () => {
     expect(() => keepPageOnMissingChunk(new Error("boom"))).toThrow("boom");
   });

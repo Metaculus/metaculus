@@ -53,7 +53,8 @@ export function showOutdatedPageNotice() {
 const MissingComponent: FC<{
   onClose?: () => void;
   onCloseModal?: (isOpen: boolean) => void;
-}> = ({ onClose, onCloseModal }) => {
+  markdown?: string;
+}> = ({ onClose, onCloseModal, markdown }) => {
   useEffect(() => {
     showOutdatedPageNotice();
     // Lets a modal be opened again, so the notice comes back after dismissing it
@@ -62,7 +63,11 @@ const MissingComponent: FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return null;
+  // Forms around a missing editor can still submit its text, such as a restored
+  // draft, so it has to stay visible
+  return markdown ? (
+    <div className="whitespace-pre-wrap break-words">{markdown}</div>
+  ) : null;
 };
 
 /**
