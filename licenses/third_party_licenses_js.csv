@@ -66,14 +66,10 @@ tailwind-merge,MIT,https://www.npmjs.com/package/tailwind-merge
 ts-invariant,MIT,https://www.npmjs.com/package/ts-invariant
 victory,MIT,https://www.npmjs.com/package/victory
 zod,MIT,https://www.npmjs.com/package/zod
-eslint,MIT,https://www.npmjs.com/package/eslint
-eslint-config-next,MIT,https://www.npmjs.com/package/eslint-config-next
-eslint-config-prettier,MIT,https://www.npmjs.com/package/eslint-config-prettier
-eslint-plugin-prettier,MIT,https://www.npmjs.com/package/eslint-plugin-prettier
 npm-run-all,MIT,https://www.npmjs.com/package/npm-run-all
 postcss,MIT,https://www.npmjs.com/package/postcss
-prettier,MIT,https://www.npmjs.com/package/prettier
-prettier-plugin-tailwindcss,MIT,https://www.npmjs.com/package/prettier-plugin-tailwindcss
+oxfmt,MIT,https://www.npmjs.com/package/oxfmt
+oxlint,MIT,https://www.npmjs.com/package/oxlint
 server-only,MIT,https://www.npmjs.com/package/server-only
 tailwindcss,MIT,https://www.npmjs.com/package/tailwindcss
 typescript,Apache-2.0,https://www.npmjs.com/package/typescript

@@ -10,11 +10,12 @@ import { FormError, Input } from "@/components/ui/form_field";
 import { InputContainer } from "@/components/ui/input_container";
 import LoadingSpinner from "@/components/ui/loading_spiner";
 import { useAuth } from "@/contexts/auth_context";
+import { trackTournamentRegistration } from "@/utils/analytics";
 import { logError } from "@/utils/core/errors";
 
-import { submitToZapierWebhook } from "../actions";
 import { SuccessMessage } from "./success-message";
 import { bwInitAndTrackRegistrationIfConsent } from "../../utils/pixel-apis";
+import { submitToZapierWebhook } from "../actions";
 
 const emailRegistrationSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -56,6 +57,7 @@ export const EmailRegistrationForm: FC = () => {
       );
 
       if (result.success) {
+        trackTournamentRegistration("bridgewater");
         setSubmissionState({ status: "success", email: data.email });
         reset();
       } else {

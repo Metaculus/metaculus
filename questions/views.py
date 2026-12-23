@@ -25,7 +25,7 @@ from utils.models import get_by_pk_or_slug
 from utils.requests import is_internal_request
 from utils.the_math.aggregations import get_aggregations_at_time
 from questions.constants import QuestionStatus
-from questions.models import Forecast, Question
+from questions.models import AggregateForecast, Forecast, Question
 from questions.serializers.common import (
     ForecastWriteSerializer,
     ForecastWithdrawSerializer,
@@ -34,9 +34,11 @@ from questions.serializers.common import (
     QuestionsCommunityPredictionsSerializer,
     serialize_question,
     validate_question_resolution,
+    validate_question_resolution_bounds,
 )
 from questions.services.forecasts import (
     create_forecast_bulk,
+    get_aggregated_forecasts_for_questions,
     validate_and_create_forecasts,
     withdraw_forecast_bulk,
 )
@@ -61,14 +63,15 @@ def question_detail_api_view(request, pk: int):
             question,
             post=question.get_post(),
             aggregate_forecasts=(
-                (
-                    question.aggregate_forecasts.all()
-                    if request.user.is_staff
-                    else question.aggregate_forecasts.exclude_shadow_aggregations()
-                )
-                # reputation_weighted stores a future entry at the spot scoring time
-                .filter(start_time__lte=timezone.now())
-                .order_by("start_time")
+                get_aggregated_forecasts_for_questions(
+                    [question],
+                    aggregated_forecast_qs=(
+                        AggregateForecast.objects.all()
+                        if request.user.is_staff
+                        else None
+                    ),
+                    include_cp_history=True,
+                ).get(question, [])
                 if with_cp
                 else None
             ),
@@ -91,6 +94,14 @@ def resolve_api_view(request, pk: int):
         raise ValidationError("This question is already resolved")
 
     resolution = validate_question_resolution(question, request.data.get("resolution"))
+    resolution_lower_bound, resolution_upper_bound = (
+        validate_question_resolution_bounds(
+            question,
+            resolution,
+            request.data.get("resolution_lower_bound"),
+            request.data.get("resolution_upper_bound"),
+        )
+    )
     actual_resolve_time = DateTimeField().run_validation(
         request.data.get("actual_resolve_time")
     )
@@ -101,7 +112,12 @@ def resolve_api_view(request, pk: int):
         request.data.get("score_as_task", False)
     )
     resolve_question(
-        question, resolution, actual_resolve_time, score_as_task=score_as_task
+        question,
+        resolution,
+        actual_resolve_time,
+        score_as_task=score_as_task,
+        resolution_lower_bound=resolution_lower_bound,
+        resolution_upper_bound=resolution_upper_bound,
     )
 
     return Response({"post_id": question.get_post().pk})
@@ -301,11 +317,13 @@ def bulk_forecast_and_comment_api_view(request):
     now = timezone.now()
     errors = []
 
-    # Validate forecasts and resolve question IDs to Question objects
+    # Validate forecasts and resolve question IDs to Question objects. Questions
+    # the user can't view are left out, so they fail like ones that don't exist
     questions_map = {
         q.pk: q
         for q in Question.objects.filter(
-            pk__in=[f["question"] for f in forecasts_data]
+            pk__in=[f["question"] for f in forecasts_data],
+            post__in=Post.objects.filter_permission(user=user),
         ).select_related("post")
     }
 

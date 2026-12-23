@@ -41,6 +41,7 @@ type Props = {
   showCP?: boolean;
   chartTheme?: VictoryThemeDefinition;
   outlineUser?: boolean;
+  withResolutionRange?: boolean;
 };
 
 const arraysAlmostEqual = (
@@ -73,6 +74,7 @@ const ContinuousPredictionChart: FC<Props> = ({
   showCP = true,
   chartTheme,
   outlineUser = false,
+  withResolutionRange = false,
 }) => {
   const t = useTranslations();
 
@@ -212,6 +214,7 @@ const ContinuousPredictionChart: FC<Props> = ({
         extraTheme={chartTheme}
         alignChartTabs={true}
         outlineUser={outlineUser}
+        withResolutionRange={withResolutionRange}
       />
       <div className="my-2 flex min-h-4 justify-center gap-2 text-xs text-gray-600 dark:text-gray-600-dark">
         {cursorDisplayData && (

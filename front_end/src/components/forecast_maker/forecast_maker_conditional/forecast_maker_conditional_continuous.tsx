@@ -43,6 +43,7 @@ import {
 import {
   clearQuantileComponents,
   isForecastActive,
+  makeDefaultSliderComponent,
 } from "@/utils/forecasts/helpers";
 import {
   extractPrevNumericForecastValue,
@@ -173,8 +174,8 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
 
   const [activeTableOption, setActiveTableOption] = useState(
     questionOptions.at(0)?.question.resolution === "annulled"
-      ? questionOptions.at(1)?.id ?? null
-      : questionOptions.at(0)?.id ?? null
+      ? (questionOptions.at(1)?.id ?? null)
+      : (questionOptions.at(0)?.id ?? null)
   );
   const activeQuestion = useMemo(
     () => [question_yes, question_no].find((q) => q.id === activeTableOption),
@@ -255,7 +256,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
       };
     }
 
-    if (!!condition_child.my_forecasts?.latest) {
+    if (condition_child.my_forecasts?.latest) {
       // Copy forecast from child question if there is a prediction
       return {
         label: "Copy from Child",
@@ -400,7 +401,7 @@ const ForecastMakerConditionalContinuous: FC<Props> = ({
             ...prevChoice,
             sliderForecast: [
               ...prevChoice.sliderForecast,
-              { left: 0.4, center: 0.5, right: 0.6, weight: 1 },
+              makeDefaultSliderComponent(),
             ],
             isDirty: true,
           };

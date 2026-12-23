@@ -5,7 +5,6 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from comments.models import KeyFactor
-from projects.models import Project
 from scoring.models import LeaderboardEntry
 from users.constants import forbidden_usernames, reserved_username_prefixes
 from users.models import User, UserCampaignRegistration
@@ -175,7 +174,6 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
         fields = (
             "bio",
             "website",
-            "is_bot",
             "twitter",
             "linkedin",
             "facebook",
@@ -279,17 +277,6 @@ class EmailChangeSerializer(serializers.Serializer):
 
 
 class UserCampaignRegistrationSerializer(serializers.ModelSerializer):
-    add_to_project = serializers.IntegerField(required=False)
-
     class Meta:
         model = UserCampaignRegistration
-        fields = ("details", "key", "add_to_project")
-
-    def validate_add_to_project(self, value):
-        try:
-            return Project.objects.get(pk=value)
-
-        except Project.DoesNotExist:
-            raise serializers.ValidationError(
-                "Project to add the user to doesn't exist"
-            )
+        fields = ("details", "key")

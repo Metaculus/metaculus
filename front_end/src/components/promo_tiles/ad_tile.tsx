@@ -72,7 +72,7 @@ const AdTile: FC<Props> = ({ tile, onDismiss }) => {
           {ad.title}
         </h4>
         {ad.description && (
-          <p className="my-0 mt-2 text-sm font-normal leading-5 text-gray-0">
+          <p className="my-0 mt-2 whitespace-pre-line text-balance text-sm font-normal leading-5 text-gray-0">
             {ad.description}
           </p>
         )}

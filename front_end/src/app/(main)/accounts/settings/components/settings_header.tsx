@@ -16,7 +16,7 @@ import ButtonGroup, { GroupButton } from "@/components/ui/button_group";
 import { useAuth } from "@/contexts/auth_context";
 import { isPathEqual } from "@/utils/navigation";
 
-const SettingsHeader: FC = ({}) => {
+const SettingsHeader: FC = () => {
   const t = useTranslations();
   const { user } = useAuth();
   const pathname = usePathname();

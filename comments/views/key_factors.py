@@ -14,7 +14,11 @@ from comments.serializers.key_factors import (
     KeyFactorWriteSerializer,
     serialize_key_factor_votes,
 )
-from comments.services.common import get_comment_permission_for_user
+from comments.services.common import (
+    check_can_act_on_comment,
+    check_can_vote_on_key_factor,
+    get_comment_permission_for_user,
+)
 from comments.services.key_factors.common import (
     create_key_factors,
     key_factor_vote,
@@ -32,10 +36,8 @@ from projects.permissions import ObjectPermission
 def key_factor_vote_view(request: Request, pk: int):
     key_factor = get_object_or_404(KeyFactor, pk=pk)
 
-    permission = get_post_permission_for_user(
-        key_factor.comment.on_post, user=request.user
-    )
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(key_factor.comment, request.user)
+    check_can_vote_on_key_factor(request.user)
 
     vote_type, vote_choices = get_key_factor_vote_type_and_choices(key_factor)
 
@@ -104,6 +106,7 @@ def comment_suggested_key_factors_view(request: Request, pk: int):
     existing_keyfactors = (
         KeyFactor.objects.for_posts([comment.on_post])
         .filter_active()
+        .filter_public_comments()
         .select_related("driver", "base_rate", "news")
     )
 
@@ -138,6 +141,9 @@ def key_factor_report_api_view(request, pk=int):
         reason = serializers.ChoiceField(choices=CommentReportType.choices)
 
     key_factor = get_object_or_404(KeyFactor, pk=pk)
+
+    check_can_act_on_comment(key_factor.comment, request.user)
+
     serializer = InputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 

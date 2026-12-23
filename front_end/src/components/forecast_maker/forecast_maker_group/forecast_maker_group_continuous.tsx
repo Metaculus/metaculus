@@ -46,6 +46,7 @@ import {
   getNormalizedContinuousForecast,
   getUserContinuousQuartiles,
   isOpenQuestionPredicted,
+  makeDefaultSliderComponent,
 } from "@/utils/forecasts/helpers";
 import {
   extractPrevNumericForecastValue,
@@ -58,6 +59,7 @@ import {
 } from "@/utils/forecasts/switch_forecast_type";
 import { computeQuartilesFromCDF } from "@/utils/math";
 
+import ForecastMakerGroupControls from "./forecast_maker_group_menu";
 import GroupForecastAccordion, {
   ContinuousGroupOption,
 } from "../continuous_group_accordion/group_forecast_accordion";
@@ -71,7 +73,6 @@ import {
 } from "../forecast_expiration";
 import { validateUserQuantileData } from "../helpers";
 import PredictButton from "../predict_button";
-import ForecastMakerGroupControls from "./forecast_maker_group_menu";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -292,7 +293,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
         if (prevChoice.id === option.id) {
           const newUserForecast = [
             ...getNormalizedContinuousForecast(prevChoice.userSliderForecast),
-            { left: 0.4, center: 0.5, right: 0.6, weight: 1 },
+            makeDefaultSliderComponent(),
           ];
           const newUserQuartiles = getUserContinuousQuartiles(
             newUserForecast,

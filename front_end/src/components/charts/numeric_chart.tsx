@@ -68,9 +68,9 @@ import { findLastIndexBefore } from "@/utils/charts/helpers";
 import cn from "@/utils/core/cn";
 import { resolveToCssColor } from "@/utils/resolve_color";
 
-import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 import ChartValueBox from "./primitives/chart_value_box";
 import ResolutionTooltip from "./primitives/resolution_tooltip";
+import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 
 type ChartData = {
   line: Line;
@@ -257,8 +257,7 @@ const NumericChart: FC<Props> = ({
   const isCursorEnabled =
     !nonInteractive &&
     !forecastAvailability?.isEmpty &&
-    !hideCP &&
-    !forecastAvailability?.cpRevealsOn;
+    ((!hideCP && !forecastAvailability?.cpRevealsOn) || points.length > 0);
   // Do not memoize: VictoryPortal pushes its child into the portal context
   // only when its `children` reference changes, so a stable element would
   // freeze the cursor label at its initial empty state on mouse move.
@@ -285,7 +284,7 @@ const NumericChart: FC<Props> = ({
         if (datum) {
           return datum.x === defaultCursor
             ? ""
-            : xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x);
+            : (xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x));
         }
       }}
       cursorComponent={

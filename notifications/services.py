@@ -11,6 +11,7 @@ from comments.models import Comment, KeyFactor
 from notifications.constants import MailingTags
 from notifications.models import Notification
 from notifications.utils import (
+    generate_comment_preview_text,
     generate_email_comment_preview_text,
     generate_email_notebook_preview_text,
 )
@@ -299,7 +300,12 @@ class NotificationTypeSimilarPostsMixin:
                 Post.objects.filter(pk__in=similar_post_ids)
                 .select_related("question")
                 .only(
-                    "id", "title", "forecasters_count", "question__id", "question__type"
+                    "id",
+                    "title",
+                    "forecasters_count",
+                    "question__id",
+                    "question__type",
+                    "question__default_aggregation_method",
                 )
             )
 
@@ -754,24 +760,28 @@ def send_comment_report_notification_to_staff(
         ObjectPermission.CURATOR
     ).filter(is_active=True)
 
+    # Curators can't read private or deleted comments, so their text stays out
+    if comment.is_private or comment.is_soft_deleted:
+        subject_preview = preview_text = _("[text not included]")
+    else:
+        subject_preview = generate_comment_preview_text(comment.text, max_chars=40)
+        preview_text = generate_email_comment_preview_text(comment.text, max_chars=300)[
+            0
+        ]
+
     return send_notification_email_with_template(
         [x.email for x in recipients],
-        _(
-            f"Comment report: {comment.author.username} - "
-            f"{generate_email_comment_preview_text(comment.text, max_chars=40)[0]}"
-        ),
+        _(f"Comment report: {comment.author.username} - {subject_preview}"),
         "emails/comment_report.html",
         context={
             "email_subject_display": _("Comment report"),
             "params": {
                 "post_title": comment.on_post.title,
                 "comment": comment,
-                "preview_text": generate_email_comment_preview_text(
-                    comment.text, max_chars=300
-                )[0],
+                "preview_text": preview_text,
                 "comment_url": build_post_comment_url(comment.on_post, comment.id),
                 "reporter": reporter,
-                "reason": reason,
+                "reason": CommentReportType(reason).label,
             },
         },
     )
@@ -791,7 +801,7 @@ def send_key_factor_report_notification_to_staff(
         [x.email for x in recipients],
         _(
             f"Key Factor report: {comment.author.username} - "
-            f"{generate_email_comment_preview_text(key_factor.get_label(), max_chars=40)[0]}"
+            f"{generate_comment_preview_text(key_factor.get_label(), max_chars=40)}"
         ),
         "emails/key_factor_report.html",
         context={
@@ -801,7 +811,7 @@ def send_key_factor_report_notification_to_staff(
                 "key_factor": key_factor,
                 "comment_url": build_post_comment_url(comment.on_post, comment.id),
                 "reporter": reporter,
-                "reason": reason,
+                "reason": CommentReportType(reason).label,
             },
         },
     )

@@ -9,6 +9,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import NextTopLoader from "nextjs-toploader";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "react-hot-toast";
+
 import "./globals.css";
 
 import GlobalModals from "@/components/global_modals";

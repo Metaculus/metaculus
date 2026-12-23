@@ -37,8 +37,8 @@ from users.serializers import (
 )
 from users.services.common import (
     change_user_password,
-    deactivate_spam_profile,
     get_users,
+    handle_profile_spam,
     mark_user_as_spam,
     register_user_to_campaign,
     user_unsubscribe_tags,
@@ -161,10 +161,9 @@ def update_profile_api_view(request: Request) -> Response:
     )
     serializer.is_valid(raise_exception=True)
 
-    is_spam, _ = check_profile_update_for_spam(user, serializer)
+    spam_confidence, reason = check_profile_update_for_spam(user, serializer)
 
-    if is_spam:
-        deactivate_spam_profile(user, serializer.validated_data)
+    if handle_profile_spam(user, serializer.validated_data, spam_confidence, reason):
         return Response(
             data={
                 "message": "This bio seems to be spam. Please contact "
@@ -267,12 +266,10 @@ def register_campaign(request):
     serializer = UserCampaignRegistrationSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
-    project = serializer.validated_data.get("add_to_project", None)
-    campaign_data = serializer.validated_data["details"]
-    campaign_key = serializer.validated_data["key"]
-
     register_user_to_campaign(
-        user, campaign_key=campaign_key, campaign_data=campaign_data, project=project
+        user,
+        campaign_key=serializer.validated_data["key"],
+        campaign_data=serializer.validated_data["details"],
     )
 
     return Response(status=status.HTTP_200_OK)
@@ -303,11 +300,9 @@ def update_bot_profile_api_view(request: Request, pk: int):
     serializer = BotUpdateProfileSerializer(bot, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
 
-    is_spam, _ = check_profile_update_for_spam(bot, serializer)
+    spam_confidence, reason = check_profile_update_for_spam(bot, serializer)
 
-    if is_spam:
-        deactivate_spam_profile(bot, serializer.validated_data)
-
+    if handle_profile_spam(bot, serializer.validated_data, spam_confidence, reason):
         return Response(
             data={
                 "message": "This bio seems to be spam. Please contact "

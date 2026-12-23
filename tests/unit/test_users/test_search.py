@@ -110,6 +110,43 @@ class TestUserSearchWithPostId:
         assert "relevcommenter" in usernames
         assert "irrelevantuser" not in usernames
 
+    def test_post_id_only_excludes_private_commenters(self) -> None:
+        """Private comments are visible only to their author, so they must not
+        make the author a relevant user of the post."""
+        post_author = factory_user(username="privauthor")
+        public_commenter = factory_user(username="privpublic")
+        private_commenter = factory_user(username="privprivate")
+
+        post = factory_post(author=post_author)
+        factory_comment(author=public_commenter, on_post=post)
+        factory_comment(author=private_commenter, on_post=post, is_private=True)
+
+        response = self.client.get(f"{self.url}?post_id={post.pk}")
+
+        assert response.status_code == status.HTTP_200_OK
+        usernames = [r["username"] for r in response.data]
+        assert usernames == ["privpublic", "privauthor"]
+
+    def test_search_with_post_id_does_not_prioritize_private_commenters(
+        self,
+    ) -> None:
+        post_author = factory_user(username="mention_author")
+        public_commenter = factory_user(username="mention_public")
+        private_commenter = factory_user(username="mention_private")
+        # Searchable on its own merits, so only its rank depends on the post
+        self._make_recently_active(private_commenter)
+
+        post = factory_post(author=post_author)
+        factory_comment(author=public_commenter, on_post=post)
+        factory_comment(author=private_commenter, on_post=post, is_private=True)
+
+        response = self.client.get(f"{self.url}?search=mention&post_id={post.pk}")
+
+        assert response.status_code == status.HTTP_200_OK
+        usernames = [r["username"] for r in response.data]
+        # Commenter, then author, then the non-priority private commenter
+        assert usernames == ["mention_public", "mention_author", "mention_private"]
+
     def test_search_without_post_id_or_search_returns_error(self) -> None:
         response = self.client.get(self.url)
         assert response.status_code == status.HTTP_400_BAD_REQUEST

@@ -8,6 +8,7 @@ import googleLight from "@/app/(main)/aib/assets/ai-models/google.svg?url";
 import kimiLight from "@/app/(main)/aib/assets/ai-models/kimi-icon.svg?url";
 import metaLight from "@/app/(main)/aib/assets/ai-models/meta.svg?url";
 import minimaxLight from "@/app/(main)/aib/assets/ai-models/minimax.svg?url";
+import mistralLight from "@/app/(main)/aib/assets/ai-models/mistral.svg?url";
 import nvidiaLight from "@/app/(main)/aib/assets/ai-models/nvidia.svg?url";
 import openaiLight from "@/app/(main)/aib/assets/ai-models/openai.svg?url";
 import openaiDark from "@/app/(main)/aib/assets/ai-models/openai_dark.svg?url";
@@ -19,7 +20,9 @@ import thinkingMachinesLight from "@/app/(main)/aib/assets/ai-models/thinking-ma
 import xLight from "@/app/(main)/aib/assets/ai-models/x.svg?url";
 import xDark from "@/app/(main)/aib/assets/ai-models/x_dark.svg?url";
 import zaiLight from "@/app/(main)/aib/assets/ai-models/zai.png";
+import { METAC_COLORS } from "@/constants/colors";
 import type { LeaderboardEntry } from "@/types/scoring";
+import type { ThemeColor } from "@/types/theme";
 
 export type IconLike = StaticImageData | string;
 
@@ -75,6 +78,12 @@ function detectFamily(username: string, model?: string) {
     return "thinking_machines";
   if (u.startsWith("metac-exa") || m.startsWith("exa")) return "exa";
   if (u.includes("minimax") || m.startsWith("minimax")) return "minimax";
+  if (
+    /mistral|magistral|ministral|mixtral|codestral|devstral|pixtral/.test(
+      `${u} ${m}`
+    )
+  )
+    return "mistral";
 
   return "other";
 }
@@ -82,7 +91,16 @@ function detectFamily(username: string, model?: string) {
 export type Family = ReturnType<typeof detectFamily>;
 
 export const FAMILY_METADATA: Readonly<
-  Record<Family, { label: string; iconLight?: IconLike; iconDark?: IconLike }>
+  Record<
+    Family,
+    {
+      label: string;
+      iconLight?: IconLike;
+      iconDark?: IconLike;
+      // Fixed chart color; otherwise one is assigned from the option palette
+      color?: ThemeColor;
+    }
+  >
 > = {
   anthropic: {
     label: "Anthropic",
@@ -106,6 +124,11 @@ export const FAMILY_METADATA: Readonly<
   },
   exa: { label: "Exa", iconLight: exaLight },
   minimax: { label: "MiniMax", iconLight: minimaxLight },
+  mistral: {
+    label: "Mistral",
+    iconLight: mistralLight,
+    color: METAC_COLORS["mc-option-light"][14],
+  },
   other: { label: "Other" },
 };
 
