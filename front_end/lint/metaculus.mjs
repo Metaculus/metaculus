@@ -1,7 +1,8 @@
-const DIRECTIVE_FILES = new Map([
-  ["use server", "an actions.ts(x) file"],
-  ["use cache", "a file"],
-]);
+const getTargetFile = (directive) => {
+  if (directive === "use server") return "an actions.ts(x) file";
+  // Includes variants such as "use cache: remote"
+  if (directive?.startsWith("use cache")) return "a file";
+};
 
 // Next.js encrypts the variables that inline server actions capture. We build and
 // run with different encryption keys (see the Dockerfile), so an inline action on
@@ -12,7 +13,7 @@ const noInlineServerDirective = {
       if (node.body?.type !== "BlockStatement") return;
 
       for (const statement of node.body.body) {
-        const file = DIRECTIVE_FILES.get(statement.directive);
+        const file = getTargetFile(statement.directive);
         if (!file) continue;
 
         context.report({
