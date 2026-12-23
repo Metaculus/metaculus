@@ -4,8 +4,7 @@ import { isNil } from "lodash";
 import { useTranslations } from "next-intl";
 import { ReactNode, useMemo } from "react";
 
-import { LogOut } from "@/app/(main)/accounts/actions";
-import { useAuth } from "@/contexts/auth_context";
+import { logOut, useAuth } from "@/contexts/auth_context";
 import { useModal } from "@/contexts/modal_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 import { useBreakpoint } from "@/hooks/tailwind";
@@ -290,7 +289,7 @@ const useNavbarLinks = ({
               },
             ]
           : []),
-        { href: null, label: t("logout"), onClick: () => void LogOut() },
+        { href: null, label: t("logout"), onClick: () => void logOut() },
       ];
     } else {
       // For logged out users, add account links to main links (they're conditionally hidden)

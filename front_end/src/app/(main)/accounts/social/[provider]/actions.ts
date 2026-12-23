@@ -36,4 +36,10 @@ export async function exchangeSocialOauthCode(
     const authManager = await getAuthCookieManager();
     authManager.setAuthTokens(response.tokens);
   }
+
+  return {
+    isNewAccount: !!response?.is_new_account,
+    firstForecastProjectIds:
+      response?.action_result?.first_forecast_project_ids ?? [],
+  };
 }

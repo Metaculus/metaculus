@@ -1,17 +1,16 @@
 from collections import defaultdict
 
+import numpy as np
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
-import numpy as np
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import get_object_or_404
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.serializers import BooleanField, DateTimeField
-
 
 from comments.serializers.common import CommentWriteSerializer
 from comments.services.common import create_comment
@@ -20,15 +19,11 @@ from posts.services.common import get_post_permission_for_user
 from posts.utils import get_post_slug
 from projects.permissions import ObjectPermission
 from projects.services.common import get_projects_qs
-from utils.acting_user import get_acting_user
-from utils.models import get_by_pk_or_slug
-from utils.requests import is_internal_request
-from utils.the_math.aggregations import get_aggregations_at_time
 from questions.constants import QuestionStatus
 from questions.models import AggregateForecast, Forecast, Question
 from questions.serializers.common import (
-    ForecastWriteSerializer,
     ForecastWithdrawSerializer,
+    ForecastWriteSerializer,
     MyForecastSerializer,
     OldForecastWriteSerializer,
     QuestionsCommunityPredictionsSerializer,
@@ -39,10 +34,15 @@ from questions.serializers.common import (
 from questions.services.forecasts import (
     create_forecast_bulk,
     get_aggregated_forecasts_for_questions,
+    get_projects_without_forecasts,
     validate_and_create_forecasts,
     withdraw_forecast_bulk,
 )
 from questions.services.lifecycle import resolve_question, unresolve_question
+from utils.acting_user import get_acting_user
+from utils.models import get_by_pk_or_slug
+from utils.requests import is_internal_request
+from utils.the_math.aggregations import get_aggregations_at_time
 
 
 @api_view(["GET"])
@@ -154,11 +154,23 @@ def bulk_create_forecasts_api_view(request):
         else Forecast.SourceChoices.API
     )
 
+    # Must precede the save, which marks the posts as forecasted
+    first_forecast_project_ids = (
+        get_projects_without_forecasts(
+            request.user, [forecast["question"] for forecast in validated_data]
+        )
+        if source == Forecast.SourceChoices.UI
+        else []
+    )
+
     validate_and_create_forecasts(
         user=request.user, validated_data=validated_data, source=source
     )
 
-    return Response({}, status=status.HTTP_201_CREATED)
+    return Response(
+        {"first_forecast_project_ids": first_forecast_project_ids},
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])

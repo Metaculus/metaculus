@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 
 import { updateProfileAction } from "@/app/(main)/accounts/profile/actions";
-import { createForecasts } from "@/app/(main)/questions/actions";
 import { BINARY_FORECAST_PRECISION } from "@/components/forecast_maker/binary_slider";
 import Step from "@/components/onboarding/steps/step";
 import LoadingIndicator from "@/components/ui/loading_indicator";
@@ -16,6 +15,7 @@ import { OnboardingStep } from "@/types/onboarding";
 import { PostWithForecasts } from "@/types/post";
 import { sendAnalyticsEvent } from "@/utils/analytics";
 import { logError } from "@/utils/core/errors";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 
 type ForecastedPost = {
   post: PostWithForecasts | null;
@@ -130,8 +130,8 @@ const Step5: React.FC<OnboardingStep> = ({
     updateForecastedPostState(post.id, { isLoading: true });
 
     try {
-      const response = await createForecasts(
-        post.id,
+      const response = await submitForecasts(
+        post,
         [
           {
             questionId: post.question.id,

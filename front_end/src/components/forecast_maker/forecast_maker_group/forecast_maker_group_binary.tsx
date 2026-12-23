@@ -14,10 +14,7 @@ import React, {
 } from "react";
 
 import { SLUG_POST_SUB_QUESTION_ID } from "@/app/(main)/questions/[id]/search_params";
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import ForecastPredictionMessage from "@/components/forecast_maker/prediction_message";
 import GroupQuestionResolution from "@/components/group_question_resolution";
 import Button from "@/components/ui/button";
@@ -43,6 +40,7 @@ import {
   isOpenQuestionPredicted,
 } from "@/utils/forecasts/helpers";
 import { extractPrevBinaryForecastValue } from "@/utils/forecasts/initial_values";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import {
   canWithdrawForecast,
   isQuestionPrePrediction,
@@ -107,7 +105,7 @@ const ForecastMakerGroupBinary: FC<Props> = ({
   const params = useSearchParams();
   const subQuestionId = Number(params.get(SLUG_POST_SUB_QUESTION_ID));
 
-  const { id: postId, user_permission: permission } = post;
+  const { user_permission: permission } = post;
 
   const prevForecastValuesMap = useMemo(
     () =>
@@ -286,8 +284,8 @@ const ForecastMakerGroupBinary: FC<Props> = ({
         return;
       }
 
-      const response = await createForecasts(
-        postId,
+      const response = await submitForecasts(
+        post,
         questionsToSubmit.map((q) => {
           const forecastValue = round(
             // okay to use non-null assertion here because we handle nullable state in questionsToSubmit calculation
@@ -320,7 +318,7 @@ const ForecastMakerGroupBinary: FC<Props> = ({
       }
       onPredictionSubmit?.();
     },
-    [postId, questionsToSubmit, questionsById, onPredictionSubmit]
+    [post, questionsToSubmit, questionsById, onPredictionSubmit]
   );
   const [submit, isPending] = useServerAction(handlePredictSubmit);
 

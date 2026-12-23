@@ -415,6 +415,45 @@ class TestUserProfileUpdate:
         assert not user1.is_bot
 
 
+class TestReservedBotUsernames:
+    def test_create_bot_rejects_full_width_product_name(
+        self, user1_client: APIClient
+    ) -> None:
+        response = user1_client.post(
+            reverse("create-bot"), {"username": "Ｍｅｔａｃｕｌｕｓ"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert not User.objects.filter(username__iexact="metaculus").exists()
+
+    def test_bot_rename_rejects_product_name(
+        self, user1: User, user1_client: APIClient
+    ) -> None:
+        bot = create_bot(bot_owner=user1, username="user1-bot")
+
+        response = user1_client.patch(
+            reverse("update-bot", args=[bot.id]), {"username": "radiant-ai"}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        bot.refresh_from_db()
+        assert bot.username == "user1-bot"
+
+    def test_existing_bot_with_reserved_name_can_still_update_profile(
+        self, user1: User, user1_client: APIClient
+    ) -> None:
+        bot = create_bot(bot_owner=user1, username="metac-legacy-bot")
+
+        response = user1_client.patch(
+            reverse("update-bot", args=[bot.id]),
+            {"username": "metac-legacy-bot", "occupation": "Forecaster"},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        bot.refresh_from_db()
+        assert bot.occupation == "Forecaster"
+
+
 def mock_spam_detection_and_email(
     mocker: Mock, spam_confidence: float
 ) -> tuple[Mock, Mock]:
