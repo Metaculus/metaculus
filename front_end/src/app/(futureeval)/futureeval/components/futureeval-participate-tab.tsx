@@ -416,7 +416,7 @@ const FutureEvalResourceCard: React.FC<ResourceCardProps> = ({
   return (
     <Link
       href={href}
-      aria-label={`${title} — open`}
+      aria-label={`${title}: open`}
       className={cn(
         "group block flex-1 rounded-[10px] no-underline",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-futureeval-primary-light dark:focus-visible:ring-futureeval-primary-dark"

@@ -530,7 +530,7 @@ const FutureEvalMethodologySections: React.FC = () => {
             push the frontier of forecasting performance), which lets us
             estimate when the best models will reach top human performance. The
             pro and community performance baselines are calculated using all
-            questions where both humans and bots made forecasts — from the first
+            questions where both humans and bots made forecasts, from the first
             forecast of our first AI model to today. These lines may move as new
             data is added to this running average.
           </p>
