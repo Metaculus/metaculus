@@ -577,6 +577,10 @@ class TestPostUpdate:
             {"group_of_questions": {"questions": ["not an object"]}},
             {"question": "not an object"},
             {"question": {"title": "Edited", "scaling": [1, 100]}},
+            {"question": {"title": "Edited", "scaling": []}},
+            {"question": {"title": "Edited", "scaling": ""}},
+            {"question": {"title": "Edited", "scaling": False}},
+            {"question": {"title": "Edited", "scaling": 0}},
         ],
     )
     def test_update__malformed_questions_payload(self, user1, user1_client, payload):
@@ -594,6 +598,47 @@ class TestPostUpdate:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         question.refresh_from_db()
         assert question.title != "Edited"
+
+    def test_update__non_object_body(self, user1, user1_client):
+        question = create_question(question_type=Question.QuestionType.BINARY)
+        post = factory_post(
+            author=user1,
+            question=question,
+            curation_status=Post.CurationStatus.DRAFT,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}), ["title"], format="json"
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.parametrize("payload", [{}, {"scaling": None}])
+    def test_update__keeps_bounds_without_scaling(self, user1, user1_client, payload):
+        question = create_question(
+            question_type=Question.QuestionType.NUMERIC,
+            range_min=1,
+            range_max=100,
+            zero_point=0,
+        )
+        post = factory_post(
+            author=user1,
+            question=question,
+            curation_status=Post.CurationStatus.DRAFT,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"question": {"title": "Edited", **payload}},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        question.refresh_from_db()
+        assert question.title == "Edited"
+        assert question.range_min == 1
+        assert question.range_max == 100
+        assert question.zero_point == 0
 
     def test_update__null_scaling(self, user1, user1_client):
         question = create_question(question_type=Question.QuestionType.BINARY)

@@ -297,6 +297,9 @@ def _convert_questions_scaling(data) -> None:
     Payloads of the wrong shape are left for the post serializer to reject.
     """
 
+    if not isinstance(data, dict):
+        return
+
     # TODO: move scaling handling
     qdatas = []
     qdata = data.get("question", None)
@@ -313,7 +316,11 @@ def _convert_questions_scaling(data) -> None:
         if not isinstance(qdata, dict):
             continue
 
-        scaling = qdata.pop("scaling", None) or {}
+        scaling = qdata.pop("scaling", None)
+        if scaling is None:
+            # Keep the stored bounds on partial updates
+            continue
+
         if not isinstance(scaling, dict):
             raise ValidationError({"scaling": ["Expected a dictionary of items."]})
 
