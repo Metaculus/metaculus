@@ -10,8 +10,10 @@ import {
   useState,
 } from "react";
 
+import { LogOut as logoutAction } from "@/app/(main)/accounts/actions";
 import { AuthContextType } from "@/types/auth";
 import { CurrentUser } from "@/types/users";
+import { clearDeferredConversions } from "@/utils/analytics";
 import { getPostHogIdentity } from "@/utils/posthog_identity";
 
 export const AuthContext = createContext<AuthContextType>({
@@ -65,3 +67,8 @@ const AuthProvider: FC<
 
 export default AuthProvider;
 export const useAuth = () => useContext(AuthContext);
+
+export function logOut() {
+  clearDeferredConversions();
+  return logoutAction();
+}

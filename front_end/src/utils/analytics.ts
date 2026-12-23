@@ -10,6 +10,7 @@ import {
 } from "@/types/question";
 import { CurrentUser } from "@/types/users";
 import {
+  clearConversion,
   deferConversion,
   trackDeferredConversion,
 } from "@/utils/deferred_conversions";
@@ -27,6 +28,12 @@ export function trackAccountSignup() {
 }
 
 const DEFERRED_SIGNUP_KEY = "deferredAccountSignup:v1";
+const DEFERRED_FORECASTS_KEY = "deferredFirstForecasts:v1";
+
+export function clearDeferredConversions() {
+  clearConversion(DEFERRED_SIGNUP_KEY);
+  clearConversion(DEFERRED_FORECASTS_KEY);
+}
 
 // Auth callback URLs carry one-time credentials, and the pixel reports the page
 // URL with each event, so the conversion is sent from the next page.
@@ -66,7 +73,6 @@ export function trackFirstTournamentForecasts(
   });
 }
 
-const DEFERRED_FORECASTS_KEY = "deferredFirstForecasts:v1";
 type DeferredForecasts = { projectIds: number[]; destination: string };
 
 // Auth callbacks don't know the project types, so the question page they

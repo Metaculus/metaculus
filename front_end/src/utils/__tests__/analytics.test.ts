@@ -1,8 +1,16 @@
-import { beforeEach, expect, it } from "bun:test";
+import { beforeEach, expect, it, spyOn } from "bun:test";
 
+import { Post } from "@/types/post";
 import { CurrentUser } from "@/types/users";
+import { safeSessionStorage } from "@/utils/core/storage";
 
-import { deferAccountSignup, trackDeferredAccountSignup } from "../analytics";
+import {
+  clearDeferredConversions,
+  deferAccountSignup,
+  deferFirstTournamentForecasts,
+  trackDeferredAccountSignup,
+  trackDeferredFirstTournamentForecasts,
+} from "../analytics";
 
 const callbackUrl = "/auth/email/?user_id=1&token=one-time-token";
 let pushedFrom: string[] = [];
@@ -42,6 +50,34 @@ it("sends account_signup once, only after leaving the callback URL", () => {
   expect(pushedFrom).toHaveLength(1);
   expect(pushedFrom[0]).not.toContain("token");
 });
+
+it.each(["sessionStorage", "memory"])(
+  "discards both conversions from %s on logout",
+  (storage) => {
+    const destination = "/questions/1/";
+    const projects = {
+      tournament: [{ id: 42, slug: "cup" }],
+    } as Post["projects"];
+    window.sessionStorage.setItem("unrelated", "keep");
+    const write =
+      storage === "memory"
+        ? spyOn(safeSessionStorage, "setItem").mockImplementation(() => {})
+        : null;
+    try {
+      deferAccountSignup();
+      deferFirstTournamentForecasts([42], destination);
+      clearDeferredConversions();
+
+      window.history.pushState(null, "", destination);
+      trackDeferredAccountSignup(userWith("google-oauth2"));
+      trackDeferredFirstTournamentForecasts(projects);
+      expect(window.dataLayer).toEqual([]);
+      expect(window.sessionStorage.getItem("unrelated")).toBe("keep");
+    } finally {
+      write?.mockRestore();
+    }
+  }
+);
 
 it("skips password signups, which are tracked on form submit", () => {
   deferAccountSignup();

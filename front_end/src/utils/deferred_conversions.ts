@@ -60,7 +60,7 @@ function readConversion<T>(key: string): T | null {
   return null;
 }
 
-function clearConversion(key: string) {
+export function clearConversion(key: string) {
   unsavedConversions.delete(key);
   safeSessionStorage.removeItem(key);
 }
