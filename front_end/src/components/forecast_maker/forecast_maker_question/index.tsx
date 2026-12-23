@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { FC, ReactNode } from "react";
 
+import ResolutionRangeNote from "@/components/forecast_maker/resolution/resolution_range_note";
 import { ContinuousQuestionTypes } from "@/constants/questions";
 import { PostWithForecasts } from "@/types/post";
 import {
@@ -122,6 +123,7 @@ const QuestionResolutionText = ({
         >
           {formattedResolution}
         </strong>
+        <ResolutionRangeNote question={question} />
       </p>
     </div>
   );

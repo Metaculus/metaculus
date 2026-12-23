@@ -1,13 +1,15 @@
-import type { Preview } from "@storybook/nextjs-vite";
+import { withThemeByClassName } from "@storybook/addon-themes";
+
 import "../src/app/globals.css";
 import "./styles.css";
-import { withThemeByClassName } from "@storybook/addon-themes";
-import React, { ComponentType, useEffect } from "react";
-import { getFontsString } from "../src/utils/fonts";
-import { ThemeProvider } from "next-themes";
+import type { Preview } from "@storybook/nextjs-vite";
 import { NextIntlClientProvider } from "next-intl";
-import useAppTheme from "../src/hooks/use_app_theme";
+import { ThemeProvider } from "next-themes";
+import React, { ComponentType, useEffect } from "react";
+
 import defaultMessages from "../messages/en.json";
+import useAppTheme from "../src/hooks/use_app_theme";
+import { getFontsString } from "../src/utils/fonts";
 
 const withAppTheme = (Story: ComponentType, context: any) => {
   const { setTheme } = useAppTheme();

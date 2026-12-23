@@ -48,6 +48,7 @@ import {
 } from "@/utils/questions/helpers";
 import { isQuestionPrePrediction } from "@/utils/questions/predictions";
 
+import useGracePeriodCountdown from "./use_grace_period_countdown";
 import {
   BINARY_FORECAST_PRECISION,
   BINARY_MAX_VALUE,
@@ -56,7 +57,6 @@ import {
 import ForecastChoiceOption, {
   ANIMATION_DURATION_MS,
 } from "../forecast_choice_option";
-import useGracePeriodCountdown from "./use_grace_period_countdown";
 import {
   buildDefaultForecastExpiration,
   ForecastExpirationModal,
@@ -407,7 +407,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
   );
 
   const rescaleForecasts = () => {
-    if (!forecastHasValues || !forecastsSum === null) return;
+    if (!forecastHasValues || forecastsSum === null) return;
 
     // Due to floating point arithmetic, the sum may be slightly off. We fix
     // this by adjusting the max prediction to guarantee the sum is 1.

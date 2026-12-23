@@ -1,10 +1,9 @@
 import "server-only";
-
 import { match } from "@formatjs/intl-localematcher";
-import Negotiator from "negotiator";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
+import Negotiator from "negotiator";
 
 import { CurrentUser } from "@/types/users";
 

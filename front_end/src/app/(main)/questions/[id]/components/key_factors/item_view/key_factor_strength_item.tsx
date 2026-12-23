@@ -16,12 +16,12 @@ import {
 import { sendAnalyticsEvent } from "@/utils/analytics";
 import cn from "@/utils/core/cn";
 
-import { KeyFactorImpactDirectionLabel } from "../item_creation/driver/impact_direction_label";
-import { convertNumericImpactToDirectionCategory } from "../utils";
 import MoreActionsButton from "./more_actions_button";
 import ThumbVoteButtons, { ThumbVoteSelection } from "./thumb_vote_buttons";
 import { useOptimisticVote } from "./use_optimistic_vote";
 import { ImpactOption } from "./use_vote_panel";
+import { KeyFactorImpactDirectionLabel } from "../item_creation/driver/impact_direction_label";
+import { convertNumericImpactToDirectionCategory } from "../utils";
 
 const IMPACT_SCORE_MAP: Record<ImpactOption, number> = {
   low: StrengthValues.LOW,
@@ -89,7 +89,7 @@ const KeyFactorStrengthItem: FC<Props> = ({
 
   const aggregatedData = aggregate?.aggregated_data ?? [];
   const serverUpCount = isDirection
-    ? aggregatedData.find((a) => a.score === upScore)?.count ?? 0
+    ? (aggregatedData.find((a) => a.score === upScore)?.count ?? 0)
     : aggregatedData
         .filter((a) => a.score > 0)
         .reduce((sum, a) => sum + a.count, 0);

@@ -3196,9 +3196,9 @@ export default function FAQ() {
                   </span>
                 </span>
               </span>
-              ​ ​ Los analistas pronosticarán o actualizarán sus previsiones
-              para modificar sustancialmente las previsiones comunitarias sobre
-              una cuestión que ya tiene
+              ​ ​ Los analistas pronosticarán o actualizarán sus previsiones para
+              modificar sustancialmente las previsiones comunitarias sobre una
+              cuestión que ya tiene
               <span role="math" tabIndex={-1} className="!whitespace-normal">
                 <span className="katex">
                   <span className="katex-html" aria-hidden="true">

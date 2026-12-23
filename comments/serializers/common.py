@@ -1,5 +1,6 @@
 from typing import Iterable
 
+from django.db.models import Q
 from django.db.models.query import QuerySet
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -226,8 +227,17 @@ class CommentWriteSerializer(serializers.ModelSerializer):
         if not value:
             return value
 
+        # Gated replies are first validated while signed out.
+        visible = Q(is_private=False)
+        user = self.context.get("user")
+        if user:
+            visible |= Q(author_id=user.id)
+
         parent = Comment.objects.filter(
-            pk=value, on_post__in=self.get_visible_posts()
+            visible,
+            pk=value,
+            on_post__in=self.get_visible_posts(),
+            is_soft_deleted=False,
         ).first()
 
         if not parent:

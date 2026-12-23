@@ -27,8 +27,8 @@ import {
   isQuestionPrePrediction,
 } from "@/utils/questions/predictions";
 
-import { AddKeyFactorsButton } from "../key_factors/add_button";
 import QuestionPredictButton from "./consumer_question_view/action_buttons/question_predict_button";
+import { AddKeyFactorsButton } from "../key_factors/add_button";
 
 const pillVariants = cva(
   "inline-flex items-center justify-center gap-2 rounded-full border text-sm font-medium leading-4 transition-colors text-blue-700 border-blue-400 bg-white dark:bg-gray-0-dark dark:border-blue-400-dark dark:text-blue-700-dark",

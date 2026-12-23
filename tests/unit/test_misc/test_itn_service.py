@@ -113,6 +113,7 @@ def test_assign_article_clusters_prefers_nearest_across_new_and_existing():
 def test_clear_old_itn_news_deletes_without_reading_text_or_embeddings(user1):
     old = _article([1, 0, 0], (2025, 4, 1))
     fresh = factory_itn_article(embedding_vector=[0, 1, 0], created_at=timezone.now())
+    factory_itn_article(created_at=timezone.now() + datetime.timedelta(days=365))
     PostArticle.objects.create(
         article=old, post=factory_post(author=user1), distance=0.1
     )
@@ -200,11 +201,12 @@ def test_sync_itn_news_fetches_from_api(mocker, settings):
 
 
 @freeze_time("2026-12-09 12:00:00")
-def test_sync_itn_news_caps_since_at_now(mocker, settings):
+def test_sync_itn_news_ignores_future_dated_articles(mocker, settings):
     settings.ITN_API_URL = "https://itn.test/itn-api"
-    factory_itn_article(
-        aid=1, created_at=datetime.datetime(2027, 5, 1, tzinfo=datetime.UTC)
-    )
+    for created_at in ((2026, 12, 7), (2027, 5, 1)):
+        factory_itn_article(
+            created_at=datetime.datetime(*created_at, tzinfo=datetime.UTC)
+        )
     get = mocker.patch(
         "misc.services.itn.requests.get",
         return_value=mocker.Mock(
@@ -214,4 +216,4 @@ def test_sync_itn_news_caps_since_at_now(mocker, settings):
 
     sync_itn_news()
 
-    assert get.call_args.kwargs["params"]["since"] == "2026-12-09T11:00:00Z"
+    assert get.call_args.kwargs["params"]["since"] == "2026-12-06T23:00:00Z"

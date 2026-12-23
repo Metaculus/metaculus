@@ -210,12 +210,12 @@ const CommentFeedContent: FC = () => {
       // Atomic merge against latest cache snapshot
       queryClient.setQueryData<Record<number, PostWithForecasts>>(
         postsStableKey,
-        (old) => ({ ...(old ?? {}), ...fetched })
+        (old) => ({ ...old, ...fetched })
       );
       return {
-        ...(queryClient.getQueryData<Record<number, PostWithForecasts>>(
+        ...queryClient.getQueryData<Record<number, PostWithForecasts>>(
           postsStableKey
-        ) ?? {}),
+        ),
       };
     },
     enabled: postIds.length > 0,
