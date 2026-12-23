@@ -29,6 +29,7 @@ from tests.unit.test_questions.factories import (
     create_question,
     factory_group_of_questions,
 )
+from tests.unit.test_users.factories import factory_user
 from users.models import User
 
 
@@ -1106,6 +1107,22 @@ def test_post_vote(user1, user1_client, user2_client, post_binary_public):
     assert make_vote(user1_client, -1) == -1
     assert make_vote(user2_client, -1) == -2
     assert make_vote(user2_client, 1) == 0
+
+
+@pytest.mark.parametrize("owned_by_author", [True, False])
+def test_post_vote__bot(
+    user1, post_binary_public, create_client_for_user, owned_by_author
+):
+    owner = post_binary_public.author if owned_by_author else factory_user()
+    bot = factory_user(is_bot=True, bot_owner=owner)
+    url = reverse("post-vote", kwargs={"pk": post_binary_public.pk})
+
+    response = create_client_for_user(bot).post(url, {"direction": 1}, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert not post_binary_public.votes.exists()
+    post_binary_public.refresh_from_db()
+    assert post_binary_public.vote_score == 0
 
 
 def test_post_vote__private(user1, user1_client, user2_client):
