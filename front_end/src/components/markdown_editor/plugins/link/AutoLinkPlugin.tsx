@@ -13,9 +13,14 @@ const URL_REGEX = new RegExp(
   "g"
 );
 
-// Covers up to 64 characters before the `@`; emailMatcher extends it to the full address.
-const EMAIL_REGEX =
-  /(?=.{1,64}@)(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".{1,62}"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))/;
+const EMAIL_CHAR = /[^<>()[\]\\.,;:\s@"]/;
+const EMAIL_DOMAIN =
+  /(\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,})/;
+
+// Unquoted emails match from the last character before the `@`; emailMatcher finds the start.
+const EMAIL_REGEX = new RegExp(
+  `(${EMAIL_CHAR.source}|".{1,62}")@(${EMAIL_DOMAIN.source})`
+);
 
 export const toUrl = (text: string) =>
   text.startsWith("http") ? text : `https://${text}`;
@@ -51,8 +56,6 @@ const urlMatcher: LinkMatcher = (text) => {
   const url = trimUrl(match[0]);
   return { index: match.index, text: url, url: toUrl(url), length: url.length };
 };
-
-const EMAIL_CHAR = /[^<>()[\]\\.,;:\s@"]/;
 
 const emailMatcher: LinkMatcher = (text) => {
   const match = EMAIL_REGEX.exec(text);
