@@ -4,35 +4,47 @@ import unicodedata
 from users.constants import ReservedTermMatch, reserved_username_terms
 
 SEPARATORS = re.compile(r"[._@+-]")
-# Cyrillic letters that render like Latin ones
-LOOKALIKE_LETTERS = str.maketrans("аеосіѕӏтмк", "aeocisltmk")
-LOOKALIKE_DIGITS = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t"}
-# Only between letters, so "metacu1us" folds but "radiant2" keeps its number
-DIGIT_BETWEEN_LETTERS = re.compile(r"(?<=[a-z])[013457](?=[a-z])")
+CAMEL_CASE_BOUNDARY = re.compile(r"(?<=[a-z])(?=[A-Z])")
+# Cyrillic, Greek and Armenian letters that render like Latin ones, and digits
+# used as letters. "l", "i" and "1" all fold to "i".
+LOOKALIKES = str.maketrans(
+    "аеосіѕӏтмкαεικμνοτυս013457l",
+    "aeocisitmkaeikmvotuuoieasti",
+)
 
 
 def canonicalize(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).casefold()
-    text = text.translate(LOOKALIKE_LETTERS)
-    text = DIGIT_BETWEEN_LETTERS.sub(
-        lambda match: LOOKALIKE_DIGITS[match.group()], text
-    )
-    # "l", "i" and "1" look alike, so treat them as one letter
-    return text.replace("l", "i")
+    return text.casefold().translate(LOOKALIKES)
+
+
+def canonical_words(text: str) -> set[str]:
+    words = set()
+
+    for word in SEPARATORS.split(text):
+        # An edge digit is either a letter ("radian7") or a number ("radiant2")
+        words.add(canonicalize(word))
+        words.add(canonicalize(word.strip("0123456789")))
+
+    return words
 
 
 def find_reserved_term(username: str) -> str | None:
+    username = unicodedata.normalize("NFKC", username)
     squashed = canonicalize(SEPARATORS.sub("", username))
-    words = {
-        canonicalize(word).strip("0123456789") for word in SEPARATORS.split(username)
-    }
+    words = canonical_words(CAMEL_CASE_BOUNDARY.sub("-", username))
+    separated_words = canonical_words(username)
 
     for term, match in reserved_username_terms.items():
         canonical_term = canonicalize(term)
 
-        if match == ReservedTermMatch.ANYWHERE and canonical_term in squashed:
-            return term
-        if match == ReservedTermMatch.WHOLE_WORD and canonical_term in words:
+        if (
+            (match == ReservedTermMatch.ANYWHERE and canonical_term in squashed)
+            or (match == ReservedTermMatch.WHOLE_WORD and canonical_term in words)
+            or (
+                match == ReservedTermMatch.SEPARATED_WORD
+                and canonical_term in separated_words
+            )
+        ):
             return term
 
     return None

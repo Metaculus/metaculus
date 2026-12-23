@@ -14,20 +14,26 @@ from users.services.reserved_usernames import find_reserved_term
         ("Meta-Culus", "metaculus"),
         ("metacu1us", "metaculus"),
         ("M3tacu1us-Fan", "metaculus"),
+        ("Metaculu5", "metaculus"),
         ("Меtaculus", "metaculus"),  # Cyrillic "М" and "е"
+        ("Μetacυlυs", "metaculus"),  # Greek "Μ" and "υ"
+        ("metacuӏus", "metaculus"),  # Cyrillic palochka for "l"
         ("Ｍｅｔａｃｕｌｕｓ", "metaculus"),  # full-width
         ("metac-gpt", "metac"),
         ("METAC-gpt-5", "metac"),
+        ("MetacGPT", "metac"),
         ("my-metac-bot", "metacbot"),
         ("metac", "metac"),
         ("metac2", "metac"),
-        ("m3tac_ai", "metac"),
+        ("m3tac1_ai", "metac"),
         ("MetacBot", "metacbot"),
         ("AutocastFan", "autocast"),
         ("auto.cast", "autocast"),
+        ("4utocast", "autocast"),
         ("radiant-ai", "radiant"),
         ("Radiant", "radiant"),
         ("Radiant2", "radiant"),
+        ("Radian7", "radiant"),
         ("rad1ant_bot", "radiant"),
         ("FutureEval_Bot", "futureeval"),
         ("future-eval-bot", "futureeval"),
@@ -42,6 +48,7 @@ def test_find_reserved_term_catches_product_names(username: str, term: str) -> N
     "username",
     [
         "metacognition_bot",
+        "MetaCognition",
         "metacritic",
         "Metacarpal",
         "irradiance",

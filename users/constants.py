@@ -21,9 +21,12 @@ forbidden_usernames = [
 class ReservedTermMatch(StrEnum):
     # Anywhere in the name, ignoring separators: "Meta-culus_fan"
     ANYWHERE = "anywhere"
-    # Only as a separate word between separators, for terms that are also part
-    # of ordinary words: "radiant-ai" but not "RadiantSun" or "irradiant"
+    # As a word between separators or camelCase humps: "metac-gpt" and
+    # "MetacGPT", but not "metacognition"
     WHOLE_WORD = "whole_word"
+    # Only as a word between separators, for ordinary English words:
+    # "radiant-ai", but not "RadiantSun" or "irradiant"
+    SEPARATED_WORD = "separated_word"
 
 
 # Metaculus product names that new usernames can't contain, so accounts aren't
@@ -36,7 +39,7 @@ reserved_username_terms = {
     "futureeval": ReservedTermMatch.ANYWHERE,
     "minibench": ReservedTermMatch.ANYWHERE,
     "metac": ReservedTermMatch.WHOLE_WORD,
-    "radiant": ReservedTermMatch.WHOLE_WORD,
+    "radiant": ReservedTermMatch.SEPARATED_WORD,
 }
 
 
