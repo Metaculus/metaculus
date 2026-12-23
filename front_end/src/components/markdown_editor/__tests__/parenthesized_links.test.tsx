@@ -282,6 +282,22 @@ describe("bare URLs in parentheses", () => {
   });
 });
 
+describe("bare emails", () => {
+  it.each([
+    [
+      "Contact first.last+tag@mail.example.com.",
+      ["first.last+tag@mail.example.com"],
+    ],
+    ["a@example.com, b@example.org", ["a@example.com", "b@example.org"]],
+    ['Contact "first last"@example.com', ['"first last"@example.com']],
+  ])("links the emails in %s", async (markdown, emails) => {
+    const { editor, links } = await renderRead(markdown);
+
+    expect(links.map(({ text }) => text)).toEqual(emails);
+    expect(editor.textContent).toBe(markdown);
+  });
+});
+
 describe("URLs after a rejected candidate", () => {
   it.each([
     [
