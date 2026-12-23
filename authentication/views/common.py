@@ -156,7 +156,7 @@ def signup_simplified_api_view(request):
         raise ValidationError("Simplified signup flow is not available")
 
     username = serializers.CharField().run_validation(request.data.get("username"))
-    validate_username(username)
+    username = validate_username(username)
 
     user = User.objects.create_user(
         username=username,
