@@ -36,7 +36,6 @@ brotli,MIT,https://pypi.org/project/Brotli/
 django-better-admin-arrayfield,MIT,https://pypi.org/project/django-better-admin-arrayfield/
 django-modeltranslation,BSD 3-Clause,https://pypi.org/project/django-modeltranslation/
 google-auth,Apache 2.0,https://pypi.org/project/google-auth/
-django-select2,MIT,https://pypi.org/project/django-select2/
 instructor,MIT,https://pypi.org/project/instructor/
 pytz,MIT,https://pypi.org/project/pytz/
 psycopg2,LGPL,https://pypi.org/project/psycopg2/
