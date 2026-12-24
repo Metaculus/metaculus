@@ -18,8 +18,9 @@ type OgRenderOptions = {
 // a CSS transform would magnify whole-pixel rounding.
 export const OG_POINT_SCALE_FACTOR = 64;
 
-export const OG_CACHE_CONTROL =
-  "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400";
+// Nothing purges these images when a question is deleted or made private, so
+// this is how long one can stay up afterwards.
+export const OG_CACHE_CONTROL = "public, max-age=0, s-maxage=900";
 
 /**
  * Satori + resvg, the pipeline behind next/og, used directly: next/og
