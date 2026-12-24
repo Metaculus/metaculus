@@ -80,6 +80,7 @@ export type CurrentUser = User & {
   follow_notify_milestone_step: number | null;
   follow_notify_on_status_change: boolean;
   api_forecasting_access: ApiForecastingAccess;
+  metadata?: { signup_details?: { method?: string } } | null;
 };
 
 export type CurrentBot = CurrentUser & {

@@ -1,5 +1,4 @@
 import "server-only";
-
 import type { ReactNode } from "react";
 import satori from "satori";
 

@@ -165,7 +165,6 @@ class QuestionWriteSerializer(serializers.ModelSerializer):
             "description",
             "type",
             "possibilities",
-            "resolution",
             "include_bots_in_aggregates",
             "default_score_type",
             "default_aggregation_method",
@@ -438,15 +437,15 @@ class MyForecastSerializer(serializers.ModelSerializer):
             return forecast.continuous_cdf
 
     def get_interval_lower_bounds(self, forecast: Forecast) -> list[float] | None:
-        if forecast.continuous_cdf is not None:
+        if forecast.continuous_cdf:
             return percent_point_function(forecast.continuous_cdf, [25])
 
     def get_centers(self, forecast: Forecast) -> list[float] | None:
-        if forecast.continuous_cdf is not None:
+        if forecast.continuous_cdf:
             return percent_point_function(forecast.continuous_cdf, [50])
 
     def get_interval_upper_bounds(self, forecast: Forecast) -> list[float] | None:
-        if forecast.continuous_cdf is not None:
+        if forecast.continuous_cdf:
             return percent_point_function(forecast.continuous_cdf, [75])
 
 
@@ -460,6 +459,7 @@ class ForecastWriteSerializer(serializers.ModelSerializer):
     continuous_cdf = serializers.ListField(
         child=serializers.FloatField(),
         allow_null=True,
+        allow_empty=False,
         required=False,
     )
     percentiles = serializers.JSONField(allow_null=True, required=False)
@@ -538,7 +538,7 @@ class ForecastWriteSerializer(serializers.ModelSerializer):
         return values
 
     def continuous_validation(self, continuous_cdf, question: Question):
-        if continuous_cdf is None:
+        if continuous_cdf is None or len(continuous_cdf) == 0:
             raise serializers.ValidationError(
                 "continuous_cdf is required for continuous questions"
             )

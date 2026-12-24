@@ -140,6 +140,40 @@ def check_can_act_on_comment(comment: Comment, user: User):
         raise PermissionDenied("This comment has been deleted.")
 
 
+def check_can_vote_on_comment(comment: Comment, user: User):
+    """
+    Comment votes feed comment scores, Top Comments and Comments medals.
+    Bots are free extra accounts, so they don't vote (the UI hides the voter
+    for them too).
+    """
+
+    if comment.author_id == user.id:
+        raise ValidationError("You can not vote your own comment.")
+
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on comments.")
+
+
+def check_can_vote_on_key_factor(user: User):
+    """
+    Key factor votes feed Top Comments and the key factor order on the question
+    page. Authors may vote on their own key factors, but bots don't vote, the
+    same as on comments (the UI hides the voters for them too).
+    """
+
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on key factors.")
+
+
+def check_can_toggle_cmm(comment: Comment, user: User):
+    if comment.author_id == user.id or (
+        user.is_bot and user.bot_owner_id == comment.author_id
+    ):
+        raise ValidationError(
+            "You can not mark your own comment as changing your mind."
+        )
+
+
 def create_comment(
     user: User,
     on_post: Post = None,

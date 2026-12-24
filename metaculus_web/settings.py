@@ -82,7 +82,6 @@ INSTALLED_APPS = [
     "comments",
     "notifications",
     "fab_management",
-    "django_select2",
     "coherence",
 ]
 

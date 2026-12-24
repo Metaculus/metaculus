@@ -76,6 +76,8 @@ class TestPostCreate:
             == response.data["question"]["scheduled_resolve_time"]
         )
         assert response.data["scheduled_close_time"] == "2024-05-01T00:00:00Z"
+        # Resolving goes through the dedicated endpoint only
+        assert response.data["question"]["resolution"] is None
         assert (
             response.data["question"]["scheduled_close_time"] == "2024-05-01T00:00:00Z"
         )
@@ -407,6 +409,93 @@ class TestPostUpdate:
         # Ensure default project
         assert post.default_project == get_site_main_project()
 
+    def test_approved_post_cannot_move_to_project_user_only_views(
+        self, user1, user1_client
+    ):
+        own_project = factory_project(
+            type=Project.ProjectTypes.COMMUNITY,
+            override_permissions={user1.id: ObjectPermission.ADMIN},
+        )
+        tournament = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+        post = factory_post(
+            author=user1,
+            default_project=own_project,
+            curation_status=Post.CurationStatus.APPROVED,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": tournament.pk},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        post.refresh_from_db()
+        assert post.default_project == own_project
+
+    def test_approved_post_moves_to_project_user_curates(self, user1, user1_client):
+        own_project = factory_project(
+            type=Project.ProjectTypes.COMMUNITY,
+            override_permissions={user1.id: ObjectPermission.ADMIN},
+        )
+        tournament = factory_project(
+            type=Project.ProjectTypes.TOURNAMENT,
+            override_permissions={user1.id: ObjectPermission.CURATOR},
+        )
+        post = factory_post(
+            author=user1,
+            default_project=own_project,
+            curation_status=Post.CurationStatus.APPROVED,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": tournament.pk},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        post.refresh_from_db()
+        assert post.default_project == tournament
+
+    def test_draft_moves_to_project_user_only_views(self, user1, user1_client):
+        tournament = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+        post = factory_post(
+            author=user1,
+            default_project=get_site_main_project(),
+            curation_status=Post.CurationStatus.DRAFT,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": tournament.pk},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        post.refresh_from_db()
+        assert post.default_project == tournament
+        assert post.curation_status == Post.CurationStatus.DRAFT
+
+    def test_approved_post_keeps_its_project_on_edit(self, user1, user1_client):
+        own_project = factory_project(
+            type=Project.ProjectTypes.COMMUNITY,
+            override_permissions={user1.id: ObjectPermission.ADMIN},
+        )
+        post = factory_post(
+            author=user1,
+            default_project=own_project,
+            curation_status=Post.CurationStatus.APPROVED,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": own_project.pk, "title": "Edited"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
     def test_approved_subquestion_without_dates(self, user_admin_client):
         now = timezone.now()
         dates = {
@@ -438,6 +527,25 @@ class TestPostUpdate:
             'Approved question "New" is missing: open time'
         ]
         assert post.group_of_questions.questions.count() == 1
+
+    def test_update_does_not_set_resolution(self, user1, user1_client):
+        question = create_question(question_type=Question.QuestionType.BINARY)
+        post = factory_post(
+            author=user1,
+            question=question,
+            curation_status=Post.CurationStatus.DRAFT,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"question": {"title": "Edited", "resolution": "yes"}},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        question.refresh_from_db()
+        assert question.title == "Edited"
+        assert question.resolution is None
 
 
 def test_posts_list(anon_client):

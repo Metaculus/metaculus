@@ -24,7 +24,7 @@ const ForecastAvailabilityChartOverflow: FC<Props> = ({
     return null;
   }
 
-  if (!!forecastAvailability?.cpRevealsOn) {
+  if (forecastAvailability?.cpRevealsOn) {
     return (
       <ChartOverflowContainer
         className={className}

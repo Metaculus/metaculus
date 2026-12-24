@@ -1,6 +1,7 @@
 import logging
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone as dt_timezone
+from itertools import chain
 from typing import cast, Iterable, Literal
 
 import sentry_sdk
@@ -9,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import (
     BigIntegerField,
     Count,
+    Exists,
     F,
     Func,
     OuterRef,
@@ -27,6 +29,7 @@ from posts.services.subscriptions import (
     create_subscription,
 )
 from posts.tasks import run_on_post_forecast
+from projects.models import Project
 from projects.permissions import ObjectPermission
 from questions.services.exceptions import ForecastUnavailableError
 from questions.services.multiple_choice_handlers import get_all_options_from_history
@@ -697,6 +700,43 @@ def rebuild_question_aggregations(question: Question):
     # This can run in a web process, so the worker checks the kill switch
     transaction.on_commit(
         lambda: queue_shadow_aggregations(question.id, check_enabled=False)
+    )
+
+
+def get_projects_without_forecasts(user: User, question_ids: list[int]) -> list[int]:
+    """
+    IDs of the questions' tournaments, question series, indexes and communities
+    where the user has never forecasted. Always empty for bots.
+    """
+    if user.is_bot:
+        return []
+
+    project_ids = set(
+        chain.from_iterable(
+            Question.objects.filter(pk__in=question_ids).values_list(
+                "post__default_project_id", "post__projects"
+            )
+        )
+    )
+    forecasted = PostUserSnapshot.objects.filter(
+        user=user, last_forecast_date__isnull=False
+    )
+
+    return list(
+        Project.objects.filter_permission(user=user)
+        .filter(
+            # An OR here would scan every post the user has forecasted
+            ~Exists(forecasted.filter(post__default_project=OuterRef("pk"))),
+            ~Exists(forecasted.filter(post__projects=OuterRef("pk"))),
+            pk__in=project_ids,
+            type__in=(
+                Project.ProjectTypes.COMMUNITY,
+                Project.ProjectTypes.TOURNAMENT,
+                Project.ProjectTypes.QUESTION_SERIES,
+                Project.ProjectTypes.INDEX,
+            ),
+        )
+        .values_list("pk", flat=True)
     )
 
 

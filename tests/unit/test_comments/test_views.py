@@ -308,6 +308,45 @@ def test_upvote_own_comment(user1, user2, user2_client, user1_client):
     assert response.status_code == 200
 
 
+@pytest.mark.parametrize("owned_by_author", [True, False])
+def test_bots_cannot_vote_on_comments(
+    owned_by_author, user1, user2, create_client_for_user
+):
+    post = factory_post(author=user2)
+    comment = factory_comment(author=user1, on_post=post)
+    bot = factory_user(is_bot=True, bot_owner=user1 if owned_by_author else user2)
+
+    response = create_client_for_user(bot).post(
+        reverse("comment-vote", kwargs={"pk": comment.pk}), {"vote": 1}, format="json"
+    )
+
+    assert response.status_code == 400
+    comment.refresh_from_db()
+    assert comment.vote_score == 0
+
+
+def test_toggle_cmm_rejects_author_and_their_bots(
+    user1, user2, user1_client, user2_client, create_client_for_user
+):
+    post = factory_post(author=user2)
+    comment = factory_comment(author=user1, on_post=post)
+    url = reverse("comment-toggle-cmm", kwargs={"pk": comment.pk})
+    own_bot = factory_user(is_bot=True, bot_owner=user1)
+    other_bot = factory_user(is_bot=True, bot_owner=user2)
+
+    for client in (user1_client, create_client_for_user(own_bot)):
+        assert client.post(url, {"enabled": True}, format="json").status_code == 400
+
+    comment.refresh_from_db()
+    assert comment.cmm_count == 0
+
+    for client in (user2_client, create_client_for_user(other_bot)):
+        assert client.post(url, {"enabled": True}, format="json").status_code == 200
+
+    comment.refresh_from_db()
+    assert comment.cmm_count == 2
+
+
 class TestCommentTogglePin:
     def test_project_admin_pins_public_comment(self, user1, user2, user2_client):
         project = factory_project(override_permissions={user2.id: "admin"})
@@ -850,6 +889,25 @@ class TestKeyFactorVoting:
         response = user1_client.post(url, data={"vote": 5}, format="json")
         assert response.status_code == 200
         assert response.data["count"] == 2
+
+    @pytest.mark.parametrize("owned_by_author", [True, False])
+    def test_bots_cannot_vote(
+        self, owned_by_author, user1, user2, post, create_client_for_user
+    ):
+        comment = factory_comment(author=user1, on_post=post)
+        kf = factory_key_factor(
+            comment=comment, driver=KeyFactorDriver.objects.create(text="Driver")
+        )
+        bot = factory_user(is_bot=True, bot_owner=user1 if owned_by_author else user2)
+
+        response = create_client_for_user(bot).post(
+            reverse("key-factor-vote", kwargs={"pk": kf.pk}),
+            data={"vote": 5},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert not KeyFactorVote.objects.filter(key_factor=kf).exists()
 
     def test_vote_news(self, user1, post, user2_client, user1_client):
         comment = factory_comment(author=user1, on_post=post)

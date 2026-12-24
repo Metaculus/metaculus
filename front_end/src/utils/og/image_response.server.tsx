@@ -1,5 +1,4 @@
 import "server-only";
-
 import { renderAsync } from "@resvg/resvg-js";
 import type { ReactElement } from "react";
 import satori from "satori";

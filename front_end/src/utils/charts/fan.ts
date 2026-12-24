@@ -538,7 +538,7 @@ export function getEmbedFanLegendItems(
     const raw =
       o?.resolved && typeof o.resolvedValue === "number"
         ? o.resolvedValue
-        : o?.communityQuartiles?.median ?? null;
+        : (o?.communityQuartiles?.median ?? null);
     const valueText =
       typeof raw === "number" && Number.isFinite(raw) ? tickFormat(raw) : "—";
     return { name, valueText };
@@ -626,11 +626,11 @@ function getFanOptionsFromContinuousGroup(
     .map(({ name, communityCdf, resolved, question, userCdf }) => ({
       name,
       communityQuartiles: communityCdf.length
-        ? computeQuartilesFromCDF(communityCdf) ?? null
+        ? (computeQuartilesFromCDF(communityCdf) ?? null)
         : null,
       communityBounds: getCdfBounds(communityCdf) ?? null,
       userQuartiles: userCdf?.length ? computeQuartilesFromCDF(userCdf) : null,
-      userBounds: userCdf ? getCdfBounds(userCdf) ?? null : null,
+      userBounds: userCdf ? (getCdfBounds(userCdf) ?? null) : null,
       resolved,
       question,
     }));
@@ -650,7 +650,7 @@ function getFanOptionsFromBinaryGroup(
 
     return {
       name: q.label,
-      communityQuartiles: !!aggregation
+      communityQuartiles: aggregation
         ? {
             median: aggregation.centers?.[0] ?? 0,
             lower25: aggregation.interval_lower_bounds?.[0] ?? 0,

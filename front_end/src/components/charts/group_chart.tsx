@@ -54,7 +54,6 @@ import {
 } from "@/utils/charts/axis";
 import { buildGroupChartData } from "@/utils/charts/group";
 
-import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 import ChartContainer from "./primitives/chart_container";
 import ChartCursorLabel from "./primitives/chart_cursor_label";
 import GroupResolutionPoint from "./primitives/group_resolution_point";
@@ -62,6 +61,7 @@ import ResolutionDiamond from "./primitives/resolution_diamond";
 import { renderGroupTimelineMarkers } from "./primitives/timeline_markers/group_timeline_markers_overlay";
 import { GroupTimelineMarker } from "./primitives/timeline_markers/types";
 import XTickLabel from "./primitives/x_tick_label";
+import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 
 type Props = {
   timestamps: number[];
@@ -349,7 +349,7 @@ const GroupChart: FC<Props> = ({
     if (!prevWidth && chartWidth && onChartReady) {
       onChartReady();
       if (onCursorChange) {
-        onCursorChange(Number(xDomain[1]) ?? 0, xScale.tickFormat);
+        onCursorChange(Number(xDomain[1]), xScale.tickFormat);
       }
     }
   }, [onChartReady, prevWidth, chartWidth, onCursorChange, xDomain, xScale]);
@@ -375,7 +375,8 @@ const GroupChart: FC<Props> = ({
                 ? isClosed
                   ? ""
                   : t("now")
-                : xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x);
+                : (xScale.cursorFormat?.(datum.x) ??
+                    xScale.tickFormat(datum.x));
             }
           : undefined
       }
@@ -744,7 +745,7 @@ const GroupChart: FC<Props> = ({
                     if (isNil(lastY)) return null; // skip marker if last CP value is null — avoids fake dot on baseline
                     const point = {
                       x: isClosed
-                        ? line?.at(-1)?.x ?? Number(xDomain[1])
+                        ? (line?.at(-1)?.x ?? Number(xDomain[1]))
                         : Number(xDomain[1]),
                       y: lastY,
                     };
@@ -776,7 +777,7 @@ const GroupChart: FC<Props> = ({
                     ? null
                     : {
                         x: isClosed
-                          ? line?.at(-1)?.x ?? Number(xDomain[1])
+                          ? (line?.at(-1)?.x ?? Number(xDomain[1]))
                           : Number(xDomain[1]),
                         y: lastY,
                       };

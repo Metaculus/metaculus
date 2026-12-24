@@ -300,7 +300,7 @@ export function buildGroupChartData({
         if (isFinite(Number(resolution))) {
           const yPos = scaling
             ? unscaleNominalLocation(Number(resolution), scaling)
-            : Number(resolution) ?? 0;
+            : Number(resolution);
           // continuous group case
           item.resolutionPoint = {
             x: resolveTime,

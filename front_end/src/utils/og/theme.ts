@@ -15,8 +15,8 @@ export function parseOgTheme(
 export function themeColor(color: ThemedColor, theme: OgTheme): string {
   const value =
     theme === "dark"
-      ? color.dark ?? color.DEFAULT
-      : color.DEFAULT ?? color.dark;
+      ? (color.dark ?? color.DEFAULT)
+      : (color.DEFAULT ?? color.dark);
   return value ?? "transparent";
 }
 

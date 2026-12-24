@@ -10,10 +10,7 @@ import React, {
   useState,
 } from "react";
 
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import ForecastMakerConditionalResolutionMessage from "@/components/forecast_maker/forecast_maker_conditional/forecast_maker_conditional_resolution_message";
 import ForecastPredictionMessage from "@/components/forecast_maker/prediction_message";
 import Button from "@/components/ui/button";
@@ -28,6 +25,7 @@ import { sendConditionalPredictEvent } from "@/utils/analytics";
 import cn from "@/utils/core/cn";
 import { isForecastActive } from "@/utils/forecasts/helpers";
 import { extractPrevBinaryForecastValue } from "@/utils/forecasts/initial_values";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import { isQuestionPrePrediction } from "@/utils/questions/predictions";
 
 import BinarySlider, { BINARY_FORECAST_PRECISION } from "../binary_slider";
@@ -207,7 +205,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       (option) => option.id !== activeTableOption
     );
 
-    if (!!inactiveOption?.value) {
+    if (inactiveOption?.value) {
       // Copy forecast from inactive option if there is a prediction
       return {
         label: t("copyFromBranch", {
@@ -218,7 +216,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
       };
     }
 
-    if (!!condition_child.my_forecasts?.latest) {
+    if (condition_child.my_forecasts?.latest) {
       // Copy forecast from child question if there is a prediction
       return {
         label: "Copy from Child",
@@ -320,8 +318,8 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
     }
 
     setIsSubmitting(true);
-    const response = await createForecasts(
-      postId,
+    const response = await submitForecasts(
+      { id: postId, projects },
       questionsToSubmit.map((q) => {
         // Okay to disable no-non-null-assertion rule, as value is checked in questionsToSubmit definition
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -453,7 +451,7 @@ const ForecastMakerConditionalBinary: FC<Props> = ({
                 >
                   {copyForecastButton?.label ?? "Copy from Child"}
                 </Button>
-                {!!isPickerDirty ? (
+                {isPickerDirty ? (
                   <Button
                     variant="secondary"
                     type="reset"

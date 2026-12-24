@@ -133,12 +133,12 @@ class PostsApi extends ApiService {
     fetchParams?: PostFetchParams
   ): Promise<CountlessPaginatedPayload<PostWithForecasts>> {
     const queryParams = encodeQueryParams({
-      ...(params ?? {}),
+      ...params,
       with_cp: true,
       include_descriptions: false,
       include_cp_history: true,
       include_movements: true,
-      ...(fetchParams ?? {}),
+      ...fetchParams,
     });
 
     return await this.get<CountlessPaginatedPayload<PostWithForecasts>>(
@@ -151,7 +151,7 @@ class PostsApi extends ApiService {
     options?: FetchOptions
   ): Promise<CountlessPaginatedPayload<PostWithForecasts>> {
     const queryParams = encodeQueryParams({
-      ...(params ?? {}),
+      ...params,
       with_cp: true,
     });
 
@@ -166,7 +166,7 @@ class PostsApi extends ApiService {
     params?: PostsParams
   ): Promise<CountlessPaginatedPayload<PostWithForecasts>> {
     const queryParams = encodeQueryParams({
-      ...(params ?? {}),
+      ...params,
       with_cp: false,
     });
 
@@ -187,7 +187,7 @@ class PostsApi extends ApiService {
     params?: PostsParams
   ): Promise<CountlessPaginatedPayload<PostWithForecasts>> {
     const queryParams = encodeQueryParams({
-      ...(params ?? {}),
+      ...params,
       with_cp: true,
       include_descriptions: false,
       include_cp_history: true,

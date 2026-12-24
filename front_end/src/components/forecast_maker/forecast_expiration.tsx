@@ -31,9 +31,9 @@ import {
 } from "@/utils/formatters/date";
 import { isQuestionPrePrediction } from "@/utils/questions/predictions";
 
+import { ContinuousGroupOption } from "./continuous_group_accordion/group_forecast_accordion";
 import BaseModal from "../base_modal";
 import Button from "../ui/button";
-import { ContinuousGroupOption } from "./continuous_group_accordion/group_forecast_accordion";
 
 interface ForecastExpirationModalProps {
   isOpen: boolean;

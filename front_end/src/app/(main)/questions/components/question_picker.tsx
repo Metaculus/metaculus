@@ -75,7 +75,7 @@ const QuestionPicker: FC<Props> = ({
 
   const handleSearch = useDebouncedCallback(async (filters: PostsParams) => {
     try {
-      if (!!filters.search) {
+      if (filters.search) {
         setIsLoading(true);
         const allowedQuestionTypes = new Set(filters.forecast_type ?? []);
         const isAllowedQuestionType = (questionType?: QuestionType) =>

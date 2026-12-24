@@ -55,8 +55,8 @@ import ChartContainer from "./primitives/chart_container";
 import ChartCursorLabel from "./primitives/chart_cursor_label";
 import SvgWrapper from "./primitives/svg_wrapper";
 import XTickLabel from "./primitives/x_tick_label";
-import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 import YTickLabel from "./primitives/y_tick_label";
+import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 
 type Props = {
   timestamps: number[];
@@ -216,7 +216,7 @@ const MultipleChoiceChart: FC<Props> = ({
             ? isClosed
               ? ""
               : t("now")
-            : xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x);
+            : (xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x));
         }
       }}
       cursorComponent={

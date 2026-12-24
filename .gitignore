@@ -154,6 +154,7 @@ node_modules/
 *.DS_Store
 analytics/*.png
 .vscode
+.zed
 *.swp
 *.swo
 

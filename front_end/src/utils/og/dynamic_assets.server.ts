@@ -1,5 +1,4 @@
 import "server-only";
-
 import { logError } from "@/utils/core/errors";
 
 // Satori asks for these when text has glyphs the bundled fonts lack. Same

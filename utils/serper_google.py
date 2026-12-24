@@ -1,10 +1,14 @@
+import asyncio
 import re
 from logging import getLogger
 
-import aiohttp
 from django.conf import settings
 
+from utils.http import get_async_http_client
+
 logger = getLogger(__name__)
+
+SERPER_TIMEOUT_S = 5
 
 DEFAULT_GOOGLE_SCORES_FROM = 0.87
 DEFAULT_GOOGLE_SCORES_TO = 0.9
@@ -45,17 +49,16 @@ async def _get_serper_results(
     max_pages: int,
 ) -> list[dict]:
     results: list[dict] = []
-    timeout = aiohttp.ClientTimeout(total=5)
 
     for _ in range(max_pages):
-        url = "https://google.serper.dev/search"
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.post(
-                url,
-                headers={
-                    "X-API-KEY": settings.SERPER_API_KEY,
-                    "Content-Type": "application/json",
-                },
+        # httpx timeouts are per operation; this caps the whole request
+        async with (
+            asyncio.timeout(SERPER_TIMEOUT_S),
+            get_async_http_client(SERPER_TIMEOUT_S) as client,
+        ):
+            response = await client.post(
+                "https://google.serper.dev/search",
+                headers={"X-API-KEY": settings.SERPER_API_KEY},
                 json={
                     "q": f"site:metaculus.com {search_query}",
                     "gl": "us",
@@ -64,8 +67,8 @@ async def _get_serper_results(
                     # 1-10 costs 1 credit, 11-100 costs 2 credits
                     "num": 10,
                 },
-            ) as response:
-                response_json = await response.json()
+            )
+            response_json = response.json()
         if not response_json["organic"]:
             break
         results += response_json["organic"]

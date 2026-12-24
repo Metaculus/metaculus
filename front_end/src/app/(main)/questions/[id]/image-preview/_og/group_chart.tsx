@@ -94,12 +94,12 @@ export function buildGroupPlot({
     ? getContinuousGroupScaling(questions)
     : undefined;
   const yLabel = isContinuousGroup
-    ? getCommonUnit(
+    ? (getCommonUnit(
         questions.map((q) => ({
           unit: q.unit,
           scaling: q.scaling ? { unit: q.unit } : null,
         }))
-      ) ?? undefined
+      ) ?? undefined)
     : undefined;
   const columnWidth = (width - MC_TILE_GAP) / 2;
 

@@ -30,7 +30,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
     return {
       title: postData.title,
-      description: !!parsedDescription ? parsedDescription : defaultDescription,
+      description: parsedDescription ? parsedDescription : defaultDescription,
     };
   }
   const questionTitle = getPostTitle(postData);

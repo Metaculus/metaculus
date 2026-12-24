@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import { FC, useEffect, useState } from "react";
 
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
+
 type DitheringProps = {
   colorFront: string;
   speed: number;
@@ -10,23 +12,25 @@ type DitheringProps = {
 
 const DitheringShader = dynamic(
   () =>
-    import("@paper-design/shaders-react").then((mod) => {
-      const { Dithering } = mod;
-      const Wrapper: FC<DitheringProps> = ({ colorFront, speed }) => (
-        <Dithering
-          shape="sphere"
-          type="4x4"
-          colorBack="#283c52"
-          colorFront={colorFront}
-          speed={speed}
-          size={3}
-          scale={1.2}
-          style={{ width: "100%", height: "100%" }}
-        />
-      );
-      Wrapper.displayName = "DitheringWrapper";
-      return Wrapper;
-    }),
+    import("@paper-design/shaders-react")
+      .then((mod) => {
+        const { Dithering } = mod;
+        const Wrapper: FC<DitheringProps> = ({ colorFront, speed }) => (
+          <Dithering
+            shape="sphere"
+            type="4x4"
+            colorBack="#283c52"
+            colorFront={colorFront}
+            speed={speed}
+            size={3}
+            scale={1.2}
+            style={{ width: "100%", height: "100%" }}
+          />
+        );
+        Wrapper.displayName = "DitheringWrapper";
+        return Wrapper;
+      })
+      .catch(keepPageOnMissingChunk),
   { ssr: false }
 );
 

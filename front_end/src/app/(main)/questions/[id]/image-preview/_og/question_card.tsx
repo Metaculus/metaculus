@@ -1,5 +1,4 @@
 import "server-only";
-
 import { isNil, uniq } from "lodash";
 import type { ReactElement, ReactNode } from "react";
 
@@ -383,7 +382,7 @@ async function buildMultipleChoicePlot({
   );
   const first = choiceItems[0];
   const timestamps = availability.cpRevealsOn
-    ? first?.userTimestamps ?? []
+    ? (first?.userTimestamps ?? [])
     : uniq([
         ...(first?.aggregationTimestamps ?? []),
         ...(first?.userTimestamps ?? []),

@@ -542,11 +542,11 @@ function getValueChip({
   const hasResolution = !!resolutionText && !isCursorActive;
   const text = hasResolution
     ? String(resolutionText)
-    : getPredictionDisplayValue(point.y as number, {
+    : (getPredictionDisplayValue(point.y as number, {
         questionType: question.type,
         scaling: question.scaling,
         actual_resolve_time: question.actual_resolve_time ?? null,
-      }).split("\n")[0] ?? "";
+      }).split("\n")[0] ?? "");
   const rectWidth =
     fallbackBoldTextWidth(text, CHIP_FONT_SIZE, CHIP_LETTER_SPACING_EM) +
     CHIP_TEXT_PADDING;

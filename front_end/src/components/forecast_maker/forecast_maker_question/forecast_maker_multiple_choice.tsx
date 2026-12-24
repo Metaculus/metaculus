@@ -13,10 +13,7 @@ import {
   useState,
 } from "react";
 
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import Button from "@/components/ui/button";
 import { FormError } from "@/components/ui/form_field";
 import LoadingIndicator from "@/components/ui/loading_indicator";
@@ -42,12 +39,14 @@ import {
   isForecastActive,
   isOpenQuestionPredicted,
 } from "@/utils/forecasts/helpers";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import {
   getAllOptionsHistory,
   getUpcomingOptions,
 } from "@/utils/questions/helpers";
 import { isQuestionPrePrediction } from "@/utils/questions/predictions";
 
+import useGracePeriodCountdown from "./use_grace_period_countdown";
 import {
   BINARY_FORECAST_PRECISION,
   BINARY_MAX_VALUE,
@@ -56,7 +55,6 @@ import {
 import ForecastChoiceOption, {
   ANIMATION_DURATION_MS,
 } from "../forecast_choice_option";
-import useGracePeriodCountdown from "./use_grace_period_countdown";
 import {
   buildDefaultForecastExpiration,
   ForecastExpirationModal,
@@ -407,7 +405,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
   );
 
   const rescaleForecasts = () => {
-    if (!forecastHasValues || !forecastsSum === null) return;
+    if (!forecastHasValues || forecastsSum === null) return;
 
     // Due to floating point arithmetic, the sum may be slightly off. We fix
     // this by adjusting the max prediction to guarantee the sum is 1.
@@ -504,7 +502,7 @@ const ForecastMakerMultipleChoice: FC<Props> = ({
       if (!payload) return;
 
       sendPredictEvent(post, question, hideCP);
-      const response = await createForecasts(post.id, payload);
+      const response = await submitForecasts(post, payload);
       setIsDirty(false);
       if (response && "errors" in response && !!response.errors) {
         setSubmitError(response.errors);
