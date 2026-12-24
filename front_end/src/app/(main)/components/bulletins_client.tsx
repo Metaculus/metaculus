@@ -58,14 +58,7 @@ const BulletinsClient: FC<Props> = ({
     queryKey: BULLETINS_QUERY_KEY,
     initialData: initialBulletins,
     staleTime: BULLETINS_STALE_TIME,
-    queryFn: async () => {
-      try {
-        return await ClientMiscApi.getBulletins();
-      } catch (error) {
-        logError(error);
-        throw error;
-      }
-    },
+    queryFn: () => ClientMiscApi.getBulletins(),
   });
 
   useEffect(() => {
