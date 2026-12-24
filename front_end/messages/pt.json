@@ -2713,5 +2713,6 @@
   "resolutionRangeInfoLabel": "Pontuado como um intervalo",
   "outdatedPageTitle": "Esta página pode estar desatualizada",
   "outdatedPageMessage": "Atualize a página para tentar novamente. Os rascunhos de comentários e publicações estão salvos, mas as previsões não enviadas e outras alterações não salvas serão perdidas.",
-  "refresh": "Atualizar"
+  "refresh": "Atualizar",
+  "viewPostOnX": "Ver esta publicação no X"
 }

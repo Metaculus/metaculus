@@ -2712,5 +2712,6 @@
   "resolutionRangeInfoLabel": "按區間評分",
   "outdatedPageTitle": "此頁面可能已過期",
   "outdatedPageMessage": "請重新整理頁面後再試一次。評論和帖子的草稿已儲存，但未提交的預測和其他未儲存的變更將會遺失。",
-  "refresh": "重新整理"
+  "refresh": "重新整理",
+  "viewPostOnX": "在 X 上查看此貼文"
 }

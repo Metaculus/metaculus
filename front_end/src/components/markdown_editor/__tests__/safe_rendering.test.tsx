@@ -1,5 +1,6 @@
 import { $insertDataTransferForRichText } from "@lexical/clipboard";
 import { GenericHTMLNode, MDXEditorMethods } from "@mdxeditor/editor";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import {
   afterEach,
@@ -63,15 +64,17 @@ async function renderEditor({
   const ref = createRef<MDXEditorMethods>();
   await act(async () => {
     render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <InitializedMarkdownEditor
-          forwardedRef={ref}
-          markdown={markdown}
-          mode={mode}
-          withTwitterPreview
-          withUgcLinks
-        />
-      </NextIntlClientProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <InitializedMarkdownEditor
+            forwardedRef={ref}
+            markdown={markdown}
+            mode={mode}
+            withTwitterPreview
+            withUgcLinks
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
     );
   });
   return { editor: screen.getByLabelText("editable markdown"), ref };
@@ -343,7 +346,7 @@ describe("safe rendering in the real editor", () => {
 
       expect(mockGetPost.mock.calls.map(([id]) => id)).toEqual([456, 789]);
       expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
-        "/tweet/1234567890?v=2"
+        "/tweet/1234567890/?v=2"
       );
     });
 

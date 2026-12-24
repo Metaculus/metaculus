@@ -2717,5 +2717,6 @@
   "resolutionRangeInfoLabel": "按区间评分",
   "outdatedPageTitle": "此页面可能已过期",
   "outdatedPageMessage": "请刷新页面后重试。评论和帖子的草稿已保存，但未提交的预测和其他未保存的更改将会丢失。",
-  "refresh": "刷新"
+  "refresh": "刷新",
+  "viewPostOnX": "在 X 上查看此帖子"
 }
