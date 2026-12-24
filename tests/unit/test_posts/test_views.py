@@ -528,6 +528,26 @@ class TestPostUpdate:
         ]
         assert post.group_of_questions.questions.count() == 1
 
+    def test_update__cannot_delete_every_subquestion(self, user1, user1_client):
+        question = create_question(question_type=Question.QuestionType.BINARY)
+        post = factory_post(
+            author=user1,
+            group_of_questions=factory_group_of_questions(questions=[question]),
+            curation_status=Post.CurationStatus.DRAFT,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"group_of_questions": {"delete": [question.id]}},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.data["non_field_errors"] == [
+            "A question group must have at least one subquestion"
+        ]
+        assert post.group_of_questions.questions.filter(pk=question.pk).exists()
+
     def test_update_does_not_set_resolution(self, user1, user1_client):
         question = create_question(question_type=Question.QuestionType.BINARY)
         post = factory_post(
