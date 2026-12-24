@@ -1,5 +1,5 @@
 import "server-only";
-import { google } from "googleapis";
+import { auth as googleAuth, sheets as googleSheets } from "@googleapis/sheets";
 
 export async function getAllSheetsData(
   spreadsheetId: string,
@@ -9,11 +9,11 @@ export async function getAllSheetsData(
     const credentials = JSON.parse(
       Buffer.from(credentialsBase64, "base64").toString()
     );
-    const auth = new google.auth.GoogleAuth({
+    const auth = new googleAuth.GoogleAuth({
       credentials,
       scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
     });
-    const sheets = google.sheets({ version: "v4", auth });
+    const sheets = googleSheets({ version: "v4", auth });
 
     const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
 
