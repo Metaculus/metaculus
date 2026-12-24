@@ -10,6 +10,8 @@ import createEmbedEditorComponent, { isEmbedId } from "../createJsxComponent";
 
 export const EMBEDDED_TWITTER_COMPONENT_NAME = "Tweet";
 
+const HOUR_MS = 60 * 60 * 1000;
+
 async function fetchTweet(id: string): Promise<TweetResponse> {
   const response = await fetch(`/tweet/${id}/?v=2`);
   if (response.status === 404) return { data: null };
@@ -21,7 +23,8 @@ const TweetContent: FC<{ id: string }> = ({ id }) => {
   const { data: tweet, isPending } = useQuery({
     queryKey: ["tweet", id],
     queryFn: () => fetchTweet(id),
-    staleTime: Infinity,
+    // Previews expire like the server's cache, so open tabs get full tweets back
+    staleTime: ({ state }) => (state.data?.data ? Infinity : HOUR_MS),
     retry: false,
   });
 

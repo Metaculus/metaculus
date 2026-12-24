@@ -6,14 +6,17 @@ import { NextIntlClientProvider } from "next-intl";
 import { TweetEmbed } from "..";
 import messages from "../../../../../messages/en.json";
 
+const ID = "2108983104178213096";
+const HOUR_MS = 60 * 60 * 1000;
+
 const originalFetch = globalThis.fetch;
 
-function renderTweet(response: Response) {
+function renderTweet(response: Response, client = new QueryClient()) {
   globalThis.fetch = jest.fn(async () => response) as unknown as typeof fetch;
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <NextIntlClientProvider locale="en" messages={messages}>
-        <TweetEmbed id="2108983104178213096" />
+        <TweetEmbed id={ID} />
       </NextIntlClientProvider>
     </QueryClientProvider>
   );
@@ -38,14 +41,15 @@ describe("TweetEmbed", () => {
             { text: "Code: " },
             { text: "t.co/a", href: "https://t.co/a" },
           ],
-          createdAt: "2026-10-10T18:08:49.704Z",
+          // Local time, because the card shows the date in the reader's timezone
+          createdAt: new Date(2026, 9, 10, 12).toISOString(),
         },
       })
     );
 
     expect(await findPostLink()).toHaveAttribute(
       "href",
-      "https://x.com/i/status/2108983104178213096"
+      `https://x.com/i/status/${ID}`
     );
     expect(screen.getByText("Artem Zholus")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "t.co/a" })).toHaveAttribute(
@@ -53,6 +57,31 @@ describe("TweetEmbed", () => {
       "https://t.co/a"
     );
     expect(screen.getByText("Oct 10, 2026")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["keeps a recent preview", 0.5, 0],
+    ["looks up an hour-old preview again", 1.5, 1],
+  ])("%s", async (_, ageInHours, lookups) => {
+    const client = new QueryClient();
+    client.setQueryData(
+      ["tweet", ID],
+      {
+        data: null,
+        preview: {
+          authorName: "Artem Zholus",
+          authorHandle: "artemZholus",
+          segments: [],
+          createdAt: null,
+        },
+      },
+      { updatedAt: Date.now() - ageInHours * HOUR_MS }
+    );
+
+    renderTweet(Response.json({ data: null }, { status: 404 }), client);
+
+    expect(await findPostLink()).toBeInTheDocument();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(lookups);
   });
 
   it("links to the post when X can't be reached", async () => {
