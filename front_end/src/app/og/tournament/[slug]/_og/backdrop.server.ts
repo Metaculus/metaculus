@@ -30,26 +30,33 @@ export type TournamentBackdrop = {
   chip: string;
 };
 
-/** The header image bytes, or the placeholder if there is none or it fails to load. */
-export async function loadHeaderImage(url: string | null): Promise<Buffer> {
+/**
+ * The header image cropped to the card, or the placeholder if there is none
+ * or it fails to load or decode.
+ */
+export async function loadCoverImage(url: string | null): Promise<Buffer> {
   if (url) {
     try {
-      const { protocol } = new URL(url);
-      if (protocol !== "https:" && protocol !== "http:") {
-        throw new Error(`Unsupported header image URL: ${url}`);
-      }
-      const response = await fetch(url, {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        throw new Error(`Header image request failed: ${response.status}`);
-      }
-      return Buffer.from(await response.arrayBuffer());
+      return await coverImage(await fetchHeaderImage(url));
     } catch (error) {
       logError(error);
     }
   }
-  return readFile(PLACEHOLDER_PATH);
+  return coverImage(await readFile(PLACEHOLDER_PATH));
+}
+
+async function fetchHeaderImage(url: string): Promise<Buffer> {
+  const { protocol } = new URL(url);
+  if (protocol !== "https:" && protocol !== "http:") {
+    throw new Error(`Unsupported header image URL: ${url}`);
+  }
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`Header image request failed: ${response.status}`);
+  }
+  return Buffer.from(await response.arrayBuffer());
 }
 
 const snap = (value: number) => Math.floor(value + 0.5);
@@ -132,14 +139,13 @@ async function coverImage(source: Buffer): Promise<Buffer> {
  * can't do `backdrop-filter` and resvg resamples images differently.
  */
 export async function renderTournamentBackdrop(
-  headerImage: Buffer,
+  cover: Buffer,
   {
     background,
     overlay,
     chip,
   }: { background: string; overlay: string; chip: ChipStrip }
 ): Promise<TournamentBackdrop> {
-  const cover = await coverImage(headerImage);
   // `bg-gradient-to-b from-transparent via-{overlay}/40 to-{overlay}/80`
   const gradient = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${overlay}" stop-opacity="0"/><stop offset="0.5" stop-color="${overlay}" stop-opacity="0.4"/><stop offset="1" stop-color="${overlay}" stop-opacity="0.8"/></linearGradient></defs><rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#g)"/></svg>`

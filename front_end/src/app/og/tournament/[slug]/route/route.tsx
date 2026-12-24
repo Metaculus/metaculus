@@ -10,7 +10,7 @@ import { ogRouteResponse, upstreamError } from "../../../_og/response.server";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
-  loadHeaderImage,
+  loadCoverImage,
   renderTournamentBackdrop,
   TournamentBackdrop,
 } from "../_og/backdrop.server";
@@ -60,8 +60,8 @@ export async function GET(
   let titleLines: number;
   try {
     [backdrop, titleLines] = await Promise.all([
-      loadHeaderImage(tournament.header_image?.trim() || null).then((image) =>
-        renderTournamentBackdrop(image, {
+      loadCoverImage(tournament.header_image?.trim() || null).then((cover) =>
+        renderTournamentBackdrop(cover, {
           background: ogColors(theme)("blue", 900),
           overlay: OVERLAY_COLOR,
           chip: CHIP_STRIP,
