@@ -336,8 +336,17 @@ def remove_from_project(request, pk):
     post = get_object_or_404(Post, pk=pk)
     check_can_edit_post(post, request.user)
 
-    project_id = request.data["project_id"]
-    post.projects.set([x for x in post.projects.all() if x.id != project_id])
+    project_id = serializers.IntegerField().run_validation(
+        request.data.get("project_id")
+    )
+    project = get_object_or_404(Project, pk=project_id)
+
+    # Editing the post is not enough: the target project's own curators decide
+    # what it lists, the same as for reposts
+    permission = get_project_permission_for_user(project, user=request.user)
+    ObjectPermission.can_remove_post_from_project(permission, raise_exception=True)
+
+    post.projects.remove(project)
     post.save()
     return Response({}, status=status.HTTP_200_OK)
 

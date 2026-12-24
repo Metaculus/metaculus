@@ -1092,6 +1092,79 @@ def test_repost(user1, user1_client, user2, user2_client, question_binary):
     assert target_tournament in post.projects.all()
 
 
+class TestRemoveFromProject:
+    @pytest.fixture()
+    def other_project(self):
+        return factory_project(type=Project.ProjectTypes.TOURNAMENT)
+
+    @pytest.fixture()
+    def post(self, user1, question_binary, other_project):
+        return factory_post(
+            author=user1,
+            curation_status=Post.CurationStatus.APPROVED,
+            default_project=factory_project(
+                type=Project.ProjectTypes.TOURNAMENT,
+                override_permissions={user1.pk: ObjectPermission.ADMIN},
+            ),
+            projects=[other_project],
+            question=question_binary,
+        )
+
+    def remove(self, client, post, data):
+        url = reverse("remove-post-from-project", kwargs={"pk": post.pk})
+        return client.post(url, data, format="json")
+
+    @pytest.mark.parametrize("target_permission", [None, ObjectPermission.FORECASTER])
+    def test_requires_permission_on_target_project(
+        self, user1, user1_client, post, other_project, target_permission
+    ):
+        if target_permission:
+            other_project.override_permissions.through.objects.create(
+                project=other_project, user=user1, permission=target_permission
+            )
+
+        response = self.remove(user1_client, post, {"project_id": other_project.pk})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert other_project in post.projects.all()
+
+    def test_requires_edit_permission_on_post(
+        self, user2, user2_client, post, other_project
+    ):
+        other_project.override_permissions.through.objects.create(
+            project=other_project, user=user2, permission=ObjectPermission.CURATOR
+        )
+
+        response = self.remove(user2_client, post, {"project_id": other_project.pk})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert other_project in post.projects.all()
+
+    @pytest.mark.parametrize(
+        "target_permission", [ObjectPermission.CURATOR, ObjectPermission.ADMIN]
+    )
+    def test_removes_only_the_target_project(
+        self, user1, user1_client, post, other_project, target_permission
+    ):
+        kept_project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+        post.projects.add(kept_project)
+        other_project.override_permissions.through.objects.create(
+            project=other_project, user=user1, permission=target_permission
+        )
+
+        response = self.remove(user1_client, post, {"project_id": other_project.pk})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert list(post.projects.all()) == [kept_project]
+
+    @pytest.mark.parametrize("data", [{}, {"project_id": "abc"}])
+    def test_rejects_invalid_project_id(self, user1_client, post, other_project, data):
+        response = self.remove(user1_client, post, data)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert other_project in post.projects.all()
+
+
 def test_post_vote(user1, user1_client, user2_client, post_binary_public):
     url = reverse("post-vote", kwargs={"pk": post_binary_public.pk})
 
