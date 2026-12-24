@@ -1,5 +1,6 @@
 import datetime
 import posixpath
+import uuid
 
 from PIL import Image
 from django.conf import settings
@@ -21,7 +22,7 @@ def generate_filename(storage, filename: str, upload_to: str = ""):
     return storage.generate_filename(filename)
 
 
-# The stored extension follows the detected format, never the uploaded filename
+# The stored name is generated; its extension follows the detected format
 IMAGE_FORMAT_EXTENSIONS = {
     "JPEG": ".jpg",
     # Pillow's name for a JPEG holding several pictures, common from phone cameras
@@ -57,11 +58,9 @@ def validate_and_upload_image(image_file: UploadedFile):
         raise ValidationError({"image": "File size exceeds the allowed limit."})
 
     extension = get_image_extension(image_file)
-    # Short enough that save() never has to shorten the name to fit max_length
-    stem = posixpath.splitext(image_file.name)[0][:60]
 
     filename = generate_filename(
-        default_storage, f"{stem}{extension}", upload_to="user_uploaded"
+        default_storage, f"{uuid.uuid4().hex}{extension}", upload_to="user_uploaded"
     )
 
     # Save the processed image using the default storage system
