@@ -8,14 +8,31 @@ Open a private report on GitHub: https://github.com/Metaculus/metaculus/security
 
 This is the only channel we accept, so that every report is tracked in one place. We don't review security reports sent by email or any other way, and they are not eligible for the bounty.
 
+GitHub limits how many reports we can receive in a day. If it blocks yours, try again the next day. We invite trusted reporters ourselves. Please don't ask for this by email or in an issue.
+
 Do not report security problems in public issues, pull requests, discussions, or comments.
 
 Include in your report:
 
 - The affected URL, endpoint, or file.
 - Steps to reproduce, with a proof of concept we can run.
+- The commit you tested, and the output you saw when you ran the proof of concept.
 - The impact: what an attacker could read, change, or control.
 - Whether you tested against our live systems, the IP addresses you tested from, and what data, if any, you accessed.
+
+We make one of two decisions on each report:
+
+- **Accepted:** we confirm that it is a new, valid vulnerability. The report stays open until the fix is live.
+- **Declined:** it is invalid, [informational](#bug-bounty), or a duplicate of an issue we already track. We close the report.
+
+A report is invalid if the problem it describes is not real or is out of scope.
+
+Limits on reports:
+
+- Until we accept a report from you, please keep at most two reports waiting for our decision, starting with your most serious findings. Once we accept or decline one, you can send another.
+- If you send more while two are waiting, we may close them without reviewing them, and they are not eligible for the bounty.
+- After three invalid reports, we may stop reviewing your reports. Duplicates and informational reports do not count as invalid.
+- Use one GitHub account. If we conclude that you used several accounts to get around these limits, none of those reports are eligible for the bounty.
 
 ## What to expect
 
@@ -47,11 +64,13 @@ Out of scope, unless you show a concrete impact on Metaculus users or data:
 - Self-XSS
 - Email configuration (SPF, DKIM, DMARC)
 - Missing rate limits
+- Race conditions that only exceed a limit or leave a count, score, or status out of date (we treat these as ordinary bugs)
 - Version numbers, banners, or error pages that contain no sensitive data
 - Outdated dependencies without a working exploit against Metaculus
 - Vulnerabilities in third-party services that we use (report these to the vendor)
 - Default or placeholder secrets in the code that apply only when a setting is missing (our deployments set their own)
 - Attacks that need access to our infrastructure first, such as our database, cache, servers, or credentials
+- Attacks that need a user's password, session, API key, or device to be compromised first
 - Actions that need Metaculus staff access, such as the Django admin (project and community admin roles are still in scope)
 - Features that work as designed for the people who are allowed to use them
 
@@ -75,7 +94,7 @@ Examples:
 
 - Easy: the user `admin` with password `admin` can access the admin panel.
 - Hard: a crafted link posts a comment in a user's name, but only if that user opens it while logged in.
-- Hard: two requests that arrive within a few milliseconds of each other let a user vote twice.
+- Hard: two requests that arrive within a few milliseconds of each other let a user read a private post.
 
 How broad its scope is:
 
@@ -97,7 +116,7 @@ Payouts:
 
 - Informational reports receive no bounty. We still fix them where it makes sense, and we credit you if you want.
 - A vulnerability with little or no impact on metaculus.com as we run it may receive a lower payout or no bounty. Examples: it needs a role, permission, or setting that no account on metaculus.com has, or it is in code that metaculus.com doesn't use. We still fix it where it makes sense, credit you if you want, and tell you why.
-- The first reporter receives the bounty. If we receive multiple reports within a few minutes of each other, we split the bounty.
+- The first reporter receives the bounty, unless we already knew about the vulnerability from our own work. In that case we tell you the date we recorded it. If we receive multiple reports within a few minutes of each other, we split the bounty.
 - Reports that share a root cause count as one vulnerability, even if they reach it through different endpoints or steps. One fix closes them all, so we pay one bounty, to the first report of that root cause.
 - Making the vulnerability public before we confirm a fix cancels the bounty.
 - Reports that break the rules of engagement are not eligible.
