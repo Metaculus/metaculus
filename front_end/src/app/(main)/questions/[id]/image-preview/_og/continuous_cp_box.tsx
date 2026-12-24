@@ -156,13 +156,7 @@ function OgContinuousCPBar({
       discreteValueOptions: getDiscreteValueOptions(question),
     },
     false
-  )
-    .split("\n")
-    // Browsers size and center these lines including trailing spaces, which
-    // satori trims; non-breaking ones survive.
-    .map((label) =>
-      label.replace(/ +$/, (spaces) => "\u00a0".repeat(spaces.length))
-    );
+  ).split("\n");
 
   const isClosed = question.status === QuestionStatus.CLOSED;
   const isResolved = question.status === QuestionStatus.RESOLVED;
