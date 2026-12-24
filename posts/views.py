@@ -497,7 +497,7 @@ def post_view_event_api_view(request: Request, pk: int):
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def upload_image_api_view(request):
-    image = request.data["image"]
+    image = request.data.get("image")
 
     file_url = validate_and_upload_image(image)
 
