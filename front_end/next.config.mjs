@@ -8,6 +8,7 @@ const integrationBuild = process.env.PLAYWRIGHT_BUILD === "1";
 
 const AWS_STORAGE_BUCKET_NAME = process.env.AWS_STORAGE_BUCKET_NAME;
 const AWS_S3_CUSTOM_DOMAIN = process.env.AWS_S3_CUSTOM_DOMAIN;
+const NEXT_DEPLOYMENT_ID = process.env.NEXT_DEPLOYMENT_ID;
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
@@ -26,6 +27,17 @@ const nextConfig = {
     serverSourceMaps: !integrationBuild,
     serverActions: {
       bodySizeLimit: "3mb", // match GIF size limit on the server
+    },
+  },
+  turbopack: {
+    rules: {
+      // *.svg is a React component, *.svg?url is a file. In CSS, always use ?url:
+      // Turbopack can't tell a url() from an import.
+      "*.svg": {
+        condition: { not: { query: "?url" } },
+        loaders: ["@svgr/webpack"],
+        as: "*.js",
+      },
     },
   },
   images: {
@@ -55,6 +67,20 @@ const nextConfig = {
           ]
         : []),
     ],
+  },
+  // TODO: remove when upgrading to Next.js 16.6, which sends this header itself
+  // (vercel/next.js#102634). Without it, a tab from before a deploy can't tell that
+  // a server action returned the new version's page, and may crash rendering it.
+  async headers() {
+    if (!NEXT_DEPLOYMENT_ID) return [];
+
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "header", key: "next-action" }],
+        headers: [{ key: "x-nextjs-deployment-id", value: NEXT_DEPLOYMENT_ID }],
+      },
+    ];
   },
   async redirects() {
     return [
@@ -114,45 +140,6 @@ const nextConfig = {
       ],
     };
   },
-  webpack: (config, { buildId, webpack }) => {
-    // propagate buildId to environment so we could trigger prompt message on outdated version
-    config.plugins.push(
-      new webpack.DefinePlugin({
-        "process.env.BUILD_ID": JSON.stringify(buildId),
-      })
-    );
-
-    config.output.filename = config.output.filename.replace(
-      "[chunkhash]",
-      buildId
-    );
-
-    // Grab the existing rule that handles SVG imports
-    const fileLoaderRule = config.module.rules.find((rule) =>
-      rule.test?.test?.(".svg")
-    );
-
-    config.module.rules.push(
-      // Reapply the existing rule, but only for svg imports ending in ?url
-      {
-        ...fileLoaderRule,
-        test: /\.svg$/i,
-        resourceQuery: /url/, // *.svg?url
-      },
-      // Convert all other *.svg imports to React components
-      {
-        test: /\.svg$/i,
-        issuer: fileLoaderRule.issuer,
-        resourceQuery: { not: [...fileLoaderRule.resourceQuery.not, /url/] }, // exclude if *.svg?url
-        use: ["@svgr/webpack"],
-      }
-    );
-
-    // Modify the file loader rule to ignore *.svg, since we have it handled now.
-    fileLoaderRule.exclude = /\.svg$/i;
-
-    return config;
-  },
 };
 
 export default withSentryConfig(withNextIntl(nextConfig), {
@@ -161,6 +148,8 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   silent: false,
   telemetry: false,
   sourcemaps: {
-    disable: true,
+    // Turbopack adds the debug IDs, the production deploy uploads the maps.
+    // `sentry-cli sourcemaps inject` can't do it: it misses maps with encoded names.
+    disable: "disable-upload",
   },
 });

@@ -2714,5 +2714,8 @@
   "rangeResolutionMinWidthLog": "在此决议值附近，区间宽度必须至少为 {width}。",
   "resolutionRangeBounds": "{lower} 至 {upper}",
   "resolutionRangeTooltip": "预测按其在整个区间内的概率评分，而不仅是决议值处的概率。<link>了解更多</link>",
-  "resolutionRangeInfoLabel": "按区间评分"
+  "resolutionRangeInfoLabel": "按区间评分",
+  "outdatedPageTitle": "此页面可能已过期",
+  "outdatedPageMessage": "请刷新页面后重试。评论和帖子的草稿已保存，但未提交的预测和其他未保存的更改将会丢失。",
+  "refresh": "刷新"
 }

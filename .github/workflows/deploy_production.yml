@@ -102,22 +102,10 @@ jobs:
           heroku container:release ${{ needs.build.outputs.heroku_targets }} -a ${{ env.HEROKU_APP }}
 
       - name: Wait for release to complete
-        run: ./scripts/wait_for_heroku_release.sh "${{ env.HEROKU_APP }}" 90
-
-      - name: "Cloudflare: Purge cache"
+        id: release
         run: |
-          RESPONSE=$(curl -s -X POST \
-            "https://api.cloudflare.com/client/v4/zones/${{ secrets.CLOUDFLARE_ZONE_ID }}/purge_cache" \
-            -H "Authorization: Bearer ${{ secrets.CLOUDFLARE_API_TOKEN }}" \
-            -H "Content-Type: application/json" \
-            --data '{"purge_everything":true}')
-
-          if [ "$(echo "$RESPONSE" | jq -r '.success')" != "true" ]; then
-            echo "::warning::Cloudflare cache purge failed: $RESPONSE"
-            exit 0  # Don't fail the workflow
-          fi
-
-          echo "✅ Cloudflare cache purged successfully"
+          ./scripts/wait_for_heroku_release.sh "${{ env.HEROKU_APP }}" 90
+          echo "finished_at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -146,3 +134,29 @@ jobs:
           else
             heroku features:disable preboot -a ${{ env.HEROKU_APP }} || true
           fi
+
+      # A Cloudflare rule caches these pages for logged-out visitors. With preboot,
+      # old servers keep answering for about 3 minutes after a release, so an
+      # earlier purge could cache their old pages again. Everything else stays
+      # cached, so tabs opened before the deploy can still load their old chunks.
+      - name: "Cloudflare: Purge cached pages"
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: |
+          REMAINING=$(( ${{ steps.release.outputs.finished_at }} + 240 - $(date +%s) ))
+          if [ "$REMAINING" -gt 0 ]; then
+            echo "Waiting ${REMAINING}s for traffic to move to the new servers"
+            sleep "$REMAINING"
+          fi
+
+          RESPONSE=$(curl -s -X POST \
+            "https://api.cloudflare.com/client/v4/zones/${{ secrets.CLOUDFLARE_ZONE_ID }}/purge_cache" \
+            -H "Authorization: Bearer ${{ secrets.CLOUDFLARE_API_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            --data '{"prefixes":["www.metaculus.com/labor-hub/","www.metaculus.com/midterms-2026/"]}') || true
+
+          if [ "$(echo "$RESPONSE" | jq -r '.success')" != "true" ]; then
+            echo "::warning::Cloudflare page purge failed: $RESPONSE"
+            exit 0  # Don't fail the workflow
+          fi
+
+          echo "✅ Cloudflare pages purged successfully"
