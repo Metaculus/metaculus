@@ -6,6 +6,7 @@ declare global {
       event?: string,
       data?: Record<string, unknown>
     ) => void;
+    twq?: unknown;
   }
 }
 

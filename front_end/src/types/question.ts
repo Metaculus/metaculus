@@ -413,6 +413,11 @@ export type ForecastData = {
   probabilityYesPerCategory: Record<string, number> | null;
 };
 
+// Absent on backends that predate first-forecast reporting
+export type FirstForecastResult = {
+  first_forecast_project_ids?: number[] | null;
+};
+
 export type PredictionInputMessage =
   | "predictionUpcomingMessage"
   | "predictionUnapprovedMessage"
