@@ -129,6 +129,8 @@ jobs:
   upload-sourcemaps:
     needs: build
     runs-on: ubuntu-24.04
+    # A stuck upload would keep the next deploy waiting
+    timeout-minutes: 10
     environment:
       name: prod_env
       # Only needed for the secret. A deployment recorded here would make
@@ -137,7 +139,7 @@ jobs:
 
     steps:
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

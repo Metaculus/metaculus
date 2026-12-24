@@ -63,7 +63,7 @@ jobs:
       # Backend toolchain, so Claude can run the ruff format/check steps CLAUDE.md
       # requires after editing Python. Keep the uv version in sync with unit_tests.yml.
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           version: "0.11.x"
           enable-cache: true

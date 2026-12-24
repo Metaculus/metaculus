@@ -1,6 +1,8 @@
 name: Mark stale issues and PRs
 
 permissions:
+  # Lets each run save its progress, so the next one continues from there
+  actions: write
   issues: write
   pull-requests: write
 
