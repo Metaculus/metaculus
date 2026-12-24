@@ -1,7 +1,10 @@
 import { faArrowDown, faArrowUp } from "@fortawesome/free-solid-svg-icons";
 import { isNil } from "lodash";
 
-import { getMovementComponents } from "@/components/cp_movement";
+import {
+  getMovementComponents,
+  getMovementPeriodMessage,
+} from "@/components/cp_movement";
 import { QuestionStatus } from "@/types/post";
 import {
   MovementDirection,
@@ -186,35 +189,60 @@ export function OgBinaryGauge({
   );
 }
 
-/** QuestionCPMovement as a chip (binary header) or message. */
-export function OgCPMovementChip({
-  question,
-  unit,
-  ctx,
-}: {
-  question: QuestionWithForecasts;
-  unit?: string;
-  ctx: OgContext;
-}) {
-  const movement =
+function getOgMovement(question: QuestionWithForecasts, ctx: OgContext) {
+  const cpMovement =
     question.aggregations[question.default_aggregation_method]?.movement;
-  if (!movement || !movement.divergence || movement.divergence < 0.01) {
+  if (!cpMovement || !cpMovement.divergence || cpMovement.divergence < 0.01) {
     return null;
   }
   const components = getMovementComponents(
     question,
-    movement,
+    cpMovement,
     ctx.t as unknown as Parameters<typeof getMovementComponents>[2]
   );
   if (!components) return null;
 
-  const isUp = movement.direction === MovementDirection.UP;
-  const isDown = movement.direction === MovementDirection.DOWN;
+  const isUp = cpMovement.direction === MovementDirection.UP;
+  const isDown = cpMovement.direction === MovementDirection.DOWN;
   const textColor = isUp
     ? ctx.color("olive", 700)
     : isDown
       ? ctx.color("salmon", 600)
       : ctx.color("gray", 500);
+  // The period message around the value, e.g. ["", " this week"].
+  const [before = "", after = ""] = ctx.t
+    .markup(getMovementPeriodMessage(Number(cpMovement.period)), {
+      value: () => "\u0000",
+    })
+    .split("\u0000");
+  return { cpMovement, components, isUp, isDown, textColor, before, after };
+}
+
+// satori trims the spaces between the value and the words
+const keepEdgeSpaces = (text: string) => text.replace(/^ | $/g, "\u00a0");
+
+/** max-w-32 on the binary header's movement line. */
+export const MOVEMENT_CHIP_MAX_WIDTH = 128;
+
+/**
+ * QuestionCPMovement as a chip and message ("↑ 11.2% this week") in the
+ * binary header. The line is as wide as its content (pass `width` up to
+ * MOVEMENT_CHIP_MAX_WIDTH), and the message is cut with an ellipsis.
+ */
+export function OgCPMovementChip({
+  question,
+  unit,
+  width,
+  ctx,
+}: {
+  question: QuestionWithForecasts;
+  unit?: string;
+  width?: number;
+  ctx: OgContext;
+}) {
+  const movement = getOgMovement(question, ctx);
+  if (!movement) return null;
+  const { components, isUp, isDown, textColor, before, after } = movement;
   const background = isUp
     ? ctx.color("olive", 300)
     : isDown
@@ -226,20 +254,29 @@ export function OgCPMovementChip({
   );
 
   return (
-    <div style={{ display: "flex", justifyContent: "center" }}>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        alignSelf: "center",
+        width,
+        height: 24,
+        color: textColor,
+      }}
+    >
+      {/* The inline chip's top padding is clipped by the truncating line. */}
       <div
         style={{
           display: "flex",
-          alignItems: "center",
-          ...interText(14, 500, 16),
-          color: textColor,
-          backgroundColor: background,
+          alignItems: "flex-start",
+          flexShrink: 0,
+          padding: "1px 6px 2px",
           borderRadius: 2,
-          padding: "2px 6px",
+          backgroundColor: background,
         }}
       >
         {(isUp || isDown) && (
-          <div style={{ display: "flex", marginRight: 4 }}>
+          <div style={{ display: "flex", marginTop: 1.75, marginRight: 4 }}>
             <FaIcon
               icon={isUp ? faArrowUp : faArrowDown}
               size={14}
@@ -247,8 +284,103 @@ export function OgCPMovementChip({
             />
           </div>
         )}
-        <div style={interText(14, 700, 16, { tabularNums: true })}>{value}</div>
+        <div
+          style={{
+            ...interText(14, 700, 17, { tabularNums: true }),
+            whiteSpace: "nowrap",
+          }}
+        >
+          {value}
+        </div>
       </div>
+      <div
+        style={{
+          ...interText(14, 500, 20),
+          minWidth: 0,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {keepEdgeSpaces(before + after)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * QuestionCPMovement as a message ("↑ 284 this week"), as the embed shows it
+ * under the continuous CP box's chart: one line, no unit.
+ */
+export function OgCPMovementMessage({
+  question,
+  ctx,
+}: {
+  question: QuestionWithForecasts;
+  ctx: OgContext;
+}) {
+  const movement = getOgMovement(question, ctx);
+  if (!movement) return null;
+  const { cpMovement, components, isUp, isDown, textColor, before, after } =
+    movement;
+  const textIcon =
+    cpMovement.direction === MovementDirection.EXPANDED
+      ? "←→"
+      : cpMovement.direction === MovementDirection.CONTRACTED
+        ? "→←"
+        : null;
+  const text = { ...interText(14, 500, 20), whiteSpace: "nowrap" } as const;
+
+  // The text-bottom aligned 10px arrows make the line box 2px taller.
+  const textTop = textIcon ? 2 : 0;
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        alignSelf: "center",
+        minWidth: 100,
+        maxWidth: "100%",
+        height: 20 + textTop,
+        overflow: "hidden",
+        color: textColor,
+      }}
+    >
+      {(isUp || isDown) && (
+        <div style={{ display: "flex", marginTop: 2.75, marginRight: 4 }}>
+          <FaIcon
+            icon={isUp ? faArrowUp : faArrowDown}
+            size={14}
+            color={textColor}
+          />
+        </div>
+      )}
+      {textIcon && (
+        <div
+          style={{ ...interText(10, 500, 12), marginTop: 4, marginRight: 4 }}
+        >
+          {textIcon}
+        </div>
+      )}
+      {before && (
+        <div style={{ ...text, marginTop: textTop }}>
+          {keepEdgeSpaces(before)}
+        </div>
+      )}
+      <div
+        style={{
+          ...interText(14, 700, 20, { tabularNums: true }),
+          whiteSpace: "nowrap",
+          marginTop: textTop,
+        }}
+      >
+        {components.amount.toString()}
+      </div>
+      {after && (
+        <div style={{ ...text, marginTop: textTop }}>
+          {keepEdgeSpaces(after)}
+        </div>
+      )}
     </div>
   );
 }

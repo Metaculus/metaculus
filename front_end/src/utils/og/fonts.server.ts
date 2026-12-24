@@ -30,6 +30,7 @@ const INTER_INSTANCES: {
   { weight: 500, opsz: 14 },
   { weight: 500, opsz: 14, tnum: true },
   { weight: 700, opsz: 14 },
+  { weight: 700, opsz: 14, tnum: true },
   { weight: 700, opsz: 18 },
   { weight: 700, opsz: 20 },
   { weight: 400, opsz: 28 },

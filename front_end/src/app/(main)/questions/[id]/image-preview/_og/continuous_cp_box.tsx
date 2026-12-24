@@ -21,6 +21,7 @@ import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvail
 import { isSuccessfullyResolved } from "@/utils/questions/resolution";
 
 import { OgContext } from "./context";
+import { OgCPMovementMessage } from "./header";
 
 // QuestionHeaderCPStatus for continuous questions in a wide embed: an
 // outlined box with the CP (or resolution) over a minified distribution.
@@ -45,8 +46,25 @@ export function getCPBoxKind(
   return "cp";
 }
 
-/** The box's text, which decides its width. */
-export function OgCPBoxText({
+/** The parts of the box that decide its width. */
+export function OgCPBoxSizer({
+  question,
+  ctx,
+}: {
+  question: QuestionWithNumericForecasts;
+  ctx: OgContext;
+}) {
+  return (
+    <div style={cpBoxStyle(question, ctx)}>
+      <OgCPBoxText question={question} ctx={ctx} />
+      {getCPBoxKind(question) === "cp" && (
+        <OgCPMovementMessage question={question} ctx={ctx} />
+      )}
+    </div>
+  );
+}
+
+function OgCPBoxText({
   question,
   ctx,
 }: {
@@ -204,7 +222,7 @@ function OgContinuousCPBar({
   );
 }
 
-export function cpBoxStyle(
+function cpBoxStyle(
   question: QuestionWithNumericForecasts,
   ctx: OgContext
 ): CSSProperties {
@@ -267,6 +285,7 @@ export function OgContinuousCPBox({
           />
         </div>
       )}
+      {kind === "cp" && <OgCPMovementMessage question={question} ctx={ctx} />}
     </div>
   );
 }

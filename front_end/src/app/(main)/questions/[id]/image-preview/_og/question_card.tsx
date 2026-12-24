@@ -47,15 +47,19 @@ import {
 
 import { createOgContext, OgContext } from "./context";
 import {
-  cpBoxStyle,
   getCPBoxKind,
   OgContinuousCPBox,
-  OgCPBoxText,
+  OgCPBoxSizer,
 } from "./continuous_cp_box";
 import { buildFanPlot } from "./fan_chart";
 import { OgFooter } from "./footer";
 import { buildGroupPlot } from "./group_chart";
-import { OgBinaryGauge, OgCPMovementChip, OgTitle } from "./header";
+import {
+  MOVEMENT_CHIP_MAX_WIDTH,
+  OgBinaryGauge,
+  OgCPMovementChip,
+  OgTitle,
+} from "./header";
 import {
   buildMultipleChoiceChart,
   MC_TILE_GAP,
@@ -80,9 +84,22 @@ export async function renderQuestionOgCard(
   const innerWidth = contentWidth - CARD_PADDING * 2;
 
   const question = isQuestionPost(post) ? post.question : null;
+  const movementWidth =
+    question?.type === QuestionType.Binary
+      ? Math.min(
+          MOVEMENT_CHIP_MAX_WIDTH,
+          await measureWidth(
+            <OgCPMovementChip question={question} unit="%" ctx={ctx} />
+          )
+        )
+      : undefined;
   const status =
     question && !isContinuousQuestion(question) ? (
-      <OgHeaderCPStatus question={question} ctx={ctx} />
+      <OgHeaderCPStatus
+        question={question}
+        movementWidth={movementWidth}
+        ctx={ctx}
+      />
     ) : null;
   // The title and the CP status share the row and both shrink, the status
   // down to its min-content width (a wrapped resolution, a fixed gauge).
@@ -212,9 +229,11 @@ function getTitleRules(post: PostWithForecasts) {
 
 function OgHeaderCPStatus({
   question,
+  movementWidth,
   ctx,
 }: {
   question: QuestionWithForecasts;
+  movementWidth?: number;
   ctx: OgContext;
 }) {
   if (isResolvedForHeader(question)) {
@@ -226,12 +245,24 @@ function OgHeaderCPStatus({
   if (availability.cpRevealsOn) return null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 6,
+      }}
+    >
       <OgBinaryGauge
         question={question as QuestionWithNumericForecasts}
         ctx={ctx}
       />
-      <OgCPMovementChip question={question} unit="%" ctx={ctx} />
+      <OgCPMovementChip
+        question={question}
+        unit="%"
+        width={movementWidth}
+        ctx={ctx}
+      />
     </div>
   );
 }
@@ -309,9 +340,7 @@ async function buildPlot({
       );
     }
     const boxWidth = await measureWidth(
-      <div style={cpBoxStyle(numeric, ctx)}>
-        <OgCPBoxText question={numeric} ctx={ctx} />
-      </div>
+      <OgCPBoxSizer question={numeric} ctx={ctx} />
     );
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
