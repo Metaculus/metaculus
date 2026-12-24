@@ -23,6 +23,7 @@ import {
   Y_AXIS_LABEL_RESERVED_PX,
 } from "@/utils/charts/axis";
 import { buildGroupChartData } from "@/utils/charts/group";
+import { cropSteps } from "@/utils/charts/step_reducer";
 import { getGroupQuestionsTimestamps } from "@/utils/charts/timestamps";
 import { chartFont, interFont } from "@/utils/og/fonts.server";
 import { SvgText } from "@/utils/og/svg_text";
@@ -557,14 +558,6 @@ function OutOfRangeMarker({
       </g>
     </g>
   );
-}
-
-function cropSteps<T extends { x: number }>(points: T[], xMin: number): T[] {
-  let start = 0;
-  points.forEach((point, index) => {
-    if (point.x <= xMin) start = index;
-  });
-  return points.slice(start);
 }
 
 function isOutOfRange<T extends { placement?: string }>(

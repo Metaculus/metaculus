@@ -5,7 +5,6 @@ import { getMovementComponents } from "@/components/cp_movement";
 import { QuestionStatus } from "@/types/post";
 import {
   MovementDirection,
-  QuestionType,
   QuestionWithForecasts,
   QuestionWithNumericForecasts,
 } from "@/types/question";
@@ -252,10 +251,4 @@ export function OgCPMovementChip({
       </div>
     </div>
   );
-}
-
-export function isBinaryQuestion(
-  question: QuestionWithForecasts
-): question is QuestionWithNumericForecasts {
-  return question.type === QuestionType.Binary;
 }

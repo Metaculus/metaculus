@@ -17,6 +17,7 @@ import {
   Y_AXIS_LABEL_RESERVED_PX,
 } from "@/utils/charts/axis";
 import { getResolutionPoint } from "@/utils/charts/resolution";
+import { cropSteps } from "@/utils/charts/step_reducer";
 import { getPredictionDisplayValue } from "@/utils/formatters/prediction";
 import { formatResolution } from "@/utils/formatters/resolution";
 import { chartFont, fauxBold } from "@/utils/og/fonts.server";
@@ -405,15 +406,6 @@ export function OgTimelineChart({ question, width, height, ctx }: Props) {
       {availabilityOverlay}
     </div>
   );
-}
-
-/** Drops step points that end before `xMin`, keeping the one in effect. */
-function cropSteps<T extends { x: number }>(points: T[], xMin: number): T[] {
-  let start = 0;
-  points.forEach((point, index) => {
-    if (point.x <= xMin) start = index;
-  });
-  return points.slice(start);
 }
 
 function getPalette(status: QuestionStatus | undefined) {

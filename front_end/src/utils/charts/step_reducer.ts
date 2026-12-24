@@ -107,6 +107,18 @@ export function getSharedStepKeepMask(
   return keep;
 }
 
+/** Drops step points that end before `xMin`, keeping the one in effect. */
+export function cropSteps<T extends { x: number }>(
+  points: T[],
+  xMin: number
+): T[] {
+  let start = 0;
+  points.forEach((point, index) => {
+    if (point.x <= xMin) start = index;
+  });
+  return points.slice(start);
+}
+
 function haveSameLineValue<X, Y>(
   a: LinePoint<X, Y>,
   b: LinePoint<X, Y>
