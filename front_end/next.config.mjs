@@ -8,6 +8,7 @@ const integrationBuild = process.env.PLAYWRIGHT_BUILD === "1";
 
 const AWS_STORAGE_BUCKET_NAME = process.env.AWS_STORAGE_BUCKET_NAME;
 const AWS_S3_CUSTOM_DOMAIN = process.env.AWS_S3_CUSTOM_DOMAIN;
+const NEXT_DEPLOYMENT_ID = process.env.NEXT_DEPLOYMENT_ID;
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
@@ -66,6 +67,20 @@ const nextConfig = {
           ]
         : []),
     ],
+  },
+  // TODO: remove when upgrading to Next.js 16.6, which sends this header itself
+  // (vercel/next.js#102634). Without it, a tab from before a deploy can't tell that
+  // a server action returned the new version's page, and may crash rendering it.
+  async headers() {
+    if (!NEXT_DEPLOYMENT_ID) return [];
+
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "header", key: "next-action" }],
+        headers: [{ key: "x-nextjs-deployment-id", value: NEXT_DEPLOYMENT_ID }],
+      },
+    ];
   },
   async redirects() {
     return [
