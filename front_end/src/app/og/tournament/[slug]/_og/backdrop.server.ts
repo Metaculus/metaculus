@@ -103,7 +103,19 @@ async function coverImage(source: Buffer): Promise<Buffer> {
   const sy = scaledHeight / height;
   const padX = Math.round(pad * sx);
   const padY = Math.round(pad * sy);
+  // Only the visible part is scaled up: a tall, narrow header would otherwise
+  // become an image tens of thousands of pixels high.
+  const cropX = visibleSource(visible.left, visible.width, sx, width, pad);
+  const cropY = visibleSource(visible.top, visible.height, sy, height, pad);
+  const originX = Math.round(cropX.start * sx);
+  const originY = Math.round(cropY.start * sy);
   const padded = await sharp(headerImage)
+    .extract({
+      left: cropX.start,
+      top: cropY.start,
+      width: cropX.size,
+      height: cropY.size,
+    })
     .extend({
       top: pad,
       bottom: pad,
@@ -120,17 +132,34 @@ async function coverImage(source: Buffer): Promise<Buffer> {
         [0, sy],
       ],
       {
-        odx: (sx - 1) / 2 + padX - pad * sx,
-        ody: (sy - 1) / 2 + padY - pad * sy,
+        odx: (sx - 1) / 2 + padX - pad * sx + cropX.start * sx - originX,
+        ody: (sy - 1) / 2 + padY - pad * sy + cropY.start * sy - originY,
         interpolator: "bilinear",
       }
     )
     .png()
     .toBuffer();
   return sharp(scaled)
-    .extract({ ...visible, left: visible.left + padX, top: visible.top + padY })
+    .extract({
+      ...visible,
+      left: visible.left + padX - originX,
+      top: visible.top + padY - originY,
+    })
     .png()
     .toBuffer();
+}
+
+/** Source pixels behind `length` scaled pixels from `start`, plus a margin. */
+function visibleSource(
+  start: number,
+  length: number,
+  scale: number,
+  sourceSize: number,
+  margin: number
+) {
+  const from = Math.max(0, Math.floor(start / scale) - margin);
+  const to = Math.min(sourceSize, Math.ceil((start + length) / scale) + margin);
+  return { start: from, size: to - from };
 }
 
 /**
