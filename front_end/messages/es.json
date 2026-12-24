@@ -2715,5 +2715,6 @@
   "resolutionRangeInfoLabel": "Puntuado como un rango",
   "outdatedPageTitle": "Es posible que esta página esté desactualizada",
   "outdatedPageMessage": "Actualiza la página para intentarlo de nuevo. Los borradores de comentarios y publicaciones están guardados, pero se perderán los pronósticos no enviados y otros cambios sin guardar.",
-  "refresh": "Actualizar"
+  "refresh": "Actualizar",
+  "viewPostOnX": "Ver esta publicación en X"
 }

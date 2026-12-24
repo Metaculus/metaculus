@@ -2704,5 +2704,6 @@
   "resolutionRangeInfoLabel": "Scored as a range",
   "outdatedPageTitle": "This page may be out of date",
   "outdatedPageMessage": "Refresh to try again. Draft comments and posts are saved, but unsubmitted forecasts and other unsaved changes will be lost.",
-  "refresh": "Refresh"
+  "refresh": "Refresh",
+  "viewPostOnX": "View this post on X"
 }
