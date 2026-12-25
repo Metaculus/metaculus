@@ -5,12 +5,16 @@ import { FC } from "react";
 
 import MyQuestionsAndPostsFilters from "@/app/(main)/questions/components/feed_filters/my_questions_and_posts";
 import { useFeedQuery } from "@/app/(main)/questions/hooks/use_feed_query";
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
 import { FeedType } from "@/constants/posts_feed";
 
 import MyPredictionsFilters from "./my_predictions";
 
 const MainFeedFilters = dynamic(
-  () => import("@/app/(main)/questions/components/feed_filters/main"),
+  () =>
+    import("@/app/(main)/questions/components/feed_filters/main").catch(
+      keepPageOnMissingChunk
+    ),
   {
     ssr: false,
   }

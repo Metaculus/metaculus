@@ -1,6 +1,11 @@
 "use client";
 import dynamic from "next/dynamic";
 
-const CpRevealTime = dynamic(() => import("./cp_reveal_time"), { ssr: false });
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
+
+const CpRevealTime = dynamic(
+  () => import("./cp_reveal_time").catch(keepPageOnMissingChunk),
+  { ssr: false }
+);
 
 export default CpRevealTime;

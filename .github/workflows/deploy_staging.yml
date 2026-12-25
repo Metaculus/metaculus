@@ -51,3 +51,30 @@ jobs:
 
       - name: Wait for release to complete
         run: ./scripts/wait_for_heroku_release.sh "${{ env.HEROKU_APP }}" 60
+
+  # Runs alongside the deploy, so it can't delay or block the release
+  upload-sourcemaps:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: ${{ inputs.environment }}_env
+      # Only needed for the secret. The deploy job records the deployment.
+      deployment: false
+
+    steps:
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Sentry: Upload sourcemaps"
+        run: |
+          docker run \
+            -w /app/front_end \
+            -e SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }} \
+            ${{ needs.build.outputs.image_url }} \
+            bun x sentry-cli sourcemaps upload /app/front_end/.next/ \
+              --project metaculus-frontend \
+              --org metaculus

@@ -261,7 +261,7 @@ def validate_username_change(user: User, username: str):
     username = validate_username(username)
 
     if old_usernames := user.get_old_usernames():
-        _, change_date = old_usernames[0]
+        _, change_date = old_usernames[-1]
 
         if (timezone.now() - change_date) < timedelta(days=180):
             raise ValidationError("can only change username once every 180 days")

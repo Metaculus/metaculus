@@ -2712,5 +2712,9 @@
   "rangeResolutionMinWidthLog": "Alrededor de este valor de resolución, el rango debe tener al menos {width} de ancho.",
   "resolutionRangeBounds": "{lower} a {upper}",
   "resolutionRangeTooltip": "Los pronósticos se puntúan según su probabilidad en todo este rango, no solo en el valor de resolución. <link>Más información</link>",
-  "resolutionRangeInfoLabel": "Puntuado como un rango"
+  "resolutionRangeInfoLabel": "Puntuado como un rango",
+  "outdatedPageTitle": "Es posible que esta página esté desactualizada",
+  "outdatedPageMessage": "Actualiza la página para intentarlo de nuevo. Los borradores de comentarios y publicaciones están guardados, pero se perderán los pronósticos no enviados y otros cambios sin guardar.",
+  "refresh": "Actualizar",
+  "viewPostOnX": "Ver esta publicación en X"
 }

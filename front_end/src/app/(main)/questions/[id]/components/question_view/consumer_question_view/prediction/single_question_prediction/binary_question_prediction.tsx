@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 
 import BinaryCPBar from "@/components/consumer_post_card/binary_cp_bar";
 import { QuestionResolutionChipFacade } from "@/components/consumer_post_card/question_resolution_chip";
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
 import PredictionBinaryInfo from "@/components/post_card/question_tile/prediction_binary_info";
 import RichText from "@/components/rich_text";
 import { QuestionStatus } from "@/types/post";
@@ -22,7 +23,10 @@ type Props = {
 };
 
 const UpcomingCPClient = dynamic(
-  () => import("@/components/consumer_post_card/upcoming_cp"),
+  () =>
+    import("@/components/consumer_post_card/upcoming_cp").catch(
+      keepPageOnMissingChunk
+    ),
   { ssr: false }
 );
 

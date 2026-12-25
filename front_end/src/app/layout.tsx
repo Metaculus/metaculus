@@ -14,6 +14,7 @@ import "./globals.css";
 
 import GlobalModals from "@/components/global_modals";
 import GoogleTagManager from "@/components/google_tag_manager";
+import { OutdatedPageListener } from "@/components/outdated_page_notice";
 import PublicSettingsScript from "@/components/public_settings_script";
 import QueryClientProviderWrapper from "@/components/query_client_provider";
 import SimplifiedSignupModal from "@/components/simplified_signup_modal";
@@ -143,6 +144,7 @@ export default async function RootLayout({
                                 <GlobalModals />
                                 <SimplifiedSignupModal />
                                 <Toaster />
+                                <OutdatedPageListener />
                                 <GoogleTagManager />
                                 <RedditPageTracker />
                               </TranslationsBannerProvider>

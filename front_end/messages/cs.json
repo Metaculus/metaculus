@@ -2712,5 +2712,9 @@
   "rangeResolutionMinWidthLog": "Kolem této hodnoty vyhodnocení musí být rozsah široký alespoň {width}.",
   "resolutionRangeBounds": "{lower} až {upper}",
   "resolutionRangeTooltip": "Předpovědi jsou hodnoceny podle pravděpodobnosti v celém tomto rozsahu, nejen v hodnotě rozhodnutí. <link>Více informací</link>",
-  "resolutionRangeInfoLabel": "Hodnoceno jako rozsah"
+  "resolutionRangeInfoLabel": "Hodnoceno jako rozsah",
+  "outdatedPageTitle": "Tato stránka může být zastaralá",
+  "outdatedPageMessage": "Obnovte stránku a zkuste to znovu. Koncepty komentářů a příspěvků jsou uložené, ale neodeslané předpovědi a další neuložené změny se ztratí.",
+  "refresh": "Obnovit",
+  "viewPostOnX": "Zobrazit tento příspěvek na X"
 }

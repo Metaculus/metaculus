@@ -2710,5 +2710,9 @@
   "rangeResolutionMinWidthLog": "Em torno deste valor de resolução, o intervalo deve ter pelo menos {width} de largura.",
   "resolutionRangeBounds": "{lower} a {upper}",
   "resolutionRangeTooltip": "As previsões são pontuadas pela probabilidade em todo este intervalo, não apenas no valor de resolução. <link>Saiba mais</link>",
-  "resolutionRangeInfoLabel": "Pontuado como um intervalo"
+  "resolutionRangeInfoLabel": "Pontuado como um intervalo",
+  "outdatedPageTitle": "Esta página pode estar desatualizada",
+  "outdatedPageMessage": "Atualize a página para tentar novamente. Os rascunhos de comentários e publicações estão salvos, mas as previsões não enviadas e outras alterações não salvas serão perdidas.",
+  "refresh": "Atualizar",
+  "viewPostOnX": "Ver esta publicação no X"
 }

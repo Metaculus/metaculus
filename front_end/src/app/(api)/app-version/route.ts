@@ -3,6 +3,6 @@
  */
 export async function GET() {
   return Response.json({
-    buildId: process.env.BUILD_ID,
+    buildId: process.env.NEXT_DEPLOYMENT_ID,
   });
 }
