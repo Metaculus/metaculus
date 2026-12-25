@@ -25,7 +25,10 @@ import {
   QuestionWithNumericForecasts,
 } from "@/types/question";
 import cn from "@/utils/core/cn";
-import { getPredictionDisplayValue } from "@/utils/formatters/prediction";
+import {
+  getForecastPctDisplayValue,
+  getPredictionDisplayValue,
+} from "@/utils/formatters/prediction";
 import { formatResolution } from "@/utils/formatters/resolution";
 import { unscaleNominalLocation } from "@/utils/math";
 import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvailability";
@@ -393,7 +396,7 @@ const getBoundsLabel = ({
     return "...";
   }
 
-  return (value * 100).toFixed(1) + "%";
+  return getForecastPctDisplayValue(value);
 };
 
 export function getTooltipItems({

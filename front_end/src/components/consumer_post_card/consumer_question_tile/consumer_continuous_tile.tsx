@@ -6,7 +6,10 @@ import QuestionContinuousResolutionChip from "@/components/consumer_post_card/qu
 import { useHideCP } from "@/contexts/cp_context";
 import { QuestionStatus } from "@/types/post";
 import { ForecastAvailability, QuestionWithForecasts } from "@/types/question";
-import { getPredictionDisplayValue } from "@/utils/formatters/prediction";
+import {
+  getDiscreteValueOptions,
+  getPredictionDisplayValue,
+} from "@/utils/formatters/prediction";
 import { formatResolution } from "@/utils/formatters/resolution";
 
 type Props = {
@@ -42,6 +45,7 @@ const ConsumerContinuousTile: FC<Props> = ({
           scaling: question.scaling,
           actual_resolve_time: question.actual_resolve_time ?? null,
           unit: question.unit,
+          discreteValueOptions: getDiscreteValueOptions(question),
         })
       : null;
   const communityPredictionDisplayValue =

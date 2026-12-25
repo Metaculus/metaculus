@@ -50,7 +50,7 @@
                             <div style="font-size: 14px; color: #161C22; line-height: 1.6; margin-bottom: 12px;">
                                 {% if question_data.question.type == "binary" %}
                                     {% blocktrans with direction=question_data.get_cp_change_label cp_change_value=question_data.format_cp_change_value last_sent=notification.format_last_sent %}
-                                    The Community Prediction has <b>{{direction}}</b> by <b>{{cp_change_value}} points</b> since {{last_sent}}
+                                    The Community Prediction has <b>{{direction}}</b> by <b>{{cp_change_value}}</b> since {{last_sent}}
                                     {% endblocktrans %}
                                 {% else %}
                                     {% blocktrans with direction=question_data.get_cp_change_label cp_change_value=question_data.format_cp_change_value last_sent=notification.format_last_sent %}
