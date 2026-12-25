@@ -11,8 +11,9 @@ import cn from "@/utils/core/cn";
 import { withServerActionChallenge } from "@/utils/server_action_fetch";
 
 // Server actions run one at a time, so a widget that never loads (e.g. blocked
-// by an extension) must not hold up the queue.
+// by an extension) or that the user ignores must not hold up the queue.
 const LOAD_TIMEOUT = 15_000;
+const INTERACTION_TIMEOUT = 60_000;
 
 type Challenge = {
   promise: Promise<boolean>;
@@ -28,6 +29,7 @@ const ServerActionChallenge: FC = () => {
   const t = useTranslations();
   const { PUBLIC_TURNSTILE_SITE_KEY } = usePublicSettings();
   const challengeRef = useRef<Challenge | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [isChallenged, setIsChallenged] = useState(false);
   const [isInteractive, setIsInteractive] = useState(false);
 
@@ -39,11 +41,26 @@ const ServerActionChallenge: FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!isChallenged || isInteractive) return;
+    if (!isChallenged) return;
 
-    const timeout = setTimeout(() => settle(false), LOAD_TIMEOUT);
+    const timeout = setTimeout(
+      () => settle(false),
+      isInteractive ? INTERACTION_TIMEOUT : LOAD_TIMEOUT
+    );
     return () => clearTimeout(timeout);
   }, [isChallenged, isInteractive, settle]);
+
+  // An open dialog keeps Tab inside itself, so keyboard users can only reach
+  // the card if focus is moved there.
+  useEffect(() => {
+    const dialog = document.querySelector<HTMLElement>('[aria-modal="true"]');
+    if (!isInteractive || !dialog) return;
+
+    cardRef.current?.focus();
+    return () => {
+      if (!dialog.contains(document.activeElement)) dialog.focus();
+    };
+  }, [isInteractive]);
 
   useEffect(() => {
     const solveChallenge = async () => {
@@ -82,8 +99,10 @@ const ServerActionChallenge: FC = () => {
   // Rendered straight into <body>: open dialogs make the rest of the page inert
   return createPortal(
     <div
+      ref={cardRef}
+      tabIndex={-1}
       className={cn(
-        "fixed bottom-4 left-1/2 z-popover -translate-x-1/2",
+        "fixed bottom-4 left-1/2 z-popover -translate-x-1/2 outline-none",
         isInteractive &&
           "flex flex-col items-center gap-3 rounded bg-gray-0 p-5 text-sm text-blue-900 shadow-xl dark:bg-gray-0-dark dark:text-blue-900-dark"
       )}
