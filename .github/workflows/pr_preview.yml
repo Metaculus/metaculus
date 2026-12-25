@@ -154,13 +154,13 @@ jobs:
       pr_head_sha: ${{ steps.pr_head_ref.outputs.pr_head_sha }}
     steps:
       - name: Checkout scripts
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: .github/scripts
 
       - name: Resolve PR head ref
         id: pr_head_ref
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const inputPrNumber = `${{ inputs.pr_number || '' }}`.trim();
@@ -255,18 +255,18 @@ jobs:
     steps:
       # Only fly.preview.toml is read from it; match the commit in the image.
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.setup.outputs.pr_head_sha }}
 
       - name: Setup Fly.io CLI
-        uses: superfly/flyctl-actions/setup-flyctl@master
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
         with:
           version: 0.4.14
 
       - name: Create NeonDB Branch
         id: neon
-        uses: neondatabase/create-branch-action@v6
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # 6.3.1
         with:
           project_id: ${{ secrets.NEON_PROJECT_ID }}
           branch_name: ${{ needs.setup.outputs.neon_branch }}
@@ -279,7 +279,7 @@ jobs:
       - name: Reset NeonDB Branch to parent
         if: github.event_name == 'workflow_dispatch' && (inputs.reset_db == true || inputs.reset_db == 'true')
         id: reset-branch
-        uses: neondatabase/reset-branch-action@v1
+        uses: neondatabase/reset-branch-action@470ab8101095ea33737c294d17364a72fd80761b # v1.3.2
         with:
           project_id: ${{ secrets.NEON_PROJECT_ID }}
           branch: ${{ needs.setup.outputs.neon_branch }}
@@ -420,7 +420,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Find existing comment
-        uses: peter-evans/find-comment@v4
+        uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4.0.0
         id: find_comment
         with:
           issue-number: ${{ github.event.number || inputs.pr_number }}
@@ -428,7 +428,7 @@ jobs:
           body-includes: "Preview Environment"
 
       - name: Create or update comment
-        uses: peter-evans/create-or-update-comment@v5
+        uses: peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9 # v5.0.0
         with:
           comment-id: ${{ steps.find_comment.outputs.comment-id }}
           issue-number: ${{ github.event.number || inputs.pr_number }}
@@ -481,7 +481,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Setup Fly.io CLI
-        uses: superfly/flyctl-actions/setup-flyctl@master
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
         with:
           version: 0.4.14
 
@@ -615,7 +615,7 @@ jobs:
         id: deployments
         if: needs.setup.outputs.pr_head_ref != ''
         continue-on-error: true
-        uses: strumwolf/delete-deployment-environment@v4
+        uses: strumwolf/delete-deployment-environment@035f6d27c8b8951729f4d71b2d3d6a7975139476 # v4.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           environment: Preview
@@ -627,7 +627,7 @@ jobs:
       - name: Find existing comment
         if: needs.setup.outputs.pr_head_ref != ''
         continue-on-error: true
-        uses: peter-evans/find-comment@v4
+        uses: peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad # v4.0.0
         id: find_comment
         with:
           issue-number: ${{ github.event.number || inputs.pr_number }}
@@ -637,7 +637,7 @@ jobs:
       - name: Update comment to show cleanup
         if: steps.find_comment.outputs.comment-id != ''
         continue-on-error: true
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const commentId = ${{ steps.find_comment.outputs.comment-id }};
