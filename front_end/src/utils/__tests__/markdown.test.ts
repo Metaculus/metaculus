@@ -2,6 +2,7 @@ import {
   isAllowedIframeSrc,
   isSafeInlineStyle,
   replaceEmbedsWithLinks,
+  sanitizeHtmlContent,
 } from "../markdown";
 
 const ORIGIN = "https://www.metaculus.com";
@@ -98,5 +99,34 @@ describe("isSafeInlineStyle", () => {
     "--p: fixed; position: var(--p)",
   ])("rejects %s", (style) => {
     expect(isSafeInlineStyle(style)).toBe(false);
+  });
+});
+
+describe("sanitizeHtmlContent", () => {
+  const parse = (html: string) =>
+    new DOMParser().parseFromString(sanitizeHtmlContent(html), "text/html");
+
+  it("keeps attribute values when it adds rel", () => {
+    const doc = parse('<a target="_blank" title="a>b">x</a>');
+
+    expect(doc.querySelector("a")?.getAttribute("title")).toBe("a>b");
+    expect(doc.querySelector("a")?.getAttribute("rel")).toBe(
+      "noopener noreferrer"
+    );
+  });
+
+  it("adds rel to links that open a new tab", () => {
+    expect(
+      sanitizeHtmlContent('<a href="https://example.com" target="_blank">x</a>')
+    ).toBe(
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>'
+    );
+  });
+
+  it.each([
+    '<a href="https://example.com" target="_blank" rel="nofollow">x</a>',
+    '<a href="https://example.com">x</a>',
+  ])("leaves %s untouched", (html) => {
+    expect(sanitizeHtmlContent(html)).toBe(html);
   });
 });

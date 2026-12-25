@@ -224,6 +224,26 @@ export function isSafeHtmlAttribute(
   );
 }
 
+let contentPurifier: ReturnType<typeof DOMPurify> | null = null;
+
+function getContentPurifier() {
+  // Separate instance: hooks apply to every call on the instance they're added to
+  if (!contentPurifier) {
+    contentPurifier = DOMPurify(window);
+    // Set on the parsed node, so DOMPurify's output is never edited
+    contentPurifier.addHook("afterSanitizeAttributes", (node) => {
+      if (
+        node.nodeName.toLowerCase() === "a" &&
+        node.getAttribute("target")?.toLowerCase() === "_blank" &&
+        !node.hasAttribute("rel")
+      ) {
+        node.setAttribute("rel", "noopener noreferrer");
+      }
+    });
+  }
+  return contentPurifier;
+}
+
 export function sanitizeHtmlContent(
   content: string,
   options?: { allowStyleTag?: boolean }
@@ -240,23 +260,10 @@ export function sanitizeHtmlContent(
     addTags.push("style");
   }
 
-  const purified = DOMPurify.sanitize(processedContent, {
+  return getContentPurifier().sanitize(processedContent, {
     ADD_TAGS: addTags,
     // FORCE_BODY prevents DOMPurify from stripping <style> tags at the beginning of HTML
     FORCE_BODY: options?.allowStyleTag,
     ADD_ATTR: SANITIZE_ADD_ATTR,
   });
-
-  // Prevent tabnabbing: add rel="noopener noreferrer" to target="_blank" links
-  const withSafeLinks = purified.replace(
-    /<a\s+([^>]*target="_blank"[^>]*)>/gi,
-    (match, attrs) => {
-      if (/rel=/.test(attrs)) {
-        return match;
-      }
-      return `<a ${attrs} rel="noopener noreferrer">`;
-    }
-  );
-
-  return withSafeLinks;
 }
