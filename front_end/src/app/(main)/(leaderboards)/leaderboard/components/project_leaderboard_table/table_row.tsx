@@ -9,6 +9,7 @@ import { formatUsername } from "@/utils/formatters/users";
 
 import MedalIcon from "../../../components/medal_icon";
 import AggregationRankTooltip from "../aggregation_rank_tooltip";
+import CommercialBotTooltip from "../commercial_bot_tooltip";
 import ExcludedEntryTooltip from "../excluded_entry_tooltop";
 
 type Props = {
@@ -69,6 +70,7 @@ const TableRow: FC<Props> = ({
     ci_lower,
     ci_upper,
     exclusion_status,
+    exclusion_type,
     coverage,
     contribution_count,
     take,
@@ -79,6 +81,9 @@ const TableRow: FC<Props> = ({
   const isExcludedFromRanking =
     exclusion_status > ExclusionStatuses.EXCLUDE_PRIZE_ONLY;
   const highlight = user?.id === userId || isExcludedFromRanking;
+  const isCommercialBot =
+    exclusion_type === "commercial_bot" &&
+    exclusion_status >= ExclusionStatuses.EXCLUDE_PRIZE_ONLY;
   const coveragePercent = coverage
     ? maxCoverage
       ? ((coverage / maxCoverage) * 100).toFixed(1) + "%"
@@ -196,7 +201,13 @@ const TableRow: FC<Props> = ({
             </>
           )}
           <Td className="text-right tabular-nums" highlight={highlight}>
-            {prize && prize >= 10 ? "$" + prize.toFixed(0) : "-"}
+            {isCommercialBot ? (
+              <CommercialBotTooltip />
+            ) : prize && prize >= 10 ? (
+              "$" + prize.toFixed(0)
+            ) : (
+              "-"
+            )}
           </Td>
         </>
       )}

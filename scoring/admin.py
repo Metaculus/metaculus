@@ -533,6 +533,7 @@ class MedalExclusionRecordAdmin(admin.ModelAdmin):
     ]
     autocomplete_fields = ["user", "project", "leaderboard"]
     list_filter = [
+        "exclusion_type",
         AutocompleteFilterFactory("User", "user"),
         AutocompleteFilterFactory("Project", "project"),
         AutocompleteFilterFactory("Leaderboard", "leaderboard"),
