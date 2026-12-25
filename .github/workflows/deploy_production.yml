@@ -14,6 +14,11 @@ on:
           - auto
           - disabled
 
+# One deploy at a time. A newer one replaces any still waiting.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
@@ -55,13 +60,15 @@ jobs:
     needs: [check-migrations, build]
     runs-on: ubuntu-24.04
     environment: prod_env
+    outputs:
+      released_at: ${{ steps.release.outputs.finished_at }}
     env:
       HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
       HEROKU_APP: metaculus-web
 
     steps:
       - name: Install Heroku CLI
-        run: curl https://cli-assets.heroku.com/install-ubuntu.sh | sh
+        run: curl -fsSL https://cli-assets.heroku.com/install.sh | sh
 
       - name: Configure preboot based on migration status
         run: |
@@ -107,8 +114,32 @@ jobs:
           ./scripts/wait_for_heroku_release.sh "${{ env.HEROKU_APP }}" 90
           echo "finished_at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
+      - name: Disable preboot (reset to safe default)
+        if: always()
+        run: |
+          echo "Disabling preboot to ensure safe default state"
+          CURRENT_PREBOOT=$(heroku features:info preboot -a ${{ env.HEROKU_APP }} --json | jq -r '.enabled') || CURRENT_PREBOOT="unknown"
+          if [ "$CURRENT_PREBOOT" == "false" ]; then
+            echo "Preboot already disabled, skipping"
+          else
+            heroku features:disable preboot -a ${{ env.HEROKU_APP }} || true
+          fi
+
+  # Runs alongside the deploy, so it can't delay or block the release
+  upload-sourcemaps:
+    needs: build
+    runs-on: ubuntu-24.04
+    # A stuck upload would keep the next deploy waiting
+    timeout-minutes: 10
+    environment:
+      name: prod_env
+      # Only needed for the secret. A deployment recorded here would make
+      # check-migrations think this commit is live even if the release failed.
+      deployment: false
+
+    steps:
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -124,25 +155,19 @@ jobs:
               --project metaculus-frontend \
               --org metaculus
 
-      - name: Disable preboot (reset to safe default)
-        if: always()
-        run: |
-          echo "Disabling preboot to ensure safe default state"
-          CURRENT_PREBOOT=$(heroku features:info preboot -a ${{ env.HEROKU_APP }} --json | jq -r '.enabled') || CURRENT_PREBOOT="unknown"
-          if [ "$CURRENT_PREBOOT" == "false" ]; then
-            echo "Preboot already disabled, skipping"
-          else
-            heroku features:disable preboot -a ${{ env.HEROKU_APP }} || true
-          fi
+  # A Cloudflare rule caches these pages for logged-out visitors. With preboot,
+  # old servers keep answering for about 3 minutes after a release, so an
+  # earlier purge could cache their old pages again. Everything else stays
+  # cached, so tabs opened before the deploy can still load their old chunks.
+  purge-cached-pages:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.outputs.released_at != '' }}
+    runs-on: ubuntu-24.04
 
-      # A Cloudflare rule caches these pages for logged-out visitors. With preboot,
-      # old servers keep answering for about 3 minutes after a release, so an
-      # earlier purge could cache their old pages again. Everything else stays
-      # cached, so tabs opened before the deploy can still load their old chunks.
+    steps:
       - name: "Cloudflare: Purge cached pages"
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: |
-          REMAINING=$(( ${{ steps.release.outputs.finished_at }} + 240 - $(date +%s) ))
+          REMAINING=$(( ${{ needs.deploy.outputs.released_at }} + 240 - $(date +%s) ))
           if [ "$REMAINING" -gt 0 ]; then
             echo "Waiting ${REMAINING}s for traffic to move to the new servers"
             sleep "$REMAINING"
