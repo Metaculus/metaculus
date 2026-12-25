@@ -2,8 +2,14 @@
 {% load static %}
 
 {% block extrastyle %}
-<script src="//unpkg.com/alpinejs" defer></script>
-<script src="https://cdn.tailwindcss.com"></script>
+{{ block.super }}
+<style>
+  .fab-form { display: flex; flex-direction: column; gap: 8px; max-width: 36rem; }
+  .fab-form h2 { margin: 24px 0 8px; padding: 0; background: none; color: var(--body-fg); font-size: 1.15rem; font-weight: 400; text-transform: none; letter-spacing: normal; }
+  .fab-form label { display: block; }
+  .fab-help { color: var(--body-quiet-color); font-size: 0.85rem; margin: 0 0 4px; }
+  .fab-actions { display: flex; justify-content: space-between; }
+</style>
 {% endblock %}
 
 
@@ -12,25 +18,23 @@
 {% block content %}
 <h1>FAB Management Page</h1>
 
-<form method="post" x-data="{ form_loading: false, actionName: ''}" @submit="form_loading = true">
+<form method="post" id="fab-form">
     {% csrf_token %}
-    <div class="flex flex-col gap-2">
-        <input type="hidden" name="action_name" x-model="actionName">
-
-        <div class="mt-4">
-            <h2 class="text-xl my-2">Tournament ID</h2>
+    <div class="fab-form">
+        <div>
+            <h2>Tournament ID</h2>
             <label for="tournament_id">Tournament ID</label>
             <input type="number" id="tournament_id" name="tournament_id" value="{{tournament_id}}">
         </div>
 
-        <div class="mt-6">
-            <h2 class="text-xl my-2">Private comments </h2>
-            <p class="text-sm text-gray-600 my-1"> Publish all private notes as comments on all questions with CP visible from this tournament.</p>
-            <button class="bg-slate-900 text-white p-1 rounded disabled:bg-slate-300" type="submit" @click="actionName = 'publish_comments'" :disabled="form_loading"> Publish private notes</button>
+        <div>
+            <h2>Private comments</h2>
+            <p class="fab-help">Publish all private notes as comments on all questions with CP visible from this tournament.</p>
+            <button class="button default" type="submit" name="action_name" value="publish_comments">Publish private notes</button>
         </div>
 
         <div>
-            <h2 class="text-xl  mt-5 mb-2">Questions submission</h2>
+            <h2>Questions submission</h2>
             <label for="doc_id">Google doc/spreadsheet ID</label>
             <input type="text" id="doc_id" name="doc_id" value="18SvH1FjOsY3ZBm9S90Q4kIvYxIsFAUs6MVJaWnCCiSc">
         </div>
@@ -45,12 +49,26 @@
             <input type="text" id="rows_range" name="rows_range" value="{{rows_range}}">
         </div>
 
-        <div class="flex max-w-xl justify-between">
-            <button class="bg-slate-900 text-white p-1 rounded disabled:bg-slate-300" type="submit" name="submit_questions" @click="actionName = 'submit_dry'" :disabled="form_loading" >Dry run</button>
-            <button class="bg-slate-900 text-white p-1 rounded disabled:bg-slate-300" type="submit" name="submit_questions"  @click="actionName = 'submit'" :disabled="form_loading"> Submit </button>
+        <div class="fab-actions">
+            <button class="button default" type="submit" name="action_name" value="submit_dry">Dry run</button>
+            <button class="button default" type="submit" name="action_name" value="submit">Submit</button>
         </div>
     </div>
 </form>
+<script>
+    {# Block repeat submits right away; disable the buttons only after the browser has read the clicked button's value. #}
+    let fabFormSubmitted = false;
+    document.getElementById("fab-form").addEventListener("submit", (event) => {
+        if (fabFormSubmitted) {
+            event.preventDefault();
+            return;
+        }
+        fabFormSubmitted = true;
+        setTimeout(() => {
+            event.target.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+        });
+    });
+</script>
 
 {% comment %} {% if messages %}
     <ul class="messages">
