@@ -15,6 +15,12 @@ import { FE_COLORS, FE_TYPOGRAPHY } from "../theme";
 const FutureEvalTournaments: React.FC = () => {
   const CARDS_DATA = [
     {
+      title: "Spring 2027",
+      href: "/tournament/spring-futureeval-2027/",
+      imgUrl: "/images/futureeval/covers/spring-2027.webp",
+      prize: "$58,000",
+    },
+    {
       title: "Fall 2026",
       href: "/tournament/fall-futureeval-2026/",
       imgUrl: "https://cdn.metaculus.com/cover-fall.webp",
