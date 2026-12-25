@@ -6,6 +6,10 @@ take screenshots of web pages, or certain elements within those pages.
 The service is based on [Microsoft Playwright](http://playwright.dev/) framework, which is wrapped
 in a small FastAPI server to expose the screenshot via an HTTP API.
 
+The app only uses it for dashboard PDFs (below). Question previews and the `/og/*` social cards
+render in the Next.js server with Satori (`front_end/src/utils/og/`), so `/api/screenshot/` has
+no callers in the app.
+
 ### Building and running locally:
 
 Build the Docker image and run a container:

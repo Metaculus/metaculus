@@ -1,6 +1,7 @@
 import { Area, Line } from "@/types/charts";
 
 import {
+  cropSteps,
   getSharedStepKeepMask,
   reduceStepAreaSegments,
   reduceStepLineSegments,
@@ -95,5 +96,18 @@ describe("getSharedStepKeepMask", () => {
     expect(getSharedStepKeepMask([[1]], 1)).toEqual([true]);
     expect(getSharedStepKeepMask([[1, 2]], 2)).toEqual([true, true]);
     expect(getSharedStepKeepMask([], 0)).toEqual([]);
+  });
+});
+
+describe("cropSteps", () => {
+  const points = [{ x: 0 }, { x: 2 }, { x: 4 }, { x: 6 }];
+
+  it("keeps the step in effect at xMin and everything after it", () => {
+    expect(cropSteps(points, 3)).toEqual([{ x: 2 }, { x: 4 }, { x: 6 }]);
+    expect(cropSteps(points, 4)).toEqual([{ x: 4 }, { x: 6 }]);
+  });
+
+  it("keeps all points when xMin is before the first", () => {
+    expect(cropSteps(points, -1)).toEqual(points);
   });
 });
