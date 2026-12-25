@@ -1,3 +1,4 @@
+import FutureEvalBenchmarkData from "./futureeval-benchmark-data";
 import {
   FutureEvalForecastingPerformanceHeader,
   FutureEvalProsVsBotsSectionHeader,
@@ -35,6 +36,10 @@ const FutureEvalBenchmarkTab: React.FC = () => {
       {/* Bot Tournaments */}
       <div id="bot-tournaments-graph" className="scroll-mt-24">
         <FutureEvalTournaments />
+      </div>
+
+      <div id="benchmark-data" className="scroll-mt-24">
+        <FutureEvalBenchmarkData />
       </div>
     </>
   );

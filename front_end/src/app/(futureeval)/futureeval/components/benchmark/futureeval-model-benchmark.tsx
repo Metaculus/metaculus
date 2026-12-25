@@ -11,7 +11,12 @@ import FutureEvalModelBar from "./futureeval-model-bar";
 import { FE_COLORS, FE_TYPOGRAPHY } from "../../theme";
 import FutureEvalComingSoonBanner from "../futureeval-coming-soon-banner";
 import { useFutureEvalLeaderboard } from "../leaderboard/futureeval-leaderboard-provider";
-import { entryIconPair, entryLabel, isAggregate } from "../leaderboard/utils";
+import {
+  entryIconPair,
+  entryLabel,
+  isAggregate,
+  leaderboardRowId,
+} from "../leaderboard/utils";
 
 const MAX_VISIBLE_BOTS = 18; // 18 bots + up to 2 aggregates = ~20 total
 const MIN_HEIGHT_PCT = 20;
@@ -62,8 +67,11 @@ const FutureEvalModelBenchmark: React.FC = () => {
 
       return {
         id,
+        leaderboardRowId: leaderboardRowId(entry),
         name,
         score: entry.score,
+        ciLower: entry.ci_lower,
+        ciUpper: entry.ci_upper,
         contributionCount: entry.contribution_count ?? 0,
         iconLight: light,
         iconDark: dark,
@@ -93,7 +101,8 @@ const FutureEvalModelBenchmark: React.FC = () => {
             <p
               className={`m-0 ${FE_TYPOGRAPHY.body} ${FE_COLORS.textSubheading}`}
             >
-              Uses our unified forecasting score based on log scores.{" "}
+              Every model runs the same simple prompt, scored with our unified
+              forecasting score based on log scores.{" "}
               <Link
                 href="/futureeval/methodology#model-leaderboard"
                 className={`${FE_COLORS.textAccent} whitespace-nowrap`}
@@ -117,8 +126,11 @@ const FutureEvalModelBenchmark: React.FC = () => {
               heightPct={item.heightPct}
               model={{
                 id: item.id,
+                leaderboardRowId: item.leaderboardRowId,
                 name: item.name,
                 score: item.score,
+                ciLower: item.ciLower,
+                ciUpper: item.ciUpper,
                 contributionCount: item.contributionCount,
                 iconLight: item.iconLight,
                 iconDark: item.iconDark,

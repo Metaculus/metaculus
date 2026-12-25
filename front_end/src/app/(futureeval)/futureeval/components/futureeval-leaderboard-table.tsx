@@ -11,6 +11,7 @@ import {
   entryIconPair,
   entryLabel,
   isAggregate,
+  leaderboardRowId,
   shouldDisplayEntry,
 } from "./leaderboard/utils";
 
@@ -29,9 +30,8 @@ const FutureEvalLeaderboardTable: React.FC<Props> = ({ details }) => {
         const label = entryLabel(entry);
         const icons = entryIconPair(entry);
         const userId = entry.user?.id;
-        const id = String(userId ?? label);
         return {
-          id,
+          id: leaderboardRowId(entry),
           rank: i + 1,
           label,
           username: entry.user?.username ?? "",
