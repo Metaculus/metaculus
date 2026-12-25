@@ -111,6 +111,18 @@ def test_gives_up_when_there_is_no_value_yet(
     assert source.calls == 0
 
 
+def test_returns_first_value_stored_while_waiting(
+    source, cached, being_refreshed, monkeypatch
+):
+    monkeypatch.setattr(cache_utils, "FIRST_VALUE_WAIT", 0.3)
+    with ThreadPoolExecutor(1) as pool:
+        waiting = pool.submit(cached)
+        time.sleep(0.1)
+        cache.set(cached.cache_key, "first")
+        assert waiting.result() == "first"
+    assert source.calls == 0
+
+
 def test_refresh_cache_recomputes_a_fresh_value(source, cached):
     cached()
     cached.refresh_cache()

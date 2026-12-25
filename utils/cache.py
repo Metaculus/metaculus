@@ -107,9 +107,12 @@ def cached_singleton(
                     latest = cache.get_many([cache_key, fresh_key])
                     return latest[cache_key] if len(latest) == 2 else compute()
 
-            if has_value:
-                return cached[cache_key]
-            raise CacheNotReady()
+            if not has_value:
+                # It may have been stored while we waited
+                cached = cache.get_many([cache_key])
+            if cache_key not in cached:
+                raise CacheNotReady()
+            return cached[cache_key]
 
         def clear_cache() -> None:
             cache.delete_many([cache_key, fresh_key])
