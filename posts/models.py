@@ -442,6 +442,14 @@ class PostQuerySet(models.QuerySet):
 
         return self.filter(default_project__default_permission__isnull=False)
 
+    def get_total_forecasts(self) -> int:
+        """
+        Sums the stored post counters, because counting the forecasts themselves
+        can take minutes
+        """
+
+        return self.aggregate(total=Sum("forecasts_count"))["total"] or 0
+
     def filter_private(self):
         """
         Filter private posts
