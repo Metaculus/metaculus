@@ -13,18 +13,16 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { FC, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { MetaculusMarkBoxed } from "@/components/logos";
+import { MetaculusWordmark } from "@/components/logos";
 import {
   POST_ORDER_BY_FILTER,
   POST_TEXT_SEARCH_FILTER,
 } from "@/constants/posts_feed";
-import { useAuth } from "@/contexts/auth_context";
+import { logOut, useAuth } from "@/contexts/auth_context";
 import { useModal } from "@/contexts/modal_context";
 import { QuestionOrder } from "@/types/question";
 import cn from "@/utils/core/cn";
 import { encodeQueryParams } from "@/utils/navigation";
-
-import { LogOut } from "../../(main)/accounts/actions";
 
 type NavLink = {
   href: string;
@@ -171,16 +169,15 @@ const StorefrontNavbar: FC = () => {
       {/* Main navbar row */}
       <div className="flex items-center justify-between">
         {/* Logo */}
-        <Link href={logoHref} className="inline-flex items-center no-underline">
-          <MetaculusMarkBoxed className="h-[38px] w-auto text-white md:h-[50px]" />
-          <div className="ml-3.5 flex flex-col gap-0.5">
-            <span className="text-lg font-bold leading-tight tracking-[-0.36px] text-white md:text-xl">
-              Metaculus
-            </span>
-            <span className="text-xs font-medium text-[#adbfd4] opacity-75 md:text-sm">
-              {t("clarityInAComplexWorld")}
-            </span>
-          </div>
+        <Link
+          href={logoHref}
+          className="inline-flex items-center no-underline"
+          aria-label={t("metaculus")}
+        >
+          <MetaculusWordmark
+            aria-hidden
+            className="h-[21px] w-auto text-white md:ml-3 md:h-[27px]"
+          />
         </Link>
 
         {/* Right side: search + hamburger */}
@@ -298,7 +295,7 @@ const StorefrontNavbar: FC = () => {
                 </p>
                 <button
                   type="button"
-                  onClick={() => void LogOut()}
+                  onClick={() => void logOut()}
                   className="text-right text-sm font-medium text-[#753e3e] transition-colors hover:text-[#753e3e]/50"
                 >
                   {t("logOut")}

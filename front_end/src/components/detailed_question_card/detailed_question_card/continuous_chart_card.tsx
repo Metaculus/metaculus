@@ -18,6 +18,7 @@ import QuestionHeaderCPStatus from "@/app/(main)/questions/[id]/components/quest
 import NumericTimeline from "@/components/charts/numeric_timeline";
 import QuestionPredictionTooltip from "@/components/charts/primitives/question_prediction_tooltip";
 import ContinuousPredictionChart from "@/components/forecast_maker/continuous_input/continuous_prediction_chart";
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
 import Button from "@/components/ui/button";
 import { GroupButton } from "@/components/ui/button_group";
 import { useAuth } from "@/contexts/auth_context";
@@ -46,9 +47,12 @@ import {
 
 import { useFullAggregation } from "./hooks/use_full_aggregation";
 
-const Histogram = dynamic(() => import("@/components/charts/histogram"), {
-  ssr: false,
-});
+const Histogram = dynamic(
+  () => import("@/components/charts/histogram").catch(keepPageOnMissingChunk),
+  {
+    ssr: false,
+  }
+);
 
 type Props = {
   question: QuestionWithNumericForecasts;
@@ -229,6 +233,7 @@ const DetailedContinuousChartCard: FC<Props> = ({
   const activeForecast = useMemo<NumericAggregateForecast | null>(() => {
     if (
       isCpHidden ||
+      hideCP ||
       cursorTimestamp === null ||
       !isContinuousQuestion(question)
     )
@@ -237,12 +242,18 @@ const DetailedContinuousChartCard: FC<Props> = ({
       cursorTimestamp,
       effectiveAggregation
     ) as NumericAggregateForecast | null;
-  }, [isCpHidden, cursorTimestamp, effectiveAggregation, question]);
+  }, [isCpHidden, hideCP, cursorTimestamp, effectiveAggregation, question]);
 
   // CP probability at the cursor position, pushed to context so the binary
   // gauge on the left updates in sync with timeline hover.
   const activeBinaryValue = useMemo<number | null>(() => {
-    if (!isBinary || !isConsumerView || isCpHidden || cursorTimestamp === null)
+    if (
+      !isBinary ||
+      !isConsumerView ||
+      isCpHidden ||
+      hideCP ||
+      cursorTimestamp === null
+    )
       return null;
     const forecast = getCursorForecast(cursorTimestamp, effectiveAggregation);
     return forecast?.centers?.[0] ?? null;
@@ -250,6 +261,7 @@ const DetailedContinuousChartCard: FC<Props> = ({
     isBinary,
     isConsumerView,
     isCpHidden,
+    hideCP,
     cursorTimestamp,
     effectiveAggregation,
   ]);

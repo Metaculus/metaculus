@@ -2,12 +2,17 @@ import datetime
 import math
 
 import pytest
+from django.contrib import admin
+from django.db import connection
 from django.db.models import Prefetch
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils.timezone import make_aware
 from freezegun import freeze_time
 
 from comments.services.common import create_comment
 from misc.models import PostArticle
+from posts.admin import PostAdmin
 from posts.models import Post, PostActivityBoost, Vote
 from posts.services.common import vote_post
 from posts.services.hotness import (
@@ -260,6 +265,31 @@ def test_compute_feed_hotness_applies_breadth_penalty(post_binary_public, user1)
 
 
 @freeze_time("2025-04-18")
+def test_compute_feed_hotness_loads_only_scored_columns(user1):
+    for _ in range(2):
+        factory_post(
+            author=user1,
+            question=create_question(
+                question_type=Question.QuestionType.BINARY,
+                open_time=make_aware(datetime.datetime(2025, 4, 11)),
+                scheduled_close_time=make_aware(datetime.datetime(2025, 4, 25)),
+                movement=0.4,
+            ),
+        )
+
+    with CaptureQueriesContext(connection) as ctx:
+        compute_feed_hotness()
+
+    assert {post.hotness for post in Post.objects.all()} == {10.5}
+    sqls = [q["sql"] for q in ctx.captured_queries]
+    question_sqls = [s for s in sqls if 'FROM "questions_question"' in s]
+    assert len(question_sqls) == 1
+    assert '"questions_question"."description' not in question_sqls[0]
+    assert not [s for s in sqls if 'FROM "posts_post" WHERE "posts_post"."id" =' in s]
+    assert not [s for s in sqls if '"posts_post"."html_metadata_json"' in s]
+
+
+@freeze_time("2025-04-18")
 def test_explain_post_news_hotness(post_binary_public, user1):
     # Two near-duplicate articles (cluster 1) plus a distinct one (cluster 2).
     PostArticle.objects.create(
@@ -491,3 +521,19 @@ def test_compute_hotness_relevant_news_time_decay(
         assert _compute_hotness_relevant_news(post_binary_public) == pytest.approx(
             expected_hotness
         )
+
+
+def test_admin_hotness_explanation_escapes_question_title(user1):
+    payload = '<img src=x onerror="this.dataset.xssExecuted=1">'
+    question = create_question(
+        question_type=Question.QuestionType.BINARY, title_original=payload
+    )
+    post = factory_post(author=user1, question=question)
+
+    html = PostAdmin(Post, admin.site).hotness_explanation(post)
+
+    assert "<img" not in html
+    assert "&lt;img src=x onerror=&quot;this.dataset.xssExecuted=1&quot;&gt;" in html
+    question_url = reverse("admin:questions_question_change", args=[question.id])
+    assert f'<a href="{question_url}" target="_blank">' in html
+    assert "<strong>Max subquestions score</strong>: " in html

@@ -2,10 +2,13 @@ import pytest
 import numpy as np
 from datetime import datetime, timezone as dt_timezone
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from projects.models import Project
 from projects.permissions import ObjectPermission
 from questions.types import AggregationMethod
-from questions.models import Question, AggregateForecast
+from questions.models import Question, AggregateForecast, Forecast
 from scoring.models import Leaderboard, LeaderboardEntry, Reputation
 from users.models import User
 from utils.the_math.aggregations import (
@@ -13,6 +16,8 @@ from utils.the_math.aggregations import (
     summarize_array,
     ForecastSet,
     get_aggregation_by_name,
+    get_aggregation_history,
+    get_aggregations_at_time,
     UnweightedAggregation,
     RecencyWeightedAggregation,
     ProAggregation,
@@ -764,6 +769,49 @@ class TestAggregations:
                 question_binary, {users[0]: [0.5, 0.5], users[1]: [None, None]}
             )
 
+    def test_ReputationWeightedAggregation_loads_reputations_forecasts_read(
+        self, question_binary: Question
+    ):
+        self._setup_reputation_question(question_binary)
+        user = User.objects.create(username="user")
+        days = [
+            datetime(2024, 1, day, 12, 34, 56, 789123, tzinfo=dt_timezone.utc)
+            for day in range(1, 8)
+        ]
+        for value, time in enumerate(days[::2]):
+            Reputation.objects.create(
+                user=user,
+                type=Reputation.ReputationTypes.AVERAGE_PEER_SCORE,
+                time=time,
+                value=value,
+                contribution=50.0,
+            )
+        # on a reputation change, and between two
+        forecast_times = [days[2], days[5]]
+        # the last one is outside the history
+        for time in [*forecast_times, days[6]]:
+            Forecast.objects.create(
+                question=question_binary,
+                author=user,
+                probability_yes=0.4,
+                start_time=time,
+            )
+        forecast_set = ForecastSet(
+            forecasts_values=[[0.6, 0.4]] * 2,
+            timestep=days[6],
+            forecaster_ids=[user.id] * 2,
+            timesteps=forecast_times,
+        )
+
+        weighting = ReputationWeightedAggregation(
+            question=question_binary,
+            all_forecaster_ids={user.id},
+            forecast_history=[forecast_set],
+        ).weightings[0]
+
+        assert weighting.reputations[user.id][1].tolist() == [1.0, 2.0]
+        assert weighting.get_reputations(forecast_set)[0].tolist() == [1.0, 2.0]
+
     def test_ProAggregation(self, question_binary: Question):
         timestep = datetime(2024, 1, 1, tzinfo=dt_timezone.utc)
         pro_user = User.objects.create(
@@ -1032,3 +1080,28 @@ class TestGetAggregationHistoryCutoff:
         assert len(aggregations) == 1
         assert aggregations[0].end_time is None
         assert aggregations[0].forecaster_count == 2
+
+
+def test_aggregation_forecast_loads_skip_unused_columns(question_binary):
+    forecast_time = datetime(2025, 2, 1, tzinfo=dt_timezone.utc)
+    for username in ["loader_a", "loader_b"]:
+        Forecast.objects.create(
+            question=question_binary,
+            author=User.objects.create(username=username),
+            probability_yes=0.4,
+            start_time=forecast_time,
+        )
+
+    with CaptureQueriesContext(connection) as ctx:
+        get_aggregation_history(question_binary, [AggregationMethod.RECENCY_WEIGHTED])
+        get_aggregations_at_time(
+            question_binary, forecast_time, [AggregationMethod.RECENCY_WEIGHTED]
+        )
+
+    selects = [
+        q["sql"].split(" FROM ")[0]
+        for q in ctx.captured_queries
+        if 'FROM "questions_forecast"' in q["sql"]
+    ]
+    assert len(selects) == 2
+    assert not [s for s in selects if '"users_user".' in s or "distribution" in s]

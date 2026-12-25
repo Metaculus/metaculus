@@ -12,8 +12,9 @@ from social_django.models import UserSocialAuth
 
 from authentication.jwt_session import credential_lock, revoke_all_user_tokens
 from authentication.models import ApiKey
-from comments.models import Comment
+from comments.models import Comment, KeyFactor
 from comments.services.common import soft_delete_comment
+from comments.services.key_factors.deletion import delete_key_factors
 from notifications.constants import MailingTags
 from posts.models import Post
 from posts.services.common import get_post_permission_for_user
@@ -21,15 +22,19 @@ from posts.services.subscriptions import (
     disable_global_cp_reminders,
     enable_global_cp_reminders,
 )
-from projects.models import Project, ProjectUserPermission
+from projects.models import ProjectUserPermission
 from projects.permissions import ObjectPermission
-from users.models import User, UserCampaignRegistration
+from users.models import User, UserCampaignRegistration, UserSpamActivity
 from users.serializers import UserPrivateSerializer
 from users.services.spam_detection import (
+    PROFILE_SPAM_DEACTIVATE_THRESHOLD,
+    PROFILE_SPAM_REPORT_THRESHOLD,
     send_bot_deactivation_email,
     send_deactivation_email,
+    send_suspected_spam_to_admins_email,
 )
 from utils.cache import cached_singleton
+from utils.frontend import build_frontend_url
 
 
 @cached_singleton(timeout=60 * 60)
@@ -90,7 +95,9 @@ def get_users(
 
         # Collect user IDs of commenters on this post
         commenter_ids = (
-            Comment.objects.filter(on_post_id=post_id, is_soft_deleted=False)
+            Comment.objects.filter(
+                on_post_id=post_id, is_soft_deleted=False, is_private=False
+            )
             .values_list("author_id", flat=True)
             .distinct()
         )
@@ -204,20 +211,11 @@ def user_unsubscribe_tags(user: User, tags: list[str]) -> None:
     user.unsubscribed_mailing_tags = tags
 
 
-def register_user_to_campaign(
-    user: User, campaign_key: str, campaign_data: dict, project: Project
-):
+def register_user_to_campaign(user: User, campaign_key: str, campaign_data: dict):
     try:
         UserCampaignRegistration.objects.create(
             user=user, key=campaign_key, details=campaign_data
         )
-        if project is not None:
-            if project.default_permission is None:
-                raise ValidationError("Cannot add user to a private project")
-
-            ProjectUserPermission.objects.create(
-                user=user, project=project, permission=ObjectPermission.FORECASTER
-            )
 
         if settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR is not None:
             [key, url] = settings.CAMPAIGN_USER_REGISTRATION_HOOK_KEY_URL_PAIR.split(
@@ -258,6 +256,64 @@ def soft_delete_user(user: User) -> None:
 def mark_user_as_spam(user: User) -> None:
     user.is_spam = True
     soft_delete_user(user)
+
+
+@transaction.atomic
+def handle_profile_spam(
+    profile: User,
+    rejected_data: dict,
+    spam_confidence: float,
+    reason: str,
+    notify_admins: bool = True,
+) -> bool:
+    """
+    Acts on a profile spam check of the bio and website in rejected_data. At
+    PROFILE_SPAM_REPORT_THRESHOLD or above the flag is recorded as a
+    UserSpamActivity; above PROFILE_SPAM_DEACTIVATE_THRESHOLD the profile is
+    deactivated, otherwise staff are emailed to review it.
+    Returns whether the profile was deactivated.
+    """
+    if spam_confidence < PROFILE_SPAM_REPORT_THRESHOLD:
+        return False
+
+    # only what the check assessed, not fields the update left unchanged
+    bio = rejected_data.get("bio")
+    website = rejected_data.get("website")
+    text = "\n\n".join(
+        part for part in [bio, website and f"Website: {website}"] if part
+    )
+    UserSpamActivity.objects.create(
+        user=profile,
+        reason=reason,
+        confidence=spam_confidence,
+        content_type=UserSpamActivity.SpamContentType.PROFILE,
+        content_id=profile.id,
+        text=text,
+    )
+
+    if spam_confidence > PROFILE_SPAM_DEACTIVATE_THRESHOLD:
+        deactivate_spam_profile(profile, rejected_data)
+        return True
+
+    admin_emails = list(
+        User.objects.filter(is_staff=True, is_active=True).values_list(
+            "email", flat=True
+        )
+    )
+    if notify_admins and admin_emails:
+        content_url = build_frontend_url(f"/admin/users/user/{profile.id}/change/")
+        transaction.on_commit(
+            lambda: send_suspected_spam_to_admins_email(
+                admin_emails,
+                author=profile,
+                content_type=UserSpamActivity.SpamContentType.PROFILE,
+                content_url=content_url,
+                content_text=text,
+            ),
+            # a failed staff email mustn't fail the profile update
+            robust=True,
+        )
+    return False
 
 
 @transaction.atomic
@@ -309,8 +365,15 @@ def clean_user_data_delete(user: User) -> None:
     user.set_password(None)
     user.save()
 
+    # Spam flags on the profile keep copies of the flagged bio and website
+    UserSpamActivity.objects.filter(
+        user=user, content_type=UserSpamActivity.SpamContentType.PROFILE
+    ).update(text="", reason="")
+
     # Comments
-    user.comment_set.filter(is_private=True).delete()
+    private_comments = user.comment_set.filter(is_private=True)
+    delete_key_factors(KeyFactor.objects.filter(comment__in=private_comments))
+    private_comments.delete()
     # don't touch public comments
 
     # Token
@@ -320,6 +383,9 @@ def clean_user_data_delete(user: User) -> None:
     UserSocialAuth.objects.filter(user=user).delete()
 
     def hard_delete_post(post: Post):
+        delete_key_factors(
+            KeyFactor.objects.filter(Q(comment__on_post=post) | Q(question__post=post))
+        )
         if question := post.question:
             question.delete()
         if group_of_questions := post.group_of_questions:

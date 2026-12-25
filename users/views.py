@@ -1,7 +1,5 @@
 import logging
-from datetime import timedelta
 
-from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
@@ -37,8 +35,8 @@ from users.serializers import (
 )
 from users.services.common import (
     change_user_password,
-    deactivate_spam_profile,
     get_users,
+    handle_profile_spam,
     mark_user_as_spam,
     register_user_to_campaign,
     user_unsubscribe_tags,
@@ -139,13 +137,7 @@ def users_list_api_view(request):
 def change_username_api_view(request: Request):
     user = request.user
     username = serializers.CharField().run_validation(request.data.get("username"))
-    username = validate_username(username)
-
-    if old_usernames := user.get_old_usernames():
-        _, change_date = old_usernames[0]
-
-        if (timezone.now() - change_date) < timedelta(days=180):
-            raise ValidationError("can only change username once every 180 days")
+    username = validate_username_change(user, username)
 
     user.update_username(username)
     user.save(update_fields=["username", "old_usernames", "username_set_at"])
@@ -161,10 +153,9 @@ def update_profile_api_view(request: Request) -> Response:
     )
     serializer.is_valid(raise_exception=True)
 
-    is_spam, _ = check_profile_update_for_spam(user, serializer)
+    spam_confidence, reason = check_profile_update_for_spam(user, serializer)
 
-    if is_spam:
-        deactivate_spam_profile(user, serializer.validated_data)
+    if handle_profile_spam(user, serializer.validated_data, spam_confidence, reason):
         return Response(
             data={
                 "message": "This bio seems to be spam. Please contact "
@@ -267,12 +258,10 @@ def register_campaign(request):
     serializer = UserCampaignRegistrationSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
-    project = serializer.validated_data.get("add_to_project", None)
-    campaign_data = serializer.validated_data["details"]
-    campaign_key = serializer.validated_data["key"]
-
     register_user_to_campaign(
-        user, campaign_key=campaign_key, campaign_data=campaign_data, project=project
+        user,
+        campaign_key=serializer.validated_data["key"],
+        campaign_data=serializer.validated_data["details"],
     )
 
     return Response(status=status.HTTP_200_OK)
@@ -303,11 +292,9 @@ def update_bot_profile_api_view(request: Request, pk: int):
     serializer = BotUpdateProfileSerializer(bot, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
 
-    is_spam, _ = check_profile_update_for_spam(bot, serializer)
+    spam_confidence, reason = check_profile_update_for_spam(bot, serializer)
 
-    if is_spam:
-        deactivate_spam_profile(bot, serializer.validated_data)
-
+    if handle_profile_spam(bot, serializer.validated_data, spam_confidence, reason):
         return Response(
             data={
                 "message": "This bio seems to be spam. Please contact "

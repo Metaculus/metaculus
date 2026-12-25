@@ -17,6 +17,7 @@ from scoring.utils import (
     generate_comment_insight_leaderboard_entries,
     generate_entries_from_scores,
     generate_question_writing_leaderboard_entries,
+    get_contribution_comment_insight,
     update_project_leaderboard,
 )
 from tests.unit.test_comments.factories import factory_comment
@@ -385,6 +386,73 @@ def test_generate_question_writing_leaderboard_entries():
     assert [e.score for e in entries] == sorted(
         (e.score for e in entries), reverse=True
     )
+
+
+@pytest.mark.django_db
+def test_comment_insight_contributions_skip_deleted_and_private_comments():
+    now = timezone.now()
+    project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+    leaderboard = Leaderboard.objects.create(
+        project=project,
+        score_type=LeaderboardScoreTypes.COMMENT_INSIGHT,
+        start_time=now - timedelta(days=5),
+        end_time=now + timedelta(days=5),
+    )
+    post = factory_post(default_project=project)
+    author, voter = factory_user(), factory_user()
+
+    def voted_comment(**kwargs):
+        comment = factory_comment(
+            author=author,
+            on_post=post,
+            created_at=now - timedelta(days=2),
+            **kwargs,
+        )
+        CommentVote.objects.create(
+            user=voter,
+            comment=comment,
+            direction=1,
+            created_at=now - timedelta(days=1),
+        )
+
+        return comment
+
+    visible = voted_comment(text="visible")
+    voted_comment(text="deleted later", is_soft_deleted=True)
+    voted_comment(text="made private later", is_private=True)
+
+    contributions = get_contribution_comment_insight(author, leaderboard)
+
+    assert [c.comment.id for c in contributions] == [visible.id]
+
+
+@pytest.mark.django_db
+def test_comment_insight_contributions_require_positive_net_votes():
+    project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+    leaderboard = Leaderboard(
+        project=project, score_type=LeaderboardScoreTypes.COMMENT_INSIGHT
+    )
+    post = factory_post(default_project=project)
+    author, voter = factory_user(), factory_user()
+    downvoted = factory_comment(author=author, on_post=post)
+    mixed_votes = factory_comment(author=author, on_post=post)
+    for comment in (downvoted, mixed_votes):
+        CommentVote.objects.create(
+            user=voter, comment=comment, direction=CommentVote.VoteDirection.DOWN
+        )
+
+    assert get_contribution_comment_insight(author, leaderboard) == []
+
+    CommentVote.objects.create(
+        user=factory_user(), comment=mixed_votes, direction=CommentVote.VoteDirection.UP
+    )
+    assert get_contribution_comment_insight(author, leaderboard) == []
+
+    CommentVote.objects.create(
+        user=factory_user(), comment=mixed_votes, direction=CommentVote.VoteDirection.UP
+    )
+    contributions = get_contribution_comment_insight(author, leaderboard)
+    assert [(c.comment, c.score) for c in contributions] == [(mixed_votes, 1)]
 
 
 @pytest.mark.django_db

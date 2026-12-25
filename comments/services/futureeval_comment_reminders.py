@@ -21,7 +21,7 @@ LOOKBACK = timedelta(days=7)
 GRACE_PERIOD = timedelta(days=1)
 MIN_FORECASTED_POSTS = 5
 MIN_COMMENTED_SHARE = 0.5
-RESOURCES_PAGE_PATH = "/notebooks/38928/ai-benchmark-resources/"
+RESOURCES_PAGE_PATH = "/notebooks/38928/bot-tournament-resources-page/"
 
 
 @dataclass

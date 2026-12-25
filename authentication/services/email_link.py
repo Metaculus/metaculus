@@ -46,7 +46,9 @@ def verify_email_link_auth(user_id: int, token: str) -> User:
 
     if user.check_can_activate():
         user.is_active = True
-        user.save(update_fields=["is_active"])
+        # Match first-time activation via social login.
+        user.set_unusable_password()
+        user.save(update_fields=["is_active", "password"])
 
     return user
 

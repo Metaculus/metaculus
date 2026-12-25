@@ -30,8 +30,11 @@ class TestUsernameSetAt:
         assert user1.username_set_at >= timezone.now() - timedelta(seconds=5)
 
     def test_social_new_user_gets_null_stamp_and_email(self):
+        backend = Mock()
+        backend.name = "google-oauth2"
+
         result = social_create_user(
-            Mock(), {"username": "social_new", "email": "s@example.com"}, Mock()
+            Mock(), {"username": "social_new", "email": "s@example.com"}, backend
         )
 
         assert result["is_new"] is True

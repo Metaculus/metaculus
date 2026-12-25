@@ -7,8 +7,8 @@ import Link from "next/link";
 import Button from "@/components/ui/button";
 import cn from "@/utils/core/cn";
 
-import { FE_COLORS, FE_TYPOGRAPHY } from "../theme";
 import FutureEvalComingSoonBanner from "./futureeval-coming-soon-banner";
+import { FE_COLORS, FE_TYPOGRAPHY } from "../theme";
 
 type Props = {
   upcomingModels: string[];

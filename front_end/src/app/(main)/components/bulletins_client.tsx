@@ -8,7 +8,6 @@ import type { BulletinItem } from "@/services/api/misc/misc.shared";
 import { logError } from "@/utils/core/errors";
 import { safeDocumentCookie } from "@/utils/core/storage";
 
-import { dismissBulletin } from "../actions";
 import Bulletin from "./bulletin";
 import {
   BULLETINS_QUERY_KEY,
@@ -16,6 +15,7 @@ import {
   DISMISSED_BULLETINS_COOKIE,
   serializeDismissedBulletinIds,
 } from "./bulletins_shared";
+import { dismissBulletin } from "../actions";
 
 type Props = {
   initialBulletins: BulletinItem[];
@@ -58,14 +58,7 @@ const BulletinsClient: FC<Props> = ({
     queryKey: BULLETINS_QUERY_KEY,
     initialData: initialBulletins,
     staleTime: BULLETINS_STALE_TIME,
-    queryFn: async () => {
-      try {
-        return await ClientMiscApi.getBulletins();
-      } catch (error) {
-        logError(error);
-        throw error;
-      }
-    },
+    queryFn: () => ClientMiscApi.getBulletins(),
   });
 
   useEffect(() => {

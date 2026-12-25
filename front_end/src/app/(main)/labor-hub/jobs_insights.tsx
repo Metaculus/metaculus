@@ -27,10 +27,10 @@ export const JOBS_INSIGHTS = {
     negative: (
       <>
         By 2030, <strong>software developers</strong>,{" "}
-        <strong>designers</strong>, and <strong>lawyers and law clerks</strong>{" "}
+        <strong>designers</strong>, and <strong>financial specialists</strong>{" "}
         are expected to see the largest declines as AI absorbs coding, creative,
-        and legal research work. Software development leads the drop, with rapid
-        AI adoption and no legal protections.
+        and financial analysis work. Software development leads the drop, with
+        rapid AI adoption and no legal protections.
       </>
     ),
   },

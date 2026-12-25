@@ -4,7 +4,7 @@ import { faCheck, faSpinner, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { MetaculusMark } from "@/components/logos";
 
@@ -12,12 +12,40 @@ import { confirmEmailRegistration } from "../../actions";
 
 type ConfirmationState = "loading" | "success" | "error" | "invalid";
 
+const CONFIRMED_HISTORY_KEY = "rand-registration-confirmed";
+
+function clearConfirmedUrl(confirmationPath: string) {
+  // The user may have left the page while the request was pending
+  if (window.location.pathname !== confirmationPath) return;
+
+  try {
+    window.history.replaceState(
+      { [CONFIRMED_HISTORY_KEY]: true },
+      "",
+      confirmationPath
+    );
+  } catch {
+    // The registration is confirmed even if the URL can't be updated
+  }
+}
+
 export function ConfirmationHandler() {
   const searchParams = useSearchParams();
   const [state, setState] = useState<ConfirmationState>("loading");
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const isHandled = useRef(false);
 
   useEffect(() => {
+    // Clearing the URL after a confirmation changes searchParams
+    if (isHandled.current) return;
+    isHandled.current = true;
+
+    // After a refresh the cleared URL has nothing left to confirm
+    if (window.history.state?.[CONFIRMED_HISTORY_KEY]) {
+      setState("success");
+      return;
+    }
+
     const token = searchParams.get("token");
     const email = searchParams.get("email");
 
@@ -29,10 +57,12 @@ export function ConfirmationHandler() {
       return;
     }
 
+    const confirmationPath = window.location.pathname;
     const handleConfirmation = async () => {
       try {
         const result = await confirmEmailRegistration(token, email);
         if (result.success) {
+          clearConfirmedUrl(confirmationPath);
           setState("success");
         } else {
           setState("error");

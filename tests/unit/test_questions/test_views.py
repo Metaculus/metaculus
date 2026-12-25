@@ -3,16 +3,24 @@ from datetime import timedelta, datetime
 from datetime import timezone as dt_timezone
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 from django.utils import timezone
 from freezegun import freeze_time
+from rest_framework.exceptions import ValidationError
 from rest_framework.reverse import reverse
 
 from posts.models import Post
 from projects.models import Project
 from questions.models import Forecast, Question, UserForecastNotification
+from questions.serializers.common import (
+    ForecastWriteSerializer,
+    MyForecastSerializer,
+    QuestionSerializer,
+)
 from questions.types import OptionsHistoryType
 from questions.tasks import check_and_schedule_forecast_widrawal_due_notifications
+from tests.unit.test_auth.factories import open_tournament_post
 from tests.unit.test_posts.conftest import *  # noqa
 from tests.unit.test_posts.factories import factory_post
 from tests.unit.test_projects.factories import factory_project
@@ -30,6 +38,7 @@ class TestQuestionForecast:
         "props",
         [
             {"probability_yes": 0.5},
+            {"probability_yes": 0.5, "continuous_cdf": None},
             {"probability_yes": 0.1},
             {"probability_yes": 0.9},
             {"probability_yes": 0.001},
@@ -61,6 +70,7 @@ class TestQuestionForecast:
             {"probability_yes": 0.9999999},
             {"probability_yes_per_category": {"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4}},
             {"continuous_cdf": [0, 0.2, 0.5, 0.8, 1.0]},
+            {"probability_yes": 0.5, "continuous_cdf": []},
             {
                 "probability_yes": 0.5,
                 "probability_yes_per_category": {
@@ -267,6 +277,15 @@ class TestQuestionForecast:
             {"probability_yes": 0.5},
             {"continuous_cdf": [0, 0.2, 0.5, 0.8, 1.0]},
             {
+                "probability_yes_per_category": {
+                    "a": 0.1,
+                    "b": 0.2,
+                    "c": 0.3,
+                    "d": 0.4,
+                },
+                "continuous_cdf": [],
+            },
+            {
                 "probability_yes": 0.5,
                 "probability_yes_per_category": {
                     "a": 0.1,
@@ -336,6 +355,8 @@ class TestQuestionForecast:
             {"continuous_cdf": [0, 0.5, 0.5, 0.5, 1.0]},
             {"continuous_cdf": [0, 0.5, 1.0]},
             {"continuous_cdf": [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1.0]},
+            {"continuous_cdf": [0.5]},
+            {"continuous_cdf": None},
             {"probability_yes": 0.5},
             {"probability_yes_per_category": {"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4}},
             {
@@ -357,6 +378,55 @@ class TestQuestionForecast:
             content_type="application/json",
         )
         assert response.status_code == 400
+
+    @pytest.mark.parametrize("open_lower_bound", [False, True])
+    def test_forecast_numeric_empty_cdf(
+        self, post_numeric_public, user1_client, open_lower_bound
+    ):
+        post_numeric_public.question.open_lower_bound = open_lower_bound
+        post_numeric_public.question.save()
+        response = user1_client.post(
+            self.url,
+            data=json.dumps(
+                [{"question": post_numeric_public.question.id, "continuous_cdf": []}]
+            ),
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        assert "empty" in str(response.data).lower()
+
+    @pytest.mark.parametrize("open_lower_bound", [False, True])
+    @pytest.mark.parametrize("empty_cdf", [[], np.array([])])
+    def test_continuous_validation_rejects_empty_cdf(
+        self, post_numeric_public, open_lower_bound, empty_cdf
+    ):
+        post_numeric_public.question.open_lower_bound = open_lower_bound
+        post_numeric_public.question.save()
+        with pytest.raises(ValidationError):
+            ForecastWriteSerializer().continuous_validation(
+                empty_cdf, post_numeric_public.question
+            )
+
+    def test_continuous_validation_accepts_numpy_array(self, post_numeric_public):
+        cdf = np.array([0.0, 0.2, 0.5, 0.8, 1.0])
+        result = ForecastWriteSerializer().continuous_validation(
+            cdf, post_numeric_public.question
+        )
+        assert result == [0.0, 0.2, 0.5, 0.8, 1.0]
+
+    def test_my_forecast_serializer_handles_empty_cdf(self, post_binary_public, user1):
+        forecast = Forecast.objects.create(
+            question=post_binary_public.question,
+            post=post_binary_public,
+            author=user1,
+            probability_yes=0.5,
+            continuous_cdf=[],
+            start_time=timezone.now(),
+        )
+        data = MyForecastSerializer(forecast).data
+        assert data["interval_lower_bounds"] is None
+        assert data["centers"] is None
+        assert data["interval_upper_bounds"] is None
 
     @pytest.mark.parametrize(
         "status_code, q_props, f_props",
@@ -415,6 +485,43 @@ class TestQuestionForecast:
             content_type="application/json",
         )
         assert response.status_code == status_code
+
+
+class TestFirstProjectForecast:
+    def _forecast(self, client, post, is_internal=True):
+        with patch("questions.views.is_internal_request", return_value=is_internal):
+            response = client.post(
+                reverse("create-forecast"),
+                [{"question": post.question_id, "probability_yes": 0.5}],
+                format="json",
+            )
+        assert response.status_code == 201
+        return response.data["first_forecast_project_ids"]
+
+    def test_reports_each_project_once(self, user1_client):
+        community = factory_project(
+            type=Project.ProjectTypes.COMMUNITY, default_permission="forecaster"
+        )
+        hidden = factory_project(
+            type=Project.ProjectTypes.TOURNAMENT, default_permission=None
+        )
+        category = factory_project(type=Project.ProjectTypes.CATEGORY)
+        first = open_tournament_post(projects=[category, hidden])
+        second = open_tournament_post(
+            default_project=first.default_project, projects=[community]
+        )
+
+        assert self._forecast(user1_client, first) == [first.default_project_id]
+        assert self._forecast(user1_client, first) == []
+        assert self._forecast(user1_client, second) == [community.pk]
+
+    def test_skips_api_forecasts(self, user1, user1_client):
+        user1.api_forecasting_access = ApiForecastingAccess.ENABLED
+        user1.save(update_fields=["api_forecasting_access"])
+
+        assert not self._forecast(
+            user1_client, open_tournament_post(), is_internal=False
+        )
 
 
 class TestForecastHiddenQuestions:
@@ -749,6 +856,148 @@ class TestQuestionResolve:
             content_type="application/json",
         )
         assert response.status_code == status_code
+
+    NUMERIC = {
+        "type": Question.QuestionType.NUMERIC,
+        "range_min": 0,
+        "range_max": 100,
+        "open_lower_bound": False,
+        "open_upper_bound": False,
+    }
+
+    @pytest.mark.parametrize(
+        "status_code, q_props, resolution, lower, upper",
+        [
+            (200, NUMERIC, "5", "4.5", "5.5"),
+            (200, NUMERIC, "0", "0", "0.5"),  # bounds may sit on the range ends
+            (200, NUMERIC, "100", "99.5", "100"),
+            (400, NUMERIC, "0", "-0.5", "0.5"),  # bounds outside the range
+            (400, NUMERIC, "100", "99.5", "100.5"),
+            (  # open bounds don't widen the allowed range
+                400,
+                {**NUMERIC, "open_upper_bound": True},
+                "100",
+                "99.5",
+                "100.5",
+            ),
+            (200, NUMERIC, "5", "5", "6"),  # resolution may sit on a bound
+            (400, NUMERIC, "5", "4.5", None),  # only one bound
+            (400, NUMERIC, "5", "5.5", "6.5"),  # resolution outside the bounds
+            (400, NUMERIC, "5", "5", "5"),  # zero width
+            (400, NUMERIC, "0", "-1", "0"),  # no overlap with the range
+            (400, NUMERIC, "5", "abc", "6"),
+            (400, NUMERIC, "annulled", "4.5", "5.5"),
+            (
+                400,
+                {**NUMERIC, "open_upper_bound": True},
+                "above_upper_bound",
+                "100",
+                "101",
+            ),
+            (  # outside the range, through an open bound
+                400,
+                {**NUMERIC, "open_upper_bound": True},
+                "105",
+                "104.5",
+                "105.5",
+            ),
+            (
+                400,
+                {**NUMERIC, "type": Question.QuestionType.DISCRETE},
+                "5",
+                "4.5",
+                "5.5",
+            ),
+            (
+                200,
+                {
+                    "type": Question.QuestionType.DATE,
+                    "range_min": datetime(
+                        2020, 1, 1, tzinfo=dt_timezone.utc
+                    ).timestamp(),
+                    "range_max": datetime(
+                        2025, 1, 1, tzinfo=dt_timezone.utc
+                    ).timestamp(),
+                    "open_lower_bound": False,
+                    "open_upper_bound": False,
+                },
+                "2021-03-15T00:00:00Z",
+                "2021-03-01T00:00:00Z",
+                "2021-04-01T00:00:00Z",
+            ),
+        ],
+    )
+    def test_resolve_with_bounds(
+        self,
+        post_numeric_public,
+        user_admin_client,
+        status_code,
+        q_props,
+        resolution,
+        lower,
+        upper,
+    ):
+        question = post_numeric_public.question
+        for key, value in q_props.items():
+            setattr(question, key, value)
+        question.save()
+        url = reverse("question-resolve", args=[question.id])
+        payload = {
+            "resolution": resolution,
+            "actual_resolve_time": datetime.max.strftime("%Y-%m-%dT%H:%M:%S"),
+            "resolution_lower_bound": lower,
+            "resolution_upper_bound": upper,
+        }
+        response = user_admin_client.post(
+            url, data=json.dumps(payload), content_type="application/json"
+        )
+        assert response.status_code == status_code
+        question.refresh_from_db()
+        if status_code == 200:
+            assert question.resolution_lower_bound is not None
+            assert question.resolution_upper_bound is not None
+        else:
+            assert question.resolution is None
+            assert question.resolution_lower_bound is None
+
+    def test_bounds_in_api_and_cleared_on_unresolve(
+        self, post_numeric_public, user_admin_client
+    ):
+        question = post_numeric_public.question
+        for key, value in self.NUMERIC.items():
+            setattr(question, key, value)
+        question.save()
+        response = user_admin_client.post(
+            reverse("question-resolve", args=[question.id]),
+            data=json.dumps(
+                {
+                    "resolution": "5",
+                    "actual_resolve_time": datetime.max.strftime("%Y-%m-%dT%H:%M:%S"),
+                    "resolution_lower_bound": "4.5",
+                    "resolution_upper_bound": "5.5",
+                }
+            ),
+            content_type="application/json",
+        )
+        assert response.status_code == 200
+        question.refresh_from_db()
+        assert question.resolution == "5.0"
+        assert question.resolution_lower_bound == "4.5"
+        assert question.resolution_upper_bound == "5.5"
+
+        data = QuestionSerializer(question).data
+        assert data["resolution"] == "5.0"
+        assert data["resolution_lower_bound"] == "4.5"
+        assert data["resolution_upper_bound"] == "5.5"
+
+        response = user_admin_client.post(
+            reverse("question-unresolve", args=[question.id])
+        )
+        assert response.status_code == 200
+        question.refresh_from_db()
+        assert question.resolution is None
+        assert question.resolution_lower_bound is None
+        assert question.resolution_upper_bound is None
 
 
 class TestQuestionForecastAutoWithdrawal:

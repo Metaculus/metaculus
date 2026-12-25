@@ -68,34 +68,32 @@ const ForecastMakerGroupControls: FC<Props> = ({
         className="w-[274px] !overflow-visible border-gray-500 p-6 dark:border-gray-500-dark"
         itemClassName="!p-0 !py-2"
         items={[
-          ...[
-            {
-              id: "questionInfoHeader",
-              element: (
-                <p className="mb-4 mt-0 text-xs font-medium uppercase text-gray-500 dark:text-gray-500-dark">
-                  {t("subquestionDetails")}
-                </p>
-              ),
-            },
-            {
-              id: "questionInfo",
-              element: <GroupQuestionInfo question={question} />,
-            },
-            {
-              id: "lineBreak",
-              element: (
-                <hr className="my-4 border-gray-300 dark:border-gray-300-dark" />
-              ),
-            },
-            {
-              id: "actionsHeader",
-              element: (
-                <p className="m-0 mb-1 text-xs font-medium uppercase text-gray-500 dark:text-gray-500-dark">
-                  {t("actions")}
-                </p>
-              ),
-            },
-          ],
+          {
+            id: "questionInfoHeader",
+            element: (
+              <p className="mb-4 mt-0 text-xs font-medium uppercase text-gray-500 dark:text-gray-500-dark">
+                {t("subquestionDetails")}
+              </p>
+            ),
+          },
+          {
+            id: "questionInfo",
+            element: <GroupQuestionInfo question={question} />,
+          },
+          {
+            id: "lineBreak",
+            element: (
+              <hr className="my-4 border-gray-300 dark:border-gray-300-dark" />
+            ),
+          },
+          {
+            id: "actionsHeader",
+            element: (
+              <p className="m-0 mb-1 text-xs font-medium uppercase text-gray-500 dark:text-gray-500-dark">
+                {t("actions")}
+              </p>
+            ),
+          },
           ...(canWithdrawForecast(
             question as QuestionWithForecasts,
             permission

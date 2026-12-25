@@ -1,6 +1,7 @@
 import pytest
 
 from notifications.utils import (
+    generate_comment_preview_text,
     generate_email_comment_preview_text,
     generate_email_notebook_preview_text,
 )
@@ -75,6 +76,40 @@ def test_generate_email_comment_preview_text(
 
     assert preview == expected_preview
     assert found_mention == expected_found_mention
+
+
+@pytest.mark.parametrize(
+    "message,username,expected_preview",
+    [
+        # Markup that survives markdown + strip_tags must not reach the email as HTML
+        [
+            "<div>\n<script><</script>img src=x onerror=alert(1)//\n</div>",
+            None,
+            "\n&lt;img src=x onerror=alert(1)//\n",
+        ],
+        [
+            "@alice look\n\n<div>\n<script><</script>img src=x onerror=alert(1)//\n</div>",
+            "alice",
+            "<b>@alice</b> look\n\n&lt;img src=x onerror=alert(1)//\n",
+        ],
+        # Characters are escaped exactly once
+        ["Johnson & Johnson's", None, "Johnson &amp; Johnson&#x27;s"],
+        ["`<b>`", None, "&lt;b&gt;"],
+    ],
+)
+def test_generate_email_comment_preview_text_escapes_html(
+    message, username, expected_preview
+):
+    preview, _ = generate_email_comment_preview_text(message, username)
+
+    assert preview == expected_preview
+
+
+def test_generate_comment_preview_text_is_plain_text():
+    assert (
+        generate_comment_preview_text("Johnson & Johnson's `<b>` @(user)")
+        == "Johnson & Johnson's <b> @user"
+    )
 
 
 @pytest.mark.parametrize(

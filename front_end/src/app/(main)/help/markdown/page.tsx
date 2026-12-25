@@ -2,6 +2,7 @@ import Image from "next/image";
 import { getLocale } from "next-intl/server";
 
 import KatexRenderer from "@/components/katex_renderer";
+import { IFRAME_EMBED_SOURCES } from "@/constants/iframe_embeds";
 
 import content_pt from "./page_pt";
 import PageWrapper from "../../components/pagewrapper";
@@ -433,12 +434,9 @@ def hello_world():
         trusted sites, currently including:
       </p>
       <ul className="ml-5 list-disc">
-        <li>afdc.energy.gov</li>
-        <li>data.worldbank.org</li>
-        <li>finance.yahoo.com</li>
-        <li>fred.stlouisfed.org</li>
-        <li>ourworldindata.org</li>
-        <li>www.eia.gov</li>
+        {IFRAME_EMBED_SOURCES.map((source) => (
+          <li key={source}>{source}</li>
+        ))}
         <li>metaculus.com</li>
       </ul>
       <p>For example, you can embed a Metaculus question via iframe:</p>

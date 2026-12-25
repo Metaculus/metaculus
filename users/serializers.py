@@ -5,11 +5,28 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from comments.models import KeyFactor
-from projects.models import Project
 from scoring.models import LeaderboardEntry
-from users.constants import forbidden_usernames, reserved_username_prefixes
+from users.constants import ReservedTermReason, reserved_username_terms
 from users.models import User, UserCampaignRegistration
 from users.services.bots_management import get_max_bots
+from users.services.reserved_usernames import find_reserved_term
+from users.services.username_scripts import mixes_scripts
+
+RESERVED_USERNAME_MESSAGES = {
+    ReservedTermReason.PRODUCT_NAME: (
+        'Usernames can\'t include "{term}" or other Metaculus product names, '
+        "so they aren't mistaken for official accounts. "
+        "Choose a different username."
+    ),
+    ReservedTermReason.STAFF_ROLE: (
+        'Usernames can\'t include "{term}" or similar role names, '
+        "so they aren't mistaken for Metaculus staff. "
+        "Choose a different username."
+    ),
+    ReservedTermReason.RESERVED_NAME: (
+        "This username is reserved. Choose a different username."
+    ),
+}
 
 
 class BaseUserSerializer(serializers.ModelSerializer):
@@ -175,7 +192,6 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
         fields = (
             "bio",
             "website",
-            "is_bot",
             "twitter",
             "linkedin",
             "facebook",
@@ -210,7 +226,9 @@ class BotUpdateProfileSerializer(UserUpdateProfileSerializer):
         fields = UserUpdateProfileSerializer.Meta.fields + ("username",)
 
 
-def validate_username(value: str):
+def validate_username(value: str) -> str:
+    # create_user NFKC-normalizes too, so check the name that will be stored
+    value = User.normalize_username(value)
     value = serializers.RegexField(
         r"^\w([\w.@+-]*\w)?$",
         error_messages={
@@ -221,14 +239,17 @@ def validate_username(value: str):
         },
     ).run_validation(value)
 
-    if value.lower() in forbidden_usernames:
-        raise serializers.ValidationError("this username is not allowed")
+    if term := find_reserved_term(value):
+        _, reason = reserved_username_terms[term]
+        raise serializers.ValidationError(
+            RESERVED_USERNAME_MESSAGES[reason].format(term=term)
+        )
 
-    for prefix in reserved_username_prefixes:
-        if value.lower().startswith(prefix):
-            raise serializers.ValidationError(
-                f'Usernames starting with "{prefix}" are reserved for Metaculus bots'
-            )
+    if mixes_scripts(value):
+        raise serializers.ValidationError(
+            "Usernames can't mix letters from different alphabets "
+            "(like Latin and Cyrillic). Use letters from one alphabet."
+        )
 
     if User.objects.filter(username__iexact=value).exists():
         raise serializers.ValidationError("The username is already taken")
@@ -240,7 +261,7 @@ def validate_username_change(user: User, username: str):
     username = validate_username(username)
 
     if old_usernames := user.get_old_usernames():
-        _, change_date = old_usernames[0]
+        _, change_date = old_usernames[-1]
 
         if (timezone.now() - change_date) < timedelta(days=180):
             raise ValidationError("can only change username once every 180 days")
@@ -279,17 +300,6 @@ class EmailChangeSerializer(serializers.Serializer):
 
 
 class UserCampaignRegistrationSerializer(serializers.ModelSerializer):
-    add_to_project = serializers.IntegerField(required=False)
-
     class Meta:
         model = UserCampaignRegistration
-        fields = ("details", "key", "add_to_project")
-
-    def validate_add_to_project(self, value):
-        try:
-            return Project.objects.get(pk=value)
-
-        except Project.DoesNotExist:
-            raise serializers.ValidationError(
-                "Project to add the user to doesn't exist"
-            )
+        fields = ("details", "key")

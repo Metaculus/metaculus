@@ -12,10 +12,7 @@ import React, {
   useState,
 } from "react";
 
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import Button from "@/components/ui/button";
 import { FormError } from "@/components/ui/form_field";
 import LoadingIndicator from "@/components/ui/loading_indicator";
@@ -45,12 +42,14 @@ import {
   isAllQuantileComponentsDirty,
   isForecastActive,
   isOpenQuestionPredicted,
+  makeDefaultSliderComponent,
 } from "@/utils/forecasts/helpers";
 import {
   extractPrevNumericForecastValue,
   getInitialQuantileDistributionComponents,
   getInitialSliderDistributionComponents,
 } from "@/utils/forecasts/initial_values";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import { getPredictionDisplayValue } from "@/utils/formatters/prediction";
 import { computeQuartilesFromCDF } from "@/utils/math";
 import { isQuestionPrePrediction } from "@/utils/questions/predictions";
@@ -229,12 +228,7 @@ const ForecastMakerContinuous: FC<Props> = ({
   const handleAddComponent = () => {
     setSliderDistributionComponents([
       ...sliderDistributionComponents,
-      {
-        left: 0.4,
-        right: 0.6,
-        center: 0.5,
-        weight: 1,
-      },
+      makeDefaultSliderComponent(),
     ]);
   };
 
@@ -328,7 +322,7 @@ const ForecastMakerContinuous: FC<Props> = ({
     const payload = buildForecastPayload(forecastExpiration);
     if (!payload) return;
 
-    const response = await createForecasts(post.id, payload);
+    const response = await submitForecasts(post, payload);
     setIsDirty(false);
     if (response && "errors" in response && !!response.errors) {
       setSubmitError(response.errors);

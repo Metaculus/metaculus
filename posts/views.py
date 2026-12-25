@@ -91,6 +91,12 @@ def posts_list_api_view(request):
     include_conditional_cps = serializers.BooleanField(allow_null=True).run_validation(
         request.query_params.get("include_conditional_cps")
     )
+    include_coherence = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_coherence", True)
+    )
+    include_cp_scores = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_cp_scores", True)
+    )
     group_cutoff = (
         serializers.IntegerField(
             allow_null=True, default=3, max_value=3, min_value=0
@@ -118,6 +124,8 @@ def posts_list_api_view(request):
         include_conditional_cps=include_conditional_cps,
         include_average_scores=True,
         include_user_forecasts=True,
+        include_coherence=include_coherence,
+        include_cp_scores=include_cp_scores,
     )
 
     return paginator.get_paginated_response(data)
@@ -168,6 +176,9 @@ def posts_list_oldapi_view(request):
 
     paginator = LimitOffsetPagination()
     qs = Post.objects.all()
+    include_cp_scores = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_cp_scores", True)
+    )
 
     # Apply filtering
     filters_serializer = OldQuestionFilterSerializer(data=request.query_params)
@@ -196,6 +207,7 @@ def posts_list_oldapi_view(request):
         current_user=request.user,
         include_descriptions=True,
         include_user_forecasts=True,
+        include_cp_scores=include_cp_scores,
     )
 
     # Given we limit the feed to binary questions, we expect each post to have a question with a description
@@ -207,6 +219,9 @@ def posts_list_oldapi_view(request):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def post_detail_oldapi_view(request: Request, pk):
+    include_cp_scores = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_cp_scores", True)
+    )
     qs = get_posts_feed(qs=Post.objects.all(), ids=[pk], user=request.user)
     posts = serialize_post_many(
         qs,
@@ -214,6 +229,7 @@ def post_detail_oldapi_view(request: Request, pk):
         with_cp=True,
         with_subscriptions=True,
         include_user_forecasts=True,
+        include_cp_scores=include_cp_scores,
     )
 
     if not posts:
@@ -236,8 +252,24 @@ def post_detail(request: Request, pk):
     with_cp = serializers.BooleanField(allow_null=True).run_validation(
         request.query_params.get("with_cp", True)
     )
+    include_cp_history = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_cp_history", True)
+    )
+    include_movements = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_movements", True)
+    )
+    include_coherence = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_coherence", True)
+    )
+    include_cp_scores = serializers.BooleanField(allow_null=True).run_validation(
+        request.query_params.get("include_cp_scores", True)
+    )
 
-    qs = Post.objects.filter_permission(user=user).filter(pk=pk)
+    qs = (
+        Post.objects.filter_permission(user=user)
+        .filter(pk=pk)
+        .values_list("pk", flat=True)
+    )
     posts = serialize_post_many(
         qs,
         current_user=acting_user,
@@ -245,10 +277,12 @@ def post_detail(request: Request, pk):
         with_subscriptions=True,
         with_key_factors=True,
         include_descriptions=True,
-        include_cp_history=True,
-        include_movements=True,
+        include_cp_history=include_cp_history,
+        include_movements=include_movements,
         include_average_scores=True,
         include_user_forecasts=True,
+        include_coherence=include_coherence,
+        include_cp_scores=include_cp_scores,
     )
 
     if not posts:
@@ -302,8 +336,17 @@ def remove_from_project(request, pk):
     post = get_object_or_404(Post, pk=pk)
     check_can_edit_post(post, request.user)
 
-    project_id = request.data["project_id"]
-    post.projects.set([x for x in post.projects.all() if x.id != project_id])
+    project_id = serializers.IntegerField().run_validation(
+        request.data.get("project_id")
+    )
+    project = get_object_or_404(Project, pk=project_id)
+
+    # Editing the post is not enough: the target project's own curators decide
+    # what it lists, the same as for reposts
+    permission = get_project_permission_for_user(project, user=request.user)
+    ObjectPermission.can_remove_post_from_project(permission, raise_exception=True)
+
+    post.projects.remove(project)
     post.save()
     return Response({}, status=status.HTTP_200_OK)
 
@@ -454,7 +497,7 @@ def post_view_event_api_view(request: Request, pk: int):
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def upload_image_api_view(request):
-    image = request.data["image"]
+    image = request.data.get("image")
 
     file_url = validate_and_upload_image(image)
 

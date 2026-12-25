@@ -38,8 +38,6 @@ from authentication.services.common import (
     SignupInviteService,
     get_tokens_for_user,
 )
-from projects.models import ProjectUserPermission
-from projects.permissions import ObjectPermission
 from users.models import User
 from users.serializers import UserPrivateSerializer, validate_username
 from users.services.common import register_user_to_campaign, change_user_password
@@ -91,7 +89,6 @@ def signup_api_view(request):
     username = serializer.validated_data["username"]
     password = serializer.validated_data["password"]
 
-    project = serializer.validated_data.get("add_to_project", None)
     campaign_key = serializer.validated_data.get("campaign_key", None)
     campaign_data = serializer.validated_data.get("campaign_data", None)
     redirect_url = serializer.validated_data.get("redirect_url", None)
@@ -110,9 +107,6 @@ def signup_api_view(request):
         # Activate user
         is_active = True
 
-    if project is not None and project.default_permission is None:
-        raise ValidationError("Cannot add user to a private project")
-
     with transaction.atomic():
         user = User.objects.create_user(
             username=username,
@@ -123,12 +117,8 @@ def signup_api_view(request):
             language=language,
             app_theme=app_theme,
             newsletter_optin=newsletter_optin,
+            metadata={"signup_details": {"method": "password"}},
         )
-
-        if campaign_key is None and project is not None:
-            ProjectUserPermission.objects.create(
-                user=user, project=project, permission=ObjectPermission.FORECASTER
-            )
 
         is_active = user.is_active
         tokens = None
@@ -142,7 +132,7 @@ def signup_api_view(request):
         send_activation_email(user, redirect_url)
 
     if campaign_key is not None:
-        register_user_to_campaign(user, campaign_key, campaign_data, project)
+        register_user_to_campaign(user, campaign_key, campaign_data)
 
     return Response(
         {
@@ -166,7 +156,7 @@ def signup_simplified_api_view(request):
         raise ValidationError("Simplified signup flow is not available")
 
     username = serializers.CharField().run_validation(request.data.get("username"))
-    validate_username(username)
+    username = validate_username(username)
 
     user = User.objects.create_user(
         username=username,

@@ -207,7 +207,8 @@ describe("InitializedMarkdownEditor", () => {
 
     it("correctly handles iframe", async () => {
       // Given
-      const markdown = '<iframe src="https://example.com"></iframe>';
+      const markdown =
+        '<iframe src="https://ourworldindata.org/grapher/x"></iframe>';
 
       // When
       await renderWithAct(
@@ -221,7 +222,7 @@ describe("InitializedMarkdownEditor", () => {
 
     it("correctly handles self-closing iframes", async () => {
       // Given
-      const markdown = '<iframe src="https://example.com" />';
+      const markdown = '<iframe src="https://ourworldindata.org/grapher/x" />';
 
       // When
       await renderWithAct(
@@ -237,7 +238,7 @@ describe("InitializedMarkdownEditor", () => {
       // Given
       const markdown = `
       <iframe 
-        src="https://example.com" 
+        src="https://ourworldindata.org/grapher/x" 
         loading="lazy"
         style="border: none;" 
         width="560" 
@@ -256,7 +257,9 @@ describe("InitializedMarkdownEditor", () => {
       // Then
       const iframe = document.querySelector("iframe");
       expect(iframe).toBeInTheDocument();
-      expect(iframe?.getAttribute("src")).toBe("https://example.com");
+      expect(iframe?.getAttribute("src")).toBe(
+        "https://ourworldindata.org/grapher/x"
+      );
       expect(iframe?.getAttribute("loading")).toBe("lazy");
       expect(iframe?.getAttribute("style")).toBe("border: none;");
       expect(iframe?.getAttribute("width")).toBe("560");

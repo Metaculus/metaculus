@@ -1,5 +1,5 @@
-FROM node:24-bookworm-slim AS node
-FROM oven/bun:1.3 AS bun
+FROM node:24.24.0-bookworm-slim AS node
+FROM oven/bun:1.4.5 AS bun
 
 FROM python:3.12-slim-bookworm AS base
 
@@ -7,7 +7,7 @@ FROM python:3.12-slim-bookworm AS base
 COPY --from=node /usr/local/bin/node /usr/local/bin/
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/
 
-ARG NGINX_MIN_VERSION=1.30.1
+ARG NGINX_MIN_VERSION=1.30.7
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -35,7 +35,6 @@ FROM base AS frontend_deps
 WORKDIR /app/front_end
 
 COPY front_end/package.json front_end/bun.lock ./
-COPY front_end/patches ./patches
 ENV NODE_ENV=production
 RUN bun install --frozen-lockfile
 
@@ -104,14 +103,26 @@ COPY front_end/ /app/front_end/
 # Copy node_modules from deps stage
 COPY --from=frontend_deps /app/front_end/node_modules /app/front_end/node_modules
 
+# Identifies this frontend version, so open tabs can tell when it changed.
+# final_env must set the same value: if it's missing at runtime, every link click
+# becomes a full page load.
+ARG NEXT_DEPLOYMENT_ID
+ENV NEXT_DEPLOYMENT_ID=$NEXT_DEPLOYMENT_ID
+
 # Build frontend
+#
+# Next.js derives server action IDs from the encryption key and picks a random key
+# per build by default, which breaks every action in tabs opened before a deploy.
+# This fixed value keeps the IDs stable. It isn't a secret: it ends up in the
+# image, which is public. To encrypt with a private key, set
+# NEXT_SERVER_ACTIONS_ENCRYPTION_KEY at runtime. Different keys only work without
+# inline server actions, which the metaculus/no-inline-server-directive lint rule
+# blocks.
 ENV NODE_ENV=production
 RUN cd front_end \
-    && NODE_OPTIONS=--max-old-space-size=8192 bun run build \
+    && NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(printf '%-32s' metaculus-server-action-ids | base64)" \
+        NODE_OPTIONS=--max-old-space-size=8192 bun run build \
     && rm -rf .next/cache
-
-# Inject Sentry sourcemaps
-RUN cd front_end && bun x sentry-cli sourcemaps inject .next
 
 # ============================================================
 # FINAL ENVIRONMENT
@@ -149,7 +160,9 @@ RUN mkdir -p /home/app && chown 1001:0 /home/app
 USER 1001
 
 # Runtime configuration
+ARG NEXT_DEPLOYMENT_ID
 ENV HOME=/home/app \
+    NEXT_DEPLOYMENT_ID=$NEXT_DEPLOYMENT_ID \
     PORT=8080 \
     GUNICORN_WORKERS=4 \
     NODE_INSTANCES=1 \

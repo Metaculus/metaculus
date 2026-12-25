@@ -9,7 +9,7 @@ declare module "file-saver" {
    * @param filename - The optional name of the file to be downloaded. If omitted, the name used in the file data will be used. If none is provided "download" will be used.
    * @param options - Optional FileSaver.js config
    */
-  declare function FileSaver(
+  function FileSaver(
     data: Blob | string,
     filename?: string,
     options?: FileSaver.FileSaverOptions
@@ -23,13 +23,13 @@ declare module "file-saver" {
    * @deprecated use `{ autoBom: false }` as the third argument
    */
   // tslint:disable-next-line:unified-signatures
-  declare function FileSaver(
+  function FileSaver(
     data: Blob | string,
     filename?: string,
     disableAutoBOM?: boolean
   ): void;
 
-  declare namespace FileSaver {
+  namespace FileSaver {
     interface FileSaverOptions {
       /**
        * Automatically provide Unicode text encoding hints

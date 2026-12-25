@@ -93,14 +93,12 @@ export function cdfFromSliders(
     { length: inboundOutcomeCount + 1 },
     (_, i) => i * step
   );
-  let cdf = [
-    ...xArr.map((x) =>
-      logisticCDF(x, params.mode, params.scale, params.asymmetry)
-    ),
-  ];
+  let cdf = xArr.map((x) =>
+    logisticCDF(x, params.mode, params.scale, params.asymmetry)
+  );
   // clip cdf from closed_bounds
-  const scale_lower_to = lowerOpen ? 0 : cdf[0] ?? 0;
-  const scale_upper_to = upperOpen ? 1 : cdf[cdf.length - 1] ?? 1;
+  const scale_lower_to = lowerOpen ? 0 : (cdf[0] ?? 0);
+  const scale_upper_to = upperOpen ? 1 : (cdf[cdf.length - 1] ?? 1);
   const rescaled_inbound_mass = scale_upper_to - scale_lower_to;
   cdf = cdf.map((x) => (x - scale_lower_to) / rescaled_inbound_mass);
 
@@ -108,6 +106,34 @@ export function cdfFromSliders(
     cdf = [];
   }
   return cdf;
+}
+
+/** Internal location (0-1) where the CDF reaches `percentile` (0-100) */
+export function percentileFromCdf(
+  cdf: number[],
+  percentile: number,
+  discrete?: boolean
+): number {
+  if (cdf === null) {
+    cdf = [];
+  }
+  const target = percentile / 100;
+  for (let i = 0; i < cdf.length; i++) {
+    /* eslint-disable @typescript-eslint/no-non-null-assertion */
+    if (cdf[i]! >= target) {
+      if (i === 0) return 0;
+
+      if (discrete) {
+        return (i - 0.5) / (cdf.length - 1);
+      }
+
+      const diff = cdf[i]! - cdf[i - 1]!;
+      const adjustedPercentile = (target - cdf[i - 1]!) / diff;
+      return (i - 1 + adjustedPercentile) / (cdf.length - 1);
+    }
+    /* eslint-enable @typescript-eslint/no-non-null-assertion */
+  }
+  return 1;
 }
 
 export function computeQuartilesFromCDF(
@@ -126,28 +152,8 @@ export function computeQuartilesFromCDF(
   extendedQuartiles?: boolean,
   discrete?: boolean
 ): Quartiles | ExtendedQuartiles {
-  function findPercentile(cdf: number[], percentile: number) {
-    if (cdf === null) {
-      cdf = [];
-    }
-    const target = percentile / 100;
-    for (let i = 0; i < cdf.length; i++) {
-      /* eslint-disable @typescript-eslint/no-non-null-assertion */
-      if (cdf[i]! >= target) {
-        if (i === 0) return 0;
-
-        if (discrete) {
-          return (i - 0.5) / (cdf.length - 1);
-        }
-
-        const diff = cdf[i]! - cdf[i - 1]!;
-        const adjustedPercentile = (target - cdf[i - 1]!) / diff;
-        return (i - 1 + adjustedPercentile) / (cdf.length - 1);
-      }
-      /* eslint-enable @typescript-eslint/no-non-null-assertion */
-    }
-    return 1;
-  }
+  const findPercentile = (cdf: number[], percentile: number) =>
+    percentileFromCdf(cdf, percentile, discrete);
 
   const median = findPercentile(cdf, 50);
   const lower25 = findPercentile(cdf, 25);
@@ -295,8 +301,8 @@ export function rescaleCdf(
   const step = 1 / (cdf.length - 1);
   const xArr = Array.from({ length: cdf.length }, (_, i) => i * step);
   const evalLocations = xArr.map((x) => scaleInternalLocation(x, newScaling));
-  const newCdf = [
-    ...evalLocations.map((x) => getCdfAt(x, cdf, originalScaling) ?? 0),
-  ];
+  const newCdf = evalLocations.map(
+    (x) => getCdfAt(x, cdf, originalScaling) ?? 0
+  );
   return newCdf;
 }

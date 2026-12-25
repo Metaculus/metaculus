@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Count, QuerySet, Q, F, Exists, OuterRef
 from django.utils import timezone
@@ -90,6 +91,19 @@ class Question(TimeStampedModel, TranslatedModel):  # type: ignore
 
     type = models.CharField(max_length=20, choices=QuestionType.choices)
     resolution = models.TextField(null=True, blank=True)
+    resolution_lower_bound = models.TextField(
+        null=True,
+        blank=True,
+        help_text="""Numeric and date questions only. With resolution_upper_bound, scores
+        the question on the forecast's probability mass between the two bounds
+        instead of the bucket containing `resolution`, which stays the displayed
+        value. Same format as `resolution`.""",
+    )
+    resolution_upper_bound = models.TextField(
+        null=True,
+        blank=True,
+        help_text="See resolution_lower_bound.",
+    )
     include_bots_in_aggregates = models.BooleanField(default=False)
     question_weight = models.FloatField(default=1.0)
     default_score_type = models.CharField(
@@ -311,12 +325,46 @@ class Question(TimeStampedModel, TranslatedModel):  # type: ignore
         ):
             raise ValidationError("Scheduled Resolve Time must be after open_time")
 
+        self.clean_resolution_bounds()
+
         if (
             self.post_id
             and self.post.curation_status == self.post.CurationStatus.APPROVED
             and (error := self.get_missing_dates_error())
         ):
             raise ValidationError(error)
+
+    def clean_resolution_bounds(self):
+        """
+        Validates bounds set outside the resolve endpoint (e.g. in admin) the
+        same way it does. Bounds without a resolution are cleared on save.
+        """
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+
+        from questions.serializers.common import validate_question_resolution_bounds
+        from scoring.score_math import get_resolution_range
+
+        lower = (self.resolution_lower_bound or "").strip() or None
+        upper = (self.resolution_upper_bound or "").strip() or None
+        # a blank resolution is cleared on save, like None
+        if not (self.resolution or "").strip() or (lower is None and upper is None):
+            return
+        try:
+            lower, upper = validate_question_resolution_bounds(
+                self, self.resolution, lower, upper
+            )
+        except DRFValidationError as e:
+            raise ValidationError(e.detail)
+        except (ValueError, TypeError):
+            # e.g. a resolution that isn't a valid location
+            raise ValidationError("Resolution bounds require a valid resolution.")
+        self.resolution_lower_bound, self.resolution_upper_bound = lower, upper
+        try:
+            get_resolution_range(self)
+        except ValueError:
+            raise ValidationError(
+                "Resolution bounds have zero width on the question's scale."
+            )
 
     def get_missing_dates_error(self) -> str | None:
         missing = [
@@ -340,6 +388,11 @@ class Question(TimeStampedModel, TranslatedModel):  # type: ignore
         # Ensure resolution is always null or non-empty string
         if self.resolution is not None and self.resolution.strip() == "":
             self.resolution = None
+        # Same for the bounds, which are also cleared without a resolution
+        if self.resolution is None or not (self.resolution_lower_bound or "").strip():
+            self.resolution_lower_bound = None
+        if self.resolution is None or not (self.resolution_upper_bound or "").strip():
+            self.resolution_upper_bound = None
 
         # Some simple field enforcement
         if self.type not in [
@@ -730,6 +783,21 @@ class Forecast(models.Model):
         blank=True,
     )
 
+    resilience: float | None = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0.0), MaxValueValidator(1.0)],
+        help_text=(
+            "Optional, forecaster-reported resilience of this forecast: how little "
+            "they expect it to move if they learned more. 0 = no relevant "
+            "information (e.g. a question in a language they can't read, "
+            "forecast 0.5 out of ignorance); 1 = fully informed (e.g. 0.5 on a "
+            "fair coin flip). This is the weight of evidence behind the forecast, "
+            "NOT how extreme or certain the probability is: a 50% forecast can "
+            "have resilience 1 and a 99% forecast can have resilience 0."
+        ),
+    )
+
     class Meta:
         indexes = [
             models.Index(fields=["author", "question", "start_time"]),
@@ -740,6 +808,11 @@ class Forecast(models.Model):
             models.CheckConstraint(
                 check=Q(end_time__isnull=True) | Q(end_time__gt=F("start_time")),
                 name="end_time_after_start_time",
+            ),
+            models.CheckConstraint(
+                check=Q(resilience__isnull=True)
+                | Q(resilience__gte=0.0, resilience__lte=1.0),
+                name="forecast_resilience_between_0_and_1",
             ),
         ]
 

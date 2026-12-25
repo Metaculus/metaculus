@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import functools
 import hashlib
 import html
 import json
@@ -7,15 +8,23 @@ import logging
 from datetime import datetime
 import time
 
-import aiohttp
 from django.conf import settings
 from django.core.cache import cache
 from django.db.models import F, Q, TextField
 from django.db.models.functions import MD5, Concat
 from google.auth.transport.requests import Request
 from google.oauth2 import service_account
+from django.db.models.query import QuerySet
 from modeltranslation.translator import translator
-from modeltranslation.utils import build_localized_fieldname
+from modeltranslation.utils import (
+    build_localized_fieldname,
+    get_language as get_translation_language,
+    resolution_order,
+)
+
+from utils.http import get_async_http_client
+
+TRANSLATE_API_TIMEOUT_S = 300
 
 
 def migration_update_default_fields(model, translation_fields):
@@ -63,17 +72,18 @@ async def agoogle_translate_detect_language(text):
     }
     data = {"content": text}
 
-    async with aiohttp.ClientSession() as session:
-        async with session.post(url, headers=headers, json=data) as response:
-            if response.status == 200:
-                result = await response.json()
-                langCode = result["languages"][0]["languageCode"]
-                if "-" in langCode:
-                    langCode = langCode.split("-")[0]
-                return langCode
-            else:
-                error = await response.text()
-                raise Exception(f"Error detecting language: {error}")
+    async with get_async_http_client(TRANSLATE_API_TIMEOUT_S) as client:
+        response = await client.post(url, headers=headers, json=data)
+
+    if response.status_code == 200:
+        result = response.json()
+        langCode = result["languages"][0]["languageCode"]
+        if "-" in langCode:
+            langCode = langCode.split("-")[0]
+        return langCode
+    else:
+        error = response.text
+        raise Exception(f"Error detecting language: {error}")
 
 
 async def agoogle_translate_text(source_language, target_language, text):
@@ -102,18 +112,19 @@ async def agoogle_translate_text(source_language, target_language, text):
         "contents": text,
     }
 
-    async with aiohttp.ClientSession() as session:
-        async with session.post(url, headers=headers, json=data) as response:
-            if response.status == 200:
-                result = await response.json()
-                output = result["translations"][0]["translatedText"]
-                # See the comment above with the new lines
-                output = output.replace("<br>", "\n")
-                output = html.unescape(output)
-                return output
-            else:
-                error = await response.text()
-                raise Exception(f"Error translating text: {error}")
+    async with get_async_http_client(TRANSLATE_API_TIMEOUT_S) as client:
+        response = await client.post(url, headers=headers, json=data)
+
+    if response.status_code == 200:
+        result = response.json()
+        output = result["translations"][0]["translatedText"]
+        # See the comment above with the new lines
+        output = output.replace("<br>", "\n")
+        output = html.unescape(output)
+        return output
+    else:
+        error = response.text
+        raise Exception(f"Error translating text: {error}")
 
 
 # Other utils
@@ -409,3 +420,38 @@ def update_translations_for_model(
     logging.info(f"Updated translations for {total_objects} objects")
 
     return processed_count
+
+
+@functools.cache
+def get_unused_translation_columns(model, language: str) -> tuple[str, ...]:
+    """
+    Base and localized columns outside the language's and the original language's
+    fallback chains; is_current_content_translated() reads within them too
+    """
+
+    columns = []
+    for name, fields in translator.get_options_for_model(model).all_fields.items():
+        fallbacks = getattr(model, name).fallback_languages
+        used = {
+            *resolution_order(language, fallbacks),
+            *resolution_order(settings.ORIGINAL_LANGUAGE_CODE, fallbacks),
+        }
+        columns += [name, *(f.name for f in fields if f.language not in used)]
+
+    return tuple(columns)
+
+
+def defer_unused_translations(queryset: QuerySet, *related: str) -> QuerySet:
+    language = get_translation_language()
+    models = [("", queryset.model)] + [
+        (f"{name}__", queryset.model._meta.get_field(name).related_model)
+        for name in related
+    ]
+    columns = [
+        prefix + column
+        for prefix, model in models
+        for column in get_unused_translation_columns(model, language)
+    ]
+
+    # Plain QuerySet.defer: the multilingual one widens base names to every language
+    return QuerySet.defer(queryset, *columns)

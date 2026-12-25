@@ -12,7 +12,7 @@ import {
 } from "@/app/(main)/accounts/settings/actions";
 import Button from "@/components/ui/button";
 import { CurrentBot } from "@/types/users";
-import { extractError } from "@/utils/core/errors";
+import { extractError, logError } from "@/utils/core/errors";
 
 import BotUpdateButton from "./update_button";
 
@@ -35,13 +35,20 @@ const BotControls: FC<Props> = ({ bot }) => {
     }
 
     setIsLoading(true);
-    const response = await getBotTokenAction(id);
-    setIsLoading(false);
 
-    if (response.token) {
-      setApiToken(response.token);
-    } else if (response.errors) {
-      toast.error(extractError(response.errors) ?? null);
+    try {
+      const response = await getBotTokenAction(id);
+
+      if (response.token) {
+        setApiToken(response.token);
+      } else if (response.errors) {
+        toast.error(extractError(response.errors) ?? null);
+      }
+    } catch (error) {
+      logError(error);
+      toast.error(t("unexpectedError"));
+    } finally {
+      setIsLoading(false);
     }
   };
 

@@ -2,6 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { CoherenceLinksApiClass } from "@/services/api/coherence_links/coherence_links.server";
 import { AggregateLinkVoteValue } from "@/services/api/coherence_links/coherence_links.shared";
@@ -30,7 +31,7 @@ import {
 } from "@/types/coherence";
 import { ErrorResponse } from "@/types/fetch";
 import { NotebookPost, PostSubscription } from "@/types/post";
-import { Question } from "@/types/question";
+import { Question, ResolutionBounds } from "@/types/question";
 import { DataParams, DeepPartial } from "@/types/utils";
 import { VoteDirection } from "@/types/votes";
 import { ApiError } from "@/utils/core/errors";
@@ -84,12 +85,17 @@ export async function createForecasts(
   postId: number,
   forecasts: ForecastPayload[],
   revalidate = true
-) {
+): Promise<
+  { firstForecastProjectIds: number[] } | { errors: ErrorResponse | undefined }
+> {
   try {
-    await ServerQuestionsApi.createForecasts(forecasts);
+    const response = await ServerQuestionsApi.createForecasts(forecasts);
     if (revalidate) {
       revalidatePath(`/questions/${postId}`);
     }
+    return {
+      firstForecastProjectIds: response.first_forecast_project_ids ?? [],
+    };
   } catch (err) {
     return {
       errors: ApiError.isApiError(err) ? err.data : undefined,
@@ -168,14 +174,16 @@ export async function resolveQuestion(
   questionId: number,
   resolution: string,
   actualResolveTime: string,
-  scoreAsTask: boolean
+  scoreAsTask: boolean,
+  resolutionBounds: ResolutionBounds | null = null
 ) {
   try {
     const { post_id } = await ServerQuestionsApi.resolve(
       questionId,
       resolution,
       actualResolveTime,
-      scoreAsTask
+      scoreAsTask,
+      resolutionBounds
     );
 
     revalidatePath(`/questions/${post_id}`);
@@ -322,12 +330,93 @@ export async function changePostSubscriptions(
   return response;
 }
 
-export async function getPostZipData(params: DataParams) {
-  const blob = await ServerPostsApi.getPostZipData(params);
-  const arrayBuffer = await blob.arrayBuffer();
-  const base64String = Buffer.from(arrayBuffer).toString("base64");
+// Errors are returned as values: Next.js hides thrown server action messages in production
+async function downloadAsDataUrl(
+  download: () => Promise<Blob>
+): Promise<{ dataUrl: string } | { error: string }> {
+  try {
+    const blob = await download();
+    const base64String = Buffer.from(await blob.arrayBuffer()).toString(
+      "base64"
+    );
+    return { dataUrl: `data:application/octet-stream;base64,${base64String}` };
+  } catch (err) {
+    if (ApiError.isApiError(err)) return { error: err.message };
+    throw err;
+  }
+}
 
-  return `data:application/octet-stream;base64,${base64String}`;
+const positiveInt = z.number().int().positive();
+
+const dataParamsSchema = z.object({
+  post_id: positiveInt.optional(),
+  post_ids: z.array(positiveInt).optional(),
+  question_id: positiveInt.optional(),
+  sub_question: positiveInt.optional(),
+  aggregation_methods: z.array(z.string()).optional(),
+  minimize: z.boolean().optional(),
+  user_ids: z.array(positiveInt).optional(),
+  include_comments: z.boolean().optional(),
+  include_scores: z.boolean().optional(),
+  include_bots: z.boolean().optional(),
+  include_user_data: z.boolean().optional(),
+  include_key_factors: z.boolean().optional(),
+  anonymized: z.boolean().optional(),
+}) satisfies z.ZodType<DataParams>;
+
+export async function getPostZipData(params: DataParams) {
+  const validated = dataParamsSchema.parse(params);
+  return downloadAsDataUrl(() => ServerPostsApi.getPostZipData(validated));
+}
+
+const aggregationsZipSchema = z.object({
+  postId: positiveInt,
+  subQuestionId: positiveInt.optional(),
+  aggregationMethods: z.string().optional(),
+  includeBots: z.boolean().optional(),
+  userIds: z.array(positiveInt).optional(),
+  joinedBeforeDate: z.string().optional(),
+});
+
+export async function getAggregationsPostZipData(
+  postId: number,
+  subQuestionId?: number,
+  aggregationMethods?: string,
+  includeBots?: boolean,
+  userIds?: number[],
+  joinedBeforeDate?: string
+) {
+  const args = aggregationsZipSchema.parse({
+    postId,
+    subQuestionId,
+    aggregationMethods,
+    includeBots,
+    userIds,
+    joinedBeforeDate,
+  });
+  return downloadAsDataUrl(() =>
+    ServerPostsApi.getAggregationsPostZipData(
+      args.postId,
+      args.subQuestionId,
+      args.aggregationMethods,
+      args.includeBots,
+      args.userIds,
+      args.joinedBeforeDate
+    )
+  );
+}
+
+const dataAccessStatusSchema = z.object({
+  post_id: positiveInt.optional(),
+  project_id: positiveInt.optional(),
+});
+
+export async function getDataAccessStatus(
+  params: z.infer<typeof dataAccessStatusSchema>
+) {
+  return await ServerPostsApi.getDataAccessStatus(
+    dataAccessStatusSchema.parse(params)
+  );
 }
 
 export async function emailData(params: DataParams) {

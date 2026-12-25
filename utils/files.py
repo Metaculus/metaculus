@@ -1,5 +1,6 @@
 import datetime
 import posixpath
+import uuid
 
 from PIL import Image
 from django.conf import settings
@@ -21,26 +22,45 @@ def generate_filename(storage, filename: str, upload_to: str = ""):
     return storage.generate_filename(filename)
 
 
-def validate_is_image(image_file: UploadedFile):
+# The stored name is generated; its extension follows the detected format
+IMAGE_FORMAT_EXTENSIONS = {
+    "JPEG": ".jpg",
+    # Pillow's name for a JPEG holding several pictures, common from phone cameras
+    "MPO": ".jpg",
+    "PNG": ".png",
+    "GIF": ".gif",
+    "WEBP": ".webp",
+    "AVIF": ".avif",
+}
+
+
+def get_image_extension(image_file: UploadedFile) -> str:
     try:
         image_file.seek(0)
-        Image.open(image_file).verify()
+        image = Image.open(image_file)
+        image.verify()
         image_file.seek(0)
     except Exception:
         raise ValidationError({"image": "Uploaded file is not a valid image."})
 
+    extension = IMAGE_FORMAT_EXTENSIONS.get(image.format)
+    if not extension:
+        raise ValidationError({"image": "Unsupported image format."})
+
+    return extension
+
 
 def validate_and_upload_image(image_file: UploadedFile):
-    if not image_file:
+    if not image_file or not isinstance(image_file, UploadedFile):
         raise ValidationError({"image": "No image file provided."})
 
     if image_file.size > settings.MAX_UPLOAD_SIZE:
         raise ValidationError({"image": "File size exceeds the allowed limit."})
 
-    validate_is_image(image_file)
+    extension = get_image_extension(image_file)
 
     filename = generate_filename(
-        default_storage, image_file.name, upload_to="user_uploaded"
+        default_storage, f"{uuid.uuid4().hex}{extension}", upload_to="user_uploaded"
     )
 
     # Save the processed image using the default storage system

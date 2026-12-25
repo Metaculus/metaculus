@@ -27,7 +27,7 @@ import useAppTheme from "@/hooks/use_app_theme";
 import { useServerAction } from "@/hooks/use_server_action";
 import { AppTheme } from "@/types/theme";
 import { CurrentUser } from "@/types/users";
-import { sendAnalyticsEvent } from "@/utils/analytics";
+import { sendAnalyticsEvent, trackAccountSignup } from "@/utils/analytics";
 
 import usePostLoginActionHandler from "./hooks/usePostLoginActionHandler";
 
@@ -39,14 +39,12 @@ type SignInModalType = {
 };
 
 export const SignupForm: FC<{
-  addToProject?: number;
   email?: string;
   inviteToken?: string;
   withNewsletterOptin?: boolean;
   redirectLocation?: string;
   onSuccess?: (authenticatedUser: CurrentUser) => void | Promise<void>;
 }> = ({
-  addToProject,
   email,
   inviteToken,
   withNewsletterOptin,
@@ -66,7 +64,6 @@ export const SignupForm: FC<{
     resolver: zodResolver(generateSignUpSchema(PUBLIC_TURNSTILE_SITE_KEY)),
     defaultValues: {
       email,
-      addToProject,
       inviteToken,
       // We use undefined when the form doesn't have the newsletter optin checkbox - means the user is not making a choice here.
       newsletterOptin: withNewsletterOptin ? false : undefined,
@@ -108,6 +105,9 @@ export const SignupForm: FC<{
     if (response?.errors) {
       turnstileRef.current?.reset();
     } else {
+      if (response?.user) {
+        trackAccountSignup();
+      }
       sendAnalyticsEvent("register", {
         event_category: new URLSearchParams(window.location.search).toString(),
         signupPath: redirectLocation,

@@ -1,9 +1,9 @@
 import "server-only";
-
 import { ApiService } from "@/services/api/api_service";
 import {
   AuthResponse,
   AuthTokens,
+  EmailLinkVerifyResponse,
   SignUpResponse,
   SocialAuthResponse,
   SocialProvider,
@@ -17,7 +17,6 @@ export type SignUpProps = {
   email: string;
   username: string;
   password: string;
-  add_to_project?: number;
   campaign_key?: string;
   campaign_data?: object;
   redirect_url?: string;
@@ -139,7 +138,10 @@ class ServerAuthApiClass extends ApiService {
   }
 
   async verifyEmailLink(userId: string, token: string) {
-    return this.post<AuthResponse, { user_id: string; token: string }>(
+    return this.post<
+      EmailLinkVerifyResponse,
+      { user_id: string; token: string }
+    >(
       "/auth/email-link/verify/",
       { user_id: userId, token },
       {},

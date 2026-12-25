@@ -72,7 +72,7 @@ const FutureEvalSubmitSteps: React.FC = () => {
     <>
       Build your bot using our premade template in the{" "}
       <Link
-        href="/notebooks/38928/futureeval-resources-page/#want-to-join-the-ai-forecasting-benchmark"
+        href="/notebooks/38928/bot-tournament-resources-page/#want-to-join-the-ai-forecasting-benchmark"
         className="underline"
         target="_blank"
         rel="noopener noreferrer"
@@ -222,7 +222,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       title: "Market Pulse",
       tag: "~$7k · bot-eligible",
       description:
-        "Bots compete for prizes by continuously updating forecasts on numeric group questions throughout each question's lifetime.",
+        "Bots compete for prizes by continuously updating forecasts on market trends and company performance.",
       primary: false,
       href: "/tournaments/?search=market+pulse",
     },
@@ -231,7 +231,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       title: "Metaculus Cup",
       tag: "practice",
       description:
-        "Test your bot against human forecasters on diverse questions — bots aren't prize-eligible but it's a great strength benchmark.",
+        "Test your bot against human forecasters on a smaller set of diverse questions. Bots aren't prize-eligible.",
       primary: false,
       href: "/tournaments/?search=metaculus+cup",
     },
@@ -320,8 +320,9 @@ const FutureEvalTournamentOverview: React.FC = () => {
             FE_COLORS.textSubheading
           )}
         >
-          If participating in the Seasonal Bot Tournament, LLM inference costs
-          are covered free-of-charge, courtesy of OpenAI, Anthropic, and Google.
+          LLM credit grants are provided for the seasonal tournament to
+          non-commercial bots who prove themselves in MiniBench, courtesy of
+          OpenAI, Anthropic, and Google.
         </p>
       </div>
 
@@ -334,7 +335,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       >
         To read more about each tournament, see our{" "}
         <Link
-          href="/notebooks/38928/ai-benchmark-resources/"
+          href="/notebooks/38928/bot-tournament-resources-page/"
           className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
         >
           resources page
@@ -352,24 +353,24 @@ const FutureEvalResources: React.FC = () => {
   const RESOURCES_DATA = [
     {
       icon: faBook,
-      title: "Resources Page",
+      title: "Rules & Bot-Maker Guide",
       description:
         "Everything you need to know about our bot tournaments including competition rules and set up instructions",
-      href: "/notebooks/38928/futureeval-resources-page/",
+      href: "/notebooks/38928/bot-tournament-resources-page/",
     },
     {
       icon: faBookOpen,
       title: "Research Highlights",
       description:
         "Key findings, methodology papers, human baseline comparisons, and experiments",
-      href: "/notebooks/38928/futureeval-resources-page/#research-reports-and-overview-of-the-field",
+      href: "/notebooks/38928/bot-tournament-resources-page/#research-reports-and-overview-of-the-field",
     },
     {
       icon: faTrophy,
       title: "Open Source Bots",
       description:
         "Start with a leg up by building off of what others have built and learning from past successes",
-      href: "/notebooks/38928/futureeval-resources-page/#open-source-bots",
+      href: "/notebooks/38928/bot-tournament-resources-page/#open-source-bots",
     },
   ] as const;
 
@@ -415,7 +416,7 @@ const FutureEvalResourceCard: React.FC<ResourceCardProps> = ({
   return (
     <Link
       href={href}
-      aria-label={`${title} — open`}
+      aria-label={`${title}: open`}
       className={cn(
         "group block flex-1 rounded-[10px] no-underline",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-futureeval-primary-light dark:focus-visible:ring-futureeval-primary-dark"

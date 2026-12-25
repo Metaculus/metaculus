@@ -22,6 +22,7 @@ from questions.models import (
     GroupOfQuestions,
     Forecast,
 )
+from questions.services.aggregate_cache import bump_version
 from questions.services.forecasts import rebuild_question_aggregations
 from questions.services.lifecycle import queue_reputation_refresh
 from questions.types import AggregationMethod
@@ -885,6 +886,27 @@ class GroupOfQuestionsAdmin(CustomTranslationAdmin):
             run_post_generate_history_snapshot.send(obj.post.id, request.user.id)
 
 
+class SpamAuthorFilter(admin.SimpleListFilter):
+    title = "spam authors"
+    parameter_name = "spam_authors"
+
+    def lookups(self, request, model_admin):
+        return [("include", "Include"), ("only", "Only")]
+
+    def choices(self, changelist):
+        choices = list(super().choices(changelist))
+        # The no-value choice is the default, which excludes spam authors
+        choices[0]["display"] = "Exclude"
+        return choices
+
+    def queryset(self, request, queryset):
+        if self.value() == "include":
+            return queryset
+        if self.value() == "only":
+            return queryset.filter(author__is_spam=True)
+        return queryset.filter(author__is_spam=False)
+
+
 @admin.register(Forecast)
 class ForecastAdmin(admin.ModelAdmin):
     list_display = ["__str__", "author", "question_id", "start_time", "end_time"]
@@ -898,7 +920,16 @@ class ForecastAdmin(admin.ModelAdmin):
         AutocompleteFilterFactory("Question", "question"),
         AutocompleteFilterFactory("Author", "author"),
         AutocompleteFilterFactory("Post", "question__post"),
+        SpamAuthorFilter,
     ]
+
+    def get_queryset(self, request):
+        # The default manager hides spam authors' forecasts. Start from all of
+        # them so their change pages open, and let SpamAuthorFilter exclude
+        # them from the list by default.
+        qs = Forecast.all_objects.all()
+        ordering = self.get_ordering(request)
+        return qs.order_by(*ordering) if ordering else qs
 
     def get_actions(self, request):
         actions = super().get_actions(request)
@@ -919,3 +950,11 @@ class AggregateForecastAdmin(admin.ModelAdmin):
         if "delete_selected" in actions:
             del actions["delete_selected"]
         return actions
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        bump_version(obj.question_id)
+
+    def delete_model(self, request, obj):
+        super().delete_model(request, obj)
+        bump_version(obj.question_id)
