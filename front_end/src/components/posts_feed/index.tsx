@@ -25,6 +25,7 @@ type Props = {
   // client re-derives "should tiles show right now" live from feedQueryParams.
   prefetchTiles?: boolean;
   forceLayout?: FeedLayout;
+  wideGrid?: boolean;
   clientFilterOptions?: FiltersFromSearchParamsOptions;
   isFeedQueryProvided?: boolean;
 };
@@ -42,6 +43,7 @@ const AwaitedPostsFeed: FC<Props> = async ({
   tilePlacement,
   prefetchTiles = true,
   forceLayout,
+  wideGrid,
   clientFilterOptions,
   isFeedQueryProvided,
 }) => {
@@ -73,6 +75,7 @@ const AwaitedPostsFeed: FC<Props> = async ({
       tilePlacement={tilePlacement}
       isCommunity={isCommunity}
       forceLayout={forceLayout}
+      wideGrid={wideGrid}
       clientFilterOptions={clientFilterOptions}
     />
   );

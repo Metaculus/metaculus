@@ -1,4 +1,4 @@
-import { CurrentUser } from "@/types/users";
+import { CurrentUser, InterfaceType } from "@/types/users";
 
 export type PostHogIdentity = {
   distinctId: string;
@@ -6,6 +6,7 @@ export type PostHogIdentity = {
     username: string;
     is_superuser: boolean;
     is_staff: boolean;
+    interface_type: InterfaceType;
     locale?: string;
     language?: string;
   };
@@ -17,13 +18,15 @@ export function getPostHogIdentity(
   user: CurrentUser,
   locale?: string
 ): PostHogIdentity {
-  const { id, username, is_superuser, is_staff, language } = user;
+  const { id, username, is_superuser, is_staff, interface_type, language } =
+    user;
   return {
     distinctId: id.toString(),
     properties: {
       username,
       is_superuser,
       is_staff,
+      interface_type,
       locale,
       language: language || locale,
     },

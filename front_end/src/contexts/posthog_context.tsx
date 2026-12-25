@@ -9,6 +9,9 @@ import { getPublicSetting } from "@/components/public_settings_script";
 import {
   AUTOTRANSLATION_COOKIE_NAME,
   AUTOTRANSLATION_FLAG_KEY,
+  CONSUMER_SIDEBAR_COOKIE_NAME,
+  CONSUMER_SIDEBAR_FLAG_KEY,
+  CONSUMER_SIDEBAR_VARIANTS,
   ExperimentAssignment,
   parseAssignment,
   SUBSCRIBE_CAPTURE_COOKIE_NAME,
@@ -34,14 +37,23 @@ function isSurveyBlockedReferrer(): boolean {
 
 // Experiment assignments are pinned in first-party cookies by the
 // middleware (proxy.ts) when an eligible visitor is enrolled
-function getAssignmentCookie(cookieName: string): ExperimentAssignment | null {
+function getAssignmentCookie(cookieName: string): ExperimentAssignment | null;
+function getAssignmentCookie<V extends string>(
+  cookieName: string,
+  variants: readonly V[]
+): { distinctId: string; variant: V } | null;
+function getAssignmentCookie(
+  cookieName: string,
+  variants?: readonly string[]
+): { distinctId: string; variant: string } | null {
   const raw = safeDocumentCookie.get(cookieName);
   if (!raw) return null;
 
   try {
     // Next.js URL-encodes cookie values when setting; document.cookie
     // returns them still encoded
-    return parseAssignment(decodeURIComponent(raw));
+    const value = decodeURIComponent(raw);
+    return variants ? parseAssignment(value, variants) : parseAssignment(value);
   } catch {
     return null;
   }
@@ -68,9 +80,15 @@ function CSPostHogProvider({
       const subscribeCaptureAssignment = getAssignmentCookie(
         SUBSCRIBE_CAPTURE_COOKIE_NAME
       );
-      // Both enrollments share one identity by construction (proxy.ts)
+      const consumerSidebarAssignment = getAssignmentCookie(
+        CONSUMER_SIDEBAR_COOKIE_NAME,
+        CONSUMER_SIDEBAR_VARIANTS
+      );
+      // All enrollments share one identity by construction (proxy.ts)
       const bootstrapAssignment =
-        autotranslationAssignment ?? subscribeCaptureAssignment;
+        autotranslationAssignment ??
+        subscribeCaptureAssignment ??
+        consumerSidebarAssignment;
 
       posthog.init(PUBLIC_POSTHOG_KEY, {
         api_host: PUBLIC_POSTHOG_BASE_URL,
@@ -99,6 +117,9 @@ function CSPostHogProvider({
                 [SUBSCRIBE_CAPTURE_FLAG_KEY]:
                   subscribeCaptureAssignment.variant,
               }),
+              ...(consumerSidebarAssignment && {
+                [CONSUMER_SIDEBAR_FLAG_KEY]: consumerSidebarAssignment.variant,
+              }),
             },
           },
         }),
@@ -111,6 +132,13 @@ function CSPostHogProvider({
             // pre-login exposures attributed to them. Skipped when already
             // identified as this user, to avoid a $set event per page load
             ph.identify(identity.distinctId, identity.properties);
+          } else if (identity) {
+            // Already-identified users skip identify() above, so they would
+            // never pick up this property. posthog-js drops the call when
+            // the stored properties are unchanged
+            ph.setPersonProperties({
+              interface_type: identity.properties.interface_type,
+            });
           }
           if (bootstrapAssignment) {
             // Bootstrapping marks flags as loaded, which makes posthog-js skip
