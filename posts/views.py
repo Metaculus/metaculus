@@ -291,6 +291,44 @@ def post_detail(request: Request, pk):
     return Response(posts[0])
 
 
+def _convert_questions_scaling(data) -> None:
+    """
+    Manually converts each question's `scaling` to range_min, range_max and zero_point.
+    Payloads of the wrong shape are left for the post serializer to reject.
+    """
+
+    if not isinstance(data, dict):
+        return
+
+    # TODO: move scaling handling
+    qdatas = []
+    qdata = data.get("question", None)
+    if qdata:
+        qdatas.append(qdata)
+
+    group_of_questions = data.get("group_of_questions")
+    if isinstance(group_of_questions, dict):
+        questions = group_of_questions.get("questions")
+        if isinstance(questions, list):
+            qdatas.extend(questions)
+
+    for qdata in qdatas:
+        if not isinstance(qdata, dict):
+            continue
+
+        scaling = qdata.pop("scaling", None)
+        if scaling is None:
+            # Keep the stored bounds on partial updates
+            continue
+
+        if not isinstance(scaling, dict):
+            raise ValidationError({"scaling": ["Expected a dictionary of items."]})
+
+        qdata["range_min"] = scaling.get("range_min")
+        qdata["range_max"] = scaling.get("range_max")
+        qdata["zero_point"] = scaling.get("zero_point")
+
+
 @api_view(["POST"])
 def post_create_api_view(request):
     """
@@ -299,18 +337,7 @@ def post_create_api_view(request):
     """
     author = get_acting_user(request, data=request.data)
 
-    # manually convert scaling to range_min, range_max, zero_point
-    # TODO: move scaling handling
-    qdatas = []
-    qdata = request.data.get("question", None)
-    if qdata:
-        qdatas.append(qdata)
-    qdatas.extend(request.data.get("group_of_questions", {}).get("questions", []))
-    for qdata in qdatas:
-        scaling = qdata.pop("scaling", {})
-        qdata["range_min"] = scaling.get("range_min")
-        qdata["range_max"] = scaling.get("range_max")
-        qdata["zero_point"] = scaling.get("zero_point")
+    _convert_questions_scaling(request.data)
 
     serializer = PostWriteSerializer(data=request.data, context={"user": request.user})
     serializer.is_valid(raise_exception=True)
@@ -356,18 +383,7 @@ def post_update_api_view(request, pk):
     post = get_object_or_404(Post, pk=pk)
     check_can_edit_post(post, request.user)
 
-    # manually convert scaling to range_min, range_max, zero_point
-    # TODO: move scaling handling
-    qdatas = []
-    qdata = request.data.get("question", None)
-    if qdata:
-        qdatas.append(qdata)
-    qdatas.extend(request.data.get("group_of_questions", {}).get("questions", []))
-    for qdata in qdatas:
-        scaling = qdata.pop("scaling", {})
-        qdata["range_min"] = scaling.get("range_min")
-        qdata["range_max"] = scaling.get("range_max")
-        qdata["zero_point"] = scaling.get("zero_point")
+    _convert_questions_scaling(request.data)
 
     serializer = PostUpdateSerializer(
         post, data=request.data, partial=True, context={"user": request.user}
