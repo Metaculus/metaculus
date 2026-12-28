@@ -9,8 +9,8 @@ import Tooltip from "@/components/ui/tooltip";
 import { PostWithForecasts } from "@/types/post";
 import { QuestionWithNumericForecasts, ScoreData } from "@/types/question";
 
-import { AdditionalScoresTable } from "../additional_scores_table";
 import GroupScoreCell from "./group_score_cell";
+import { AdditionalScoresTable } from "../additional_scores_table";
 
 type Props = {
   post: PostWithForecasts;

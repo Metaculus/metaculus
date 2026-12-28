@@ -14,7 +14,6 @@ import { BaseMapArea, MapType } from "@/types/experiments";
 import cn from "@/utils/core/cn";
 
 import RawMap from "./raw_map";
-
 import "./styles.css";
 
 type HoverCardRendererProps<T> = {

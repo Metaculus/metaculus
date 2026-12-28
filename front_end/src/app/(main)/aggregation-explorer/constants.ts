@@ -11,6 +11,7 @@ export const AGGREGATION_EXPLORER_OPTIONS: readonly AggregationOption[] = [
     id: AggregationMethod.joined_before_date,
     labelKey: "cohortJoinedBeforeDate",
     requiresDate: true,
+    isStaffOnly: true,
     supportsBotToggle: true,
     basedOn: AggregationMethod.recency_weighted,
   },
@@ -21,8 +22,8 @@ export const AGGREGATION_EXPLORER_OPTIONS: readonly AggregationOption[] = [
     supportsUserIds: true,
   },
   {
-    id: AggregationMethod.single_aggregation,
-    labelKey: "singleAggregationLabel",
+    id: AggregationMethod.reputation_weighted,
+    labelKey: "reputationWeightedLabel",
     isStaffOnly: true,
     supportsBotToggle: true,
     supportsUserIds: true,

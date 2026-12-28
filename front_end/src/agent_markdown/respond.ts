@@ -45,6 +45,14 @@ function isNextControlFlow(error: unknown): boolean {
   return typeof digest === "string" && digest.startsWith("NEXT_");
 }
 
+/** `Metadata.alternates.types` entry; the URL serves markdown via Accept. */
+export function getMarkdownAlternateTypes(
+  path: string
+): Record<string, string> | undefined {
+  if (isGated()) return undefined;
+  return { "text/markdown": absolute(path) };
+}
+
 function serialize(document: MarkdownDocument): string {
   return `${serializeFrontmatter(document.frontmatter)}\n\n${document.body}`;
 }
@@ -74,8 +82,7 @@ export async function renderMarkdownResponse(
       },
     });
   } catch (error) {
-    // Let Next render its own 404 instead of logging a 500. Inlined rather
-    // than next/navigation's unstable_rethrow, which next/jest stubs out.
+    // Let Next render its own 404 instead of logging a 500.
     if (isNextControlFlow(error)) throw error;
 
     logError(error, {

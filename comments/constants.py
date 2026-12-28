@@ -1,9 +1,13 @@
 from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+COMMENT_TEXT_MAX_LENGTH = 150_000
 
 
 class CommentReportType(models.TextChoices):
-    SPAM = "spam"
-    VIOLATION = "violation"
+    SPAM = "spam", _("Spam")
+    VIOLATION = "violation", _("Community guidelines violation")
+    AI_GENERATED = "ai_generated", _("AI-generated content")
 
 
 class TimeWindow(models.TextChoices):

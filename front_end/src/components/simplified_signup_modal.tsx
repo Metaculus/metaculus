@@ -15,6 +15,7 @@ import { FormError, Input } from "@/components/ui/form_field";
 import { useAuth } from "@/contexts/auth_context";
 import { useModal } from "@/contexts/modal_context";
 import { ErrorResponse } from "@/types/fetch";
+import { trackAccountSignup } from "@/utils/analytics";
 
 const simplifiedSignupSchema = z.object({
   username: z.string().min(1, { message: "Username is required" }),
@@ -62,6 +63,7 @@ const SimplifiedSignupModal: FC = () => {
       }
 
       if (response && "user" in response) {
+        trackAccountSignup();
         setUser(response.user);
         setIsOpen(false);
       }

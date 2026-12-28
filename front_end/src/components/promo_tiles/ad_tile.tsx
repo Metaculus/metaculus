@@ -57,6 +57,7 @@ const AdTile: FC<Props> = ({ tile, onDismiss }) => {
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            sendAnalyticsEvent("internalAdDismissed", { ad_title: ad.title });
             onDismiss();
           }}
           className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded text-gray-0/60 transition-colors hover:text-gray-0"
@@ -71,7 +72,7 @@ const AdTile: FC<Props> = ({ tile, onDismiss }) => {
           {ad.title}
         </h4>
         {ad.description && (
-          <p className="my-0 mt-2 text-sm font-normal leading-5 text-gray-0">
+          <p className="my-0 mt-2 whitespace-pre-line text-balance text-sm font-normal leading-5 text-gray-0">
             {ad.description}
           </p>
         )}

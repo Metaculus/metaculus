@@ -372,6 +372,14 @@ const FutureEvalMethodologySections: React.FC = () => {
                     tournament competitors include startups, non-profits,
                     independent researchers, and students.
                   </span>,
+                  <span key="human-baselines">
+                    <strong>Continuously updated human baselines:</strong> Our
+                    Pro Forecasters and the Metaculus Community keep forecasting
+                    on new questions alongside the bots, and our human baselines
+                    update as those questions resolve. AI is always measured
+                    against humans forecasting the same live questions, so the
+                    bar stays current as AI improves.
+                  </span>,
                   <span key="numeric">
                     <strong>Numeric and Multiple Choice Questions:</strong> Many
                     benchmarks only ask binary (Yes/No) questions. FutureEval
@@ -530,7 +538,7 @@ const FutureEvalMethodologySections: React.FC = () => {
             push the frontier of forecasting performance), which lets us
             estimate when the best models will reach top human performance. The
             pro and community performance baselines are calculated using all
-            questions where both humans and bots made forecasts — from the first
+            questions where both humans and bots made forecasts, from the first
             forecast of our first AI model to today. These lines may move as new
             data is added to this running average.
           </p>
@@ -653,17 +661,19 @@ const FutureEvalMethodologySections: React.FC = () => {
               graph on our benchmark page
             </Link>{" "}
             shows how much better pros did than bots when comparing a team of 10
-            pros and the best 10 bots in the first four Bot Tournaments. Note
-            that Q3 and Q4 2024 included only binary questions, while Q1 and Q2
-            2025 also included numeric and multiple choice questions. The Pro
-            lead tends to be larger on non-binary question types, which may
-            partly explain the increase in later quarters.
+            pros and the best 10 bots in our Bot Tournaments. Note that Q3 and
+            Q4 2024 included only binary questions, while later tournaments also
+            included numeric and multiple choice questions. In Q1 and Q2 2025,
+            the Pro lead was larger on non-binary question types, which may
+            partly explain the increase in those quarters. In Spring 2026, the
+            gap narrowed sharply, and it stayed small in Summer 2026. Neither
+            season&apos;s Pro lead was statistically significant.
           </p>
           <p className="m-0">
             You can find the full details and methodology of these analyses in
             the{" "}
             <Link
-              href="https://www.metaculus.com/notebooks/38928/ai-benchmark-resources/#futureeval-results-year-1"
+              href="/notebooks/38928/bot-tournament-resources-page/#futureeval-results-year-1"
               className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
             >
               &quot;FutureEval Results Year 1&quot;

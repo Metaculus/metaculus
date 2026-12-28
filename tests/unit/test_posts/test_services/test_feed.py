@@ -172,3 +172,46 @@ def test_get_posts_feed__pending_main_feed_excludes_tournament_posts(user1):
     )
     post_ids = {p.id for p in posts}
     assert post_pending_tournament_only.id in post_ids
+
+
+def test_get_posts_feed__categories_exclude_bots_only(user1):
+    category = factory_project(type=Project.ProjectTypes.CATEGORY)
+    human_tournament = factory_project(
+        type=Project.ProjectTypes.TOURNAMENT,
+        bot_leaderboard_status=Project.BotLeaderboardStatus.EXCLUDE_AND_SHOW,
+    )
+    bots_tournament = factory_project(
+        type=Project.ProjectTypes.TOURNAMENT,
+        bot_leaderboard_status=Project.BotLeaderboardStatus.BOTS_ONLY,
+    )
+
+    post_human = factory_post(
+        author=user1,
+        default_project=human_tournament,
+        projects=[category],
+        question=create_question(question_type=Question.QuestionType.BINARY),
+    )
+    post_bots = factory_post(
+        author=user1,
+        default_project=bots_tournament,
+        projects=[category],
+        question=create_question(question_type=Question.QuestionType.BINARY),
+    )
+
+    # Category feed hides bots-only tournament posts
+    assert {p.id for p in get_posts_feed(categories=[category])} == {post_human.id}
+
+    # Explicitly scoping to the bots-only tournament keeps them
+    assert {
+        p.id
+        for p in get_posts_feed(categories=[category], tournaments=[bots_tournament])
+    } == {post_bots.id}
+    assert {
+        p.id
+        for p in get_posts_feed(
+            categories=[category], default_project_id=bots_tournament.id
+        )
+    } == {post_bots.id}
+
+    # Feeds without a category filter are unaffected
+    assert post_bots.id in {p.id for p in get_posts_feed()}

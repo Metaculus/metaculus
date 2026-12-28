@@ -49,7 +49,7 @@ const DetailedQuestionCard: FC<Props> = ({
   const isEmbed = useIsEmbedMode();
 
   useEffect(() => {
-    if (!!question.my_forecasts?.history.length) {
+    if (question.my_forecasts?.history.length) {
       sendAnalyticsEvent("visitPredictedQuestion", {
         event_category: question.type,
       });

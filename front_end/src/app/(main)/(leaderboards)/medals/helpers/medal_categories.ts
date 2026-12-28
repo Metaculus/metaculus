@@ -112,7 +112,7 @@ const getMedalFromEntry = (medalEntry: MedalEntry): Medal | null => {
     rank: medalEntry.rank,
     type: medalEntry.medal,
     // year: new Date(medalEntry.start_time).getFullYear(),
-    year: !!medalEntry.start_time
+    year: medalEntry.start_time
       ? Number(medalEntry.start_time.split("-")[0])
       : undefined,
     duration:

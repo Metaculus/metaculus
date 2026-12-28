@@ -1,3 +1,7 @@
+from django.core import mail
+
+from comments.constants import CommentReportType
+from misc.tasks import send_email_async
 from notifications.models import Notification
 from notifications.services import (
     NotificationNewComments,
@@ -8,14 +12,33 @@ from notifications.services import (
     NotificationPostStatusChange,
     NotificationProjectParams,
     NotificationPredictedQuestionResolved,
+    NotificationPostSpecificTime,
     delete_scheduled_question_resolution_notifications,
+    send_comment_report_notification_to_staff,
 )
 from posts.models import Post
+from projects.permissions import ObjectPermission
 from tests.unit.test_comments.factories import factory_comment
 from tests.unit.test_notifications.factories import factory_notification
 from tests.unit.test_posts.conftest import *  # noqa
 from tests.unit.test_posts.factories import factory_post
+from tests.unit.test_projects.factories import factory_project
 from tests.unit.test_questions.conftest import *  # noqa
+from tests.unit.test_users.factories import factory_user
+
+
+class TestNotificationSchedule:
+    def test_skips_recipient_without_email(self, user1):
+        recipient = factory_user(username="no-email-bot", email="", is_bot=True)
+        params = NotificationPostSpecificTime.ParamsType(
+            post=NotificationPostParams.from_post(factory_post(author=user1))
+        )
+
+        NotificationPostSpecificTime.schedule(recipient, params)
+        NotificationPostSpecificTime.schedule(user1, params)
+
+        assert not Notification.objects.filter(recipient=recipient).exists()
+        assert Notification.objects.filter(recipient=user1).count() == 1
 
 
 class TestNotificationNewComments:
@@ -114,6 +137,74 @@ class TestNotificationNewComments:
 
         assert context_notifs[1]["post"]["post_id"] == post_2.pk
         assert len(context_notifs[1]["comments"]) == 2
+
+    def test_get_email_context_group_one_query_per_post(
+        self, user1, user2, mocker, django_assert_num_queries
+    ):
+        mocker.patch.object(
+            NotificationNewComments, "get_similar_posts", return_value=[]
+        )
+        post = factory_post(author=user1)
+        comment_ids = [
+            factory_comment(author=user2, on_post=post, text_en=f"Comment {i}").pk
+            for i in range(5)
+        ]
+        factory_notification(
+            recipient=user1,
+            notification_type="post_new_comments",
+            params=NotificationNewComments.ParamsType(
+                post=NotificationPostParams.from_post(post),
+                new_comments_count=5,
+                new_comment_ids=comment_ids,
+            ),
+        )
+        notifications = list(
+            Notification.objects.filter(recipient=user1).select_related("recipient")
+        )
+
+        with django_assert_num_queries(1):
+            context = NotificationNewComments.get_email_context_group(notifications)
+
+        urls = [c["url"] for c in context["notifications"][0]["comments"]]
+        assert all(f"/questions/{post.pk}/" in url for url in urls)
+        assert [url.rsplit("#comment-", 1)[1] for url in urls] == [
+            str(pk) for pk in reversed(comment_ids)
+        ]
+
+    def test_get_email_context_group_caps_displayed_comments(
+        self, user1, user2, mocker
+    ):
+        mocker.patch.object(
+            NotificationNewComments, "get_similar_posts", return_value=[]
+        )
+        post = factory_post(author=user1)
+        comment_ids = [
+            factory_comment(author=user2, on_post=post, text_en=f"Comment {i}").pk
+            for i in range(10)
+        ]
+        deleted_comment = factory_comment(
+            author=user2, on_post=post, text_en="Deleted", is_soft_deleted=True
+        )
+        factory_notification(
+            recipient=user1,
+            notification_type="post_new_comments",
+            params=NotificationNewComments.ParamsType(
+                post=NotificationPostParams.from_post(post),
+                new_comments_count=11,
+                new_comment_ids=comment_ids + [deleted_comment.pk],
+            ),
+        )
+
+        context = NotificationNewComments.get_email_context_group(
+            list(Notification.objects.filter(recipient=user1))
+        )
+        notification = context["notifications"][0]
+
+        assert [c["preview_text"] for c in notification["comments"]] == [
+            f"Comment {i}" for i in range(9, 1, -1)
+        ]
+        assert notification["comments_count"] == 10
+        assert notification["read_more_count"] == 2
 
 
 class TestNotificationCPChange:
@@ -391,7 +482,7 @@ def test_delete_scheduled_question_resolution_notifications(
     )
 
     sent = NotificationPredictedQuestionResolved.schedule(user1, params)
-    sent.mark_as_sent()
+    sent.email_sent = True
     sent.save()
 
     pending = NotificationPredictedQuestionResolved.schedule(user1, params)
@@ -404,3 +495,37 @@ def test_delete_scheduled_question_resolution_notifications(
 
     delete_scheduled_question_resolution_notifications(post_numeric_public.question)
     assert not Notification.objects.filter(id=unrelated.id).exists()
+
+
+class TestCommentReportNotification:
+    def test_multi_paragraph_comment__one_line_subject(
+        self, user1, user2, mocker, settings
+    ):
+        settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+        mocker.patch("utils.email.render_to_string", return_value="<p>Body</p>")
+        mocker.patch(
+            "misc.tasks.send_email_async.send", side_effect=send_email_async.fn
+        )
+        post = factory_post(
+            author=user1,
+            default_project=factory_project(
+                override_permissions={user2.id: ObjectPermission.CURATOR}
+            ),
+        )
+        comment = factory_comment(
+            author=user1,
+            on_post=post,
+            text_en="Short line\n\nSecond paragraph",
+            is_private=False,
+        )
+
+        send_comment_report_notification_to_staff(
+            comment, CommentReportType.SPAM, reporter=user2
+        )
+
+        assert len(mail.outbox) == 1
+        assert mail.outbox[0].to == [user2.email]
+        assert (
+            mail.outbox[0].subject
+            == "Comment report: user1 - Short line Second paragraph"
+        )

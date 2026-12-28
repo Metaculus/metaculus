@@ -4,7 +4,6 @@ from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_social_auth.views import SocialTokenOnlyAuthView
 from social_core.backends.oauth import BaseOAuth2
 
@@ -48,12 +47,14 @@ def social_providers_api_view(request):
 class SocialCodeAuth(SocialTokenOnlyAuthView):
     class TokenSerializer(serializers.Serializer):
         tokens = serializers.SerializerMethodField()
+        is_new_account = serializers.BooleanField(source="is_new", default=False)
+        action_result = serializers.JSONField(default=None)
 
         def get_tokens(self, obj: User):
             return get_tokens_for_user(obj)
 
     serializer_class = TokenSerializer
-    authentication_classes = (JWTAuthentication,)
+    authentication_classes = ()
 
     def respond_error(self, error):
         response = super().respond_error(error)
@@ -64,4 +65,6 @@ class SocialCodeAuth(SocialTokenOnlyAuthView):
         super().do_login(backend, user)
         # Same request that mints the JWT carries the gated action, so apply it
         # inline (best-effort, never blocks sign-in) - no Redis bridge needed.
-        validate_and_apply_gated_action(user, self.request.data.get("gated_action"))
+        user.action_result = validate_and_apply_gated_action(
+            user, self.request.data.get("gated_action")
+        )

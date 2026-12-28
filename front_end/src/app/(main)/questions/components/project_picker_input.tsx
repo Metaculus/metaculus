@@ -126,7 +126,7 @@ const ProjectPickerInput: React.FC<{
                       }, 0);
                     }}
                   >
-                    {({}) => (
+                    {() => (
                       <div className="flex flex-row items-center">
                         <span
                           className={`block cursor-pointer truncate py-2 pl-4 pr-2.5 ${

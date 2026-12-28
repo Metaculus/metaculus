@@ -2,9 +2,9 @@
 
 import React from "react";
 
+import IndexTournamentCard from "./index_tournament_card";
 import TournamentsGrid from "./tournaments_grid";
 import { useTournamentsSection } from "../tournaments_provider";
-import IndexTournamentCard from "./index_tournament_card";
 
 const IndexTournamentsGrid: React.FC = () => {
   const { items } = useTournamentsSection();

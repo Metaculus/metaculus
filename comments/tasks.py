@@ -6,6 +6,9 @@ import dramatiq
 from django.utils import timezone
 
 from comments.models import Comment, CommentsOfTheWeekNotification
+from comments.services.futureeval_comment_reminders import (
+    send_futureeval_comment_reminders,
+)
 from comments.services.notifications import (
     notify_mentioned_users,
     notify_weekly_top_comments_subscribers,
@@ -120,4 +123,23 @@ def job_archive_bot_comment_texts():
         f"Archived the text of {stats.archived} bot comment(s), "
         f"reclaiming {stats.chars_reclaimed} characters "
         f"({stats.failed} failed, {stats.skipped} skipped)"
+    )
+
+
+@dramatiq.actor(max_retries=0)
+def job_send_futureeval_comment_reminders():
+    send_futureeval_comment_reminders(timezone.now())
+
+
+@dramatiq.actor(time_limit=1_800_000, max_retries=1)
+def job_publish_bot_private_comments(project_id: int):
+    # Import here to avoid circular imports
+    from comments.services.common import publish_bot_private_comments
+    from projects.models import Project
+
+    project = Project.objects.get(pk=project_id)
+    published_count = publish_bot_private_comments(project)
+
+    logger.info(
+        f"Published {published_count} bot private comment(s) on project {project_id}"
     )

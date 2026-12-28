@@ -11,6 +11,7 @@ import {
   Control,
   FieldErrors,
   FieldValues,
+  Resolver,
   useForm,
   UseFormReturn,
 } from "react-hook-form";
@@ -59,10 +60,10 @@ import {
 import { getPostLink } from "@/utils/navigation";
 import { getQuestionStatus } from "@/utils/questions/helpers";
 
-import { createQuestionPost, updatePost } from "../actions";
 import BacktoCreate from "./back_to_create";
 import CategoryPicker from "./category_picker";
 import NumericQuestionInput from "./numeric_question_input";
+import { createQuestionPost, updatePost } from "../actions";
 
 // Extended interface to include additional fields being used
 interface ExtendedQuestionDraft extends QuestionDraft {
@@ -392,7 +393,7 @@ const QuestionForm: FC<Props> = ({
         ? base.default_project
         : typeof base.default_project === "string"
           ? Number(base.default_project)
-          : community_id ?? defaultProject.id;
+          : (community_id ?? defaultProject.id);
 
     const post_data: PostCreationData = {
       title: base.title,
@@ -473,7 +474,9 @@ const QuestionForm: FC<Props> = ({
   // TODO: refactor validation schema setup to properly populate useForm generic
   const form = useForm<FormSchemaType>({
     mode: "all",
-    resolver: zodResolver(getFormSchema(questionType)),
+    resolver: zodResolver(
+      getFormSchema(questionType)
+    ) as Resolver<FormSchemaType>,
     defaultValues: {
       open_time: isDuplicate ? undefined : post?.question?.open_time,
       published_at: isDuplicate ? undefined : post?.published_at,

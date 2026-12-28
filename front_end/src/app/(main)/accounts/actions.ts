@@ -99,7 +99,6 @@ export async function signUpAction(
         email: validatedSignupData.email,
         username: validatedSignupData.username,
         password: validatedSignupData.password,
-        add_to_project: validatedSignupData.addToProject,
         campaign_key: validatedSignupData.campaignKey,
         campaign_data: validatedSignupData.campaignData,
         redirect_url: validatedSignupData.redirectUrl,
@@ -168,11 +167,10 @@ export async function LogOut() {
 
 export async function registerUserCampaignAction(
   key: string,
-  details: Record<string, unknown>,
-  addToProject?: number
+  details: Record<string, unknown>
 ): Promise<{ errors?: ApiErrorPayload | null }> {
   try {
-    await ServerProfileApi.registerUserCampaign(key, details, addToProject);
+    await ServerProfileApi.registerUserCampaign(key, details);
     return { errors: null };
   } catch (err: unknown) {
     return {
@@ -263,7 +261,14 @@ export async function requestEmailLinkAction(params: {
 export async function verifyEmailLinkAction(
   userId: string,
   token: string
-): Promise<{ user: CurrentUser } | { errors: ApiErrorPayload }> {
+): Promise<
+  | {
+      user: CurrentUser;
+      isNewAccount: boolean;
+      firstForecastProjectIds: number[];
+    }
+  | { errors: ApiErrorPayload }
+> {
   try {
     const response = await ServerAuthApi.verifyEmailLink(userId, token);
 
@@ -274,7 +279,12 @@ export async function verifyEmailLinkAction(
       await LanguageService.setLocaleCookie(response.user.language);
     }
 
-    return { user: response.user };
+    return {
+      user: response.user,
+      isNewAccount: response.is_new_account,
+      firstForecastProjectIds:
+        response.action_result?.first_forecast_project_ids ?? [],
+    };
   } catch (err: unknown) {
     return {
       errors: ApiError.isApiError(err)

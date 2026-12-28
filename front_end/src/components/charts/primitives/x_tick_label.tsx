@@ -31,7 +31,7 @@ const XTickLabel: FC<Props> = ({
       dx={dx}
       textAnchor={textAnchor}
       style={{
-        ...(props.style ?? {}),
+        ...props.style,
         fontSize,
       }}
     />

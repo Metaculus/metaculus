@@ -66,8 +66,8 @@ import ChartContainer from "./primitives/chart_container";
 import ChartCursorLabel from "./primitives/chart_cursor_label";
 import SvgWrapper from "./primitives/svg_wrapper";
 import XTickLabel from "./primitives/x_tick_label";
-import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 import YTickLabel from "./primitives/y_tick_label";
+import ForecastAvailabilityChartOverflow from "../post_card/chart_overflow";
 
 type ColoredLinePoint = {
   x: number;
@@ -237,7 +237,7 @@ const MultipleChoiceChart: FC<Props> = ({
             ? isClosed
               ? ""
               : t("now")
-            : xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x);
+            : (xScale.cursorFormat?.(datum.x) ?? xScale.tickFormat(datum.x));
         }
       }}
       cursorComponent={
@@ -340,8 +340,8 @@ const MultipleChoiceChart: FC<Props> = ({
             ]}
             containerComponent={
               onCursorChange &&
-              !hideCP &&
-              !forecastAvailability?.cpRevealsOn ? (
+              ((!hideCP && !forecastAvailability?.cpRevealsOn) ||
+                hasUserForecasts) ? (
                 CursorContainer
               ) : (
                 <VictoryContainer
@@ -558,7 +558,7 @@ const MultipleChoiceChart: FC<Props> = ({
       </ChartContainer>
       <ForecastAvailabilityChartOverflow
         forecastAvailability={forecastAvailability}
-        className="pl-0 text-xs lg:text-sm"
+        className="pointer-events-none pl-0 text-xs lg:text-sm"
         textClassName="!max-w-[300px] pl-0 text-gray-700 dark:text-gray-700-dark"
       />
     </div>

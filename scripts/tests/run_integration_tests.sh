@@ -1,30 +1,29 @@
 #!/bin/bash
-set -x
 set -e
 set -o pipefail
 
+export DATABASE_URL="postgres://postgres:postgres@localhost:${INTEGRATION_DB_PORT:-5432}/test_metaculus"
+export DJANGO_SETTINGS_MODULE=tests.integration.settings
+
+uv run ./manage.py collectstatic --noinput
+
 cleanup() {
-    for process in "next-server" "gunicorn" "dramatiq"; do
-        PID=$(ps aux | awk -v process=$process '$0 ~ process && $0 !~ /awk/ {print $2}')
-        kill -s SIGTERM $PID || true
-    done
+    kill -TERM "$backend" "$frontend" 2>/dev/null || true
+    wait "$backend" "$frontend" 2>/dev/null || true
 }
-
+uv run gunicorn metaculus_web.wsgi:application --bind 0.0.0.0:8000 > >(sed 's/^/[Backend]: /') 2>&1 &
+backend=$!
+(cd front_end && exec ./node_modules/.bin/next start) > >(sed 's/^/[Frontend]: /') 2>&1 &
+frontend=$!
 trap cleanup EXIT
-trap "exit" INT TERM ERR
+trap 'exit 1' INT TERM
 
-export DATABASE_URL=postgres://postgres:postgres@localhost:5432/test_metaculus
+# Gunicorn can send a body on HEAD for the health check, which Node rejects.
+bun x wait-on http-get://localhost:8000/api/healthcheck/ http://localhost:3000 --timeout 30000
 
-# Start the frontend and backend processes in the background,
-# and use sed to add a prefix to each of their stdout and stderr printed lines
-uv run  ./manage.py collectstatic --noinput
-(uv run gunicorn metaculus_web.wsgi:application --log-level=debug --bind 0.0.0.0:8000 2>&1 | sed 's/^/[Backend]: /') &
-(uv run ./manage.py rundramatiq --processes 1 --threads 1 2>&1 | sed 's/^/[Dramatiq]: /') &
-(cd front_end && bun run start 2>&1 | sed 's/^/[Frontend]: /') &
+# Don't run against another service already listening on a test port.
+kill -0 "$backend" "$frontend"
 
-bun x wait-on http://localhost:8000/api/healthcheck/ --timeout 30000
-bun x wait-on http://localhost:3000 --timeout 30000
-
-# Run pytest without Django plugins or the conf test, as the global DB setup/parmas
-# interfere with running the backend in prod "mode"
-uv run pytest -s -p no:django -c - --noconftest --log-cli-level=INFO tests/integration/*.py | sed 's/^/[Tests] /'
+# Use the same settings and database as the live server, isolated from unit test setup.
+uv run python -m pytest -s -c - --confcutdir=tests/integration \
+    --log-cli-level=INFO tests/integration | sed 's/^/[Tests] /'

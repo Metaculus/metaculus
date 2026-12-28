@@ -15,10 +15,7 @@ import {
 } from "react";
 
 import { SLUG_POST_SUB_QUESTION_ID } from "@/app/(main)/questions/[id]/search_params";
-import {
-  createForecasts,
-  withdrawForecasts,
-} from "@/app/(main)/questions/actions";
+import { withdrawForecasts } from "@/app/(main)/questions/actions";
 import ForecastPredictionMessage from "@/components/forecast_maker/prediction_message";
 import Button from "@/components/ui/button";
 import { FormError } from "@/components/ui/form_field";
@@ -46,18 +43,21 @@ import {
   getNormalizedContinuousForecast,
   getUserContinuousQuartiles,
   isOpenQuestionPredicted,
+  makeDefaultSliderComponent,
 } from "@/utils/forecasts/helpers";
 import {
   extractPrevNumericForecastValue,
   getInitialQuantileDistributionComponents,
   getInitialSliderDistributionComponents,
 } from "@/utils/forecasts/initial_values";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import {
   getQuantilesDistributionFromSlider,
   getSliderDistributionFromQuantiles,
 } from "@/utils/forecasts/switch_forecast_type";
 import { computeQuartilesFromCDF } from "@/utils/math";
 
+import ForecastMakerGroupControls from "./forecast_maker_group_menu";
 import GroupForecastAccordion, {
   ContinuousGroupOption,
 } from "../continuous_group_accordion/group_forecast_accordion";
@@ -71,7 +71,6 @@ import {
 } from "../forecast_expiration";
 import { validateUserQuantileData } from "../helpers";
 import PredictButton from "../predict_button";
-import ForecastMakerGroupControls from "./forecast_maker_group_menu";
 import WithdrawButton from "../withdraw/withdraw_button";
 
 type Props = {
@@ -292,7 +291,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
         if (prevChoice.id === option.id) {
           const newUserForecast = [
             ...getNormalizedContinuousForecast(prevChoice.userSliderForecast),
-            { left: 0.4, center: 0.5, right: 0.6, weight: 1 },
+            makeDefaultSliderComponent(),
           ];
           const newUserQuartiles = getUserContinuousQuartiles(
             newUserForecast,
@@ -360,7 +359,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       if (!optionToSubmit) return;
 
       setIsSubmitting(true);
-      const response = await createForecasts(postId, [
+      const response = await submitForecasts(post, [
         {
           questionId: optionToSubmit.question.id,
           forecastEndTime: forecastExpirationToDate(
@@ -415,7 +414,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       setIsSubmitting(false);
       return response;
     },
-    [postId, onPredictionSubmit, groupOptions]
+    [post, onPredictionSubmit, groupOptions]
   );
 
   const handlePredictSubmit = useCallback(async () => {
@@ -446,8 +445,8 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
       }
     }
 
-    const response = await createForecasts(
-      postId,
+    const response = await submitForecasts(
+      post,
       questionsToSubmit.map(
         ({
           question,
@@ -508,7 +507,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     );
     onPredictionSubmit?.();
     setIsSubmitting(false);
-  }, [postId, questionsToSubmit, t, onPredictionSubmit]);
+  }, [post, questionsToSubmit, t, onPredictionSubmit]);
 
   const predictedQuestions = useMemo(() => {
     return questions
@@ -598,8 +597,8 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     resetTarget.current = "all";
     setSubmitError(undefined);
     setIsSubmitting(true);
-    const response = await createForecasts(
-      postId,
+    const response = await submitForecasts(
+      post,
       predictedQuestions.map(
         ({ my_forecasts, id, forecastExpiration, status, open_time }) => {
           const latest = my_forecasts?.latest as NumericUserForecast;
@@ -627,7 +626,7 @@ const ForecastMakerGroupContinuous: FC<Props> = ({
     }
     setIsSubmitting(false);
     onPredictionSubmit?.();
-  }, [postId, predictedQuestions, onPredictionSubmit]);
+  }, [post, predictedQuestions, onPredictionSubmit]);
 
   return (
     <>

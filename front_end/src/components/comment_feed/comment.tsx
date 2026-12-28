@@ -21,11 +21,7 @@ import KeyFactorsAddInComment from "@/app/(main)/questions/[id]/components/key_f
 import KeyFactorsCommentSection from "@/app/(main)/questions/[id]/components/key_factors/key_factors_comment_section";
 import { useKeyFactorsCtx } from "@/app/(main)/questions/[id]/components/key_factors/key_factors_context";
 import { useQuestionLayoutSafe } from "@/app/(main)/questions/[id]/components/question_layout/question_layout_context";
-import {
-  createForecasts,
-  editComment,
-  softDeleteComment,
-} from "@/app/(main)/questions/actions";
+import { editComment, softDeleteComment } from "@/app/(main)/questions/actions";
 import { CommentDate } from "@/components/comment_feed/comment_date";
 import CommentEditor from "@/components/comment_feed/comment_editor";
 import CommentReportModal from "@/components/comment_feed/comment_report_modal";
@@ -59,6 +55,7 @@ import { hasPredictorsMention, parseUserMentions } from "@/utils/comments";
 import cn from "@/utils/core/cn";
 import { logError } from "@/utils/core/errors";
 import { isForecastActive } from "@/utils/forecasts/helpers";
+import { submitForecasts } from "@/utils/forecasts/submit_forecasts";
 import { formatUsername } from "@/utils/formatters/users";
 import { getMarkdownSummary } from "@/utils/markdown";
 import { canPredictQuestion } from "@/utils/questions/predictions";
@@ -525,16 +522,19 @@ const Comment: FC<CommentProps> = ({
   }, [editDraftReady, editInitialMarkdown]);
 
   const updateForecast = async (value: number) => {
-    const response = await createForecasts(comment.on_post, [
-      {
-        questionId: postData?.question?.id ?? 0,
-        forecastData: {
-          continuousCdf: null,
-          probabilityYes: value,
-          probabilityYesPerCategory: null,
+    const response = await submitForecasts(
+      { id: comment.on_post, projects: postData?.projects },
+      [
+        {
+          questionId: postData?.question?.id ?? 0,
+          forecastData: {
+            continuousCdf: null,
+            probabilityYes: value,
+            probabilityYesPerCategory: null,
+          },
         },
-      },
-    ]);
+      ]
+    );
     sendAnalyticsEvent("commentChangedPrediction");
     if (response && "errors" in response && !!response.errors) {
       throw response.errors;

@@ -59,13 +59,14 @@ const FutureEvalBenchmarkForecastingPerformance: React.FC = () => {
   // Build legend items with colors for the legend component
   const legendItems = useMemo(() => {
     return families.map((family, index) => {
+      const { label, color } = FAMILY_METADATA[family];
       return {
         id: family,
-        label: FAMILY_METADATA[family].label,
-        color: colorFor(index),
+        label,
+        color: color ? getThemeColor(color) : colorFor(index),
       };
     });
-  }, [families, colorFor]);
+  }, [families, colorFor, getThemeColor]);
 
   // Toggle family selection
   const toggleFamily = useCallback((family: string) => {

@@ -13,8 +13,8 @@ import Select from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth_context";
 import { logError } from "@/utils/core/errors";
 
-import { submitToZapierWebhook } from "../actions";
 import { SuccessMessage } from "./success-message";
+import { submitToZapierWebhook } from "../actions";
 
 // Field of Study options (alphabetical order)
 const FIELD_OF_STUDY_OPTIONS = [

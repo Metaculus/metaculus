@@ -272,11 +272,11 @@ export default function QuestionChecklist() {
           </li>
           <li>
             <strong>
-              Use discrete questions for up to 200 distinct outcomes.
+              Use discrete questions for up to 401 distinct outcomes.
             </strong>{" "}
             Discrete questions are designed for outcomes with a distinct and
             ordered set of values (e.g. number of goals in a match, number of
-            seats won in an election). If your question would have more than 200
+            seats won in an election). If your question would have more than 401
             possible outcomes, use a continuous (numeric) question type instead,
             which is better suited for a large number of possible values.
           </li>

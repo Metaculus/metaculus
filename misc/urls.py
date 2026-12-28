@@ -1,8 +1,9 @@
-from django.urls import path, include
+from django.urls import path
 
 from . import views
 
 urlpatterns = [
+    path("sitemap/", views.sitemap_api_view, name="sitemap"),
     path("ad-tiles/", views.ad_tiles_api_view, name="ad-tiles"),
     path(
         "ad-tiles/<str:dismiss_id>/dismiss/",
@@ -21,7 +22,6 @@ urlpatterns = [
         views.remove_article_api_view,
         name="itn-article-remove",
     ),
-    path("select2/", include("django_select2.urls")),
     path(
         "get-data-access-status/",
         views.get_data_access_status_api_view,

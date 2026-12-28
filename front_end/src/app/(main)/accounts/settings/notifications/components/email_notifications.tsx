@@ -31,6 +31,7 @@ import { useServerAction } from "@/hooks/use_server_action";
 import { SubscriptionEmailType } from "@/types/notifications";
 import { CPChangeThreshold } from "@/types/post";
 import { CurrentUser } from "@/types/users";
+import { trackNewsletterSubscription } from "@/utils/analytics";
 
 type ProfileUpdate = Parameters<typeof updateProfileAction>[0];
 
@@ -109,6 +110,7 @@ const EmailNotifications: FC<Props> = ({ user, isNewsletterSubscribed }) => {
     async (checked: boolean) => {
       if (checked) {
         await subscribeToNewsletter(user.email);
+        trackNewsletterSubscription();
       } else {
         await unsubscribeFromNewsletter();
       }

@@ -1,6 +1,10 @@
 import "server-only";
 import { NextResponse } from "next/server";
 
+import {
+  IFRAME_EMBED_SOURCES,
+  METACULUS_EMBED_SOURCES,
+} from "@/constants/iframe_embeds";
 import { getPublicSettings } from "@/utils/public_settings.server";
 
 export const CSP_REPORT_URI = "/csp-report/";
@@ -56,11 +60,12 @@ export function buildCsp(nonce: string): string {
       .filter(Boolean)
       .join(" "),
     [
-      // www.metaculus.com - question embeds in markdown, cross-origin on
-      // non-prod hosts; challenges.cloudflare.com - Turnstile captcha
-      `frame-src 'self' https://www.metaculus.com https://challenges.cloudflare.com`,
+      // challenges.cloudflare.com - Turnstile captcha
+      `frame-src 'self' https://challenges.cloudflare.com`,
       // documented markdown iframe allowlist (see /help/markdown/)
-      `https://afdc.energy.gov https://data.worldbank.org https://finance.yahoo.com https://fred.stlouisfed.org https://ourworldindata.org https://www.eia.gov`,
+      ...[...METACULUS_EMBED_SOURCES, ...IFRAME_EMBED_SOURCES].map(
+        (source) => `https://${source}`
+      ),
     ].join(" "),
     `frame-ancestors 'self'`,
     `base-uri 'self'`,

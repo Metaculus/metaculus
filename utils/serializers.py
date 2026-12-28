@@ -117,13 +117,27 @@ class DataGetRequestSerializer(serializers.Serializer):
     def validate_user_ids(self, user_ids: list[int]):
         if not user_ids:
             return user_ids
-        if not (self.context.get("is_staff") or self.context.get("has_data_access")):
+        # Picking users by id tells the caller whose data comes back, which an
+        # anonymized-only grant must not reveal
+        if not (
+            self.context.get("is_staff")
+            or self.context.get("has_deanonymized_data_access")
+        ):
             raise serializers.ValidationError(
                 "Current user cannot view user-specific data. "
                 "Please remove user_ids parameter."
             )
         uids = [int(user_id) for user_id in user_ids]
         return uids
+
+    def validate_joined_before_date(self, value):
+        if value and not (
+            self.context.get("is_staff") or self.context.get("has_data_access")
+        ):
+            raise serializers.ValidationError(
+                "Current user cannot filter by joined_before_date."
+            )
+        return value
 
     def validate(self, attrs):
         # Check if there are any unexpected fields
@@ -185,7 +199,7 @@ class DataGetRequestSerializer(serializers.Serializer):
                 aggregation_methods = [
                     method
                     for method in aggregation_methods
-                    if method != AggregationMethod.SINGLE_AGGREGATION
+                    if method != AggregationMethod.REPUTATION_WEIGHTED
                 ]
             attrs["aggregation_methods"] = aggregation_methods
 
@@ -235,7 +249,12 @@ class DataPostRequestSerializer(DataGetRequestSerializer):
     def validate_user_ids(self, user_ids: list[int]):
         if not user_ids:
             return user_ids
-        if not (self.context.get("is_staff") or self.context.get("has_data_access")):
+        # Picking users by id tells the caller whose data comes back, which an
+        # anonymized-only grant must not reveal
+        if not (
+            self.context.get("is_staff")
+            or self.context.get("has_deanonymized_data_access")
+        ):
             raise serializers.ValidationError(
                 "Current user cannot view user-specific data. "
                 "Please remove user_ids parameter."

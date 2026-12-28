@@ -5,6 +5,7 @@ import { SubscriptionEmailType } from "@/types/notifications";
 import { ProfilePreferencesType } from "@/types/preferences";
 import { ApiForecastingAccess, CurrentBot, CurrentUser } from "@/types/users";
 import { serverFetcher } from "@/utils/core/fetch/fetch.server";
+import { encodeQueryParams } from "@/utils/navigation";
 
 import ProfileApi from "./profile.shared";
 
@@ -104,15 +105,16 @@ class ServerProfileApiClass extends ProfileApi {
     });
   }
 
-  async registerUserCampaign(
-    key: string,
-    details: object,
-    add_to_project?: number
-  ) {
+  async checkEmailChange(token: string) {
+    return this.get<{ new_email: string }>(
+      `/users/me/email/confirm/${encodeQueryParams({ token })}`
+    );
+  }
+
+  async registerUserCampaign(key: string, details: object) {
     return this.post<void>("/users/me/register_campaign/", {
       key,
       details,
-      add_to_project,
     });
   }
 

@@ -9,10 +9,12 @@ import { getLocale, getMessages } from "next-intl/server";
 import NextTopLoader from "nextjs-toploader";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "react-hot-toast";
+
 import "./globals.css";
 
 import GlobalModals from "@/components/global_modals";
 import GoogleTagManager from "@/components/google_tag_manager";
+import { OutdatedPageListener } from "@/components/outdated_page_notice";
 import PublicSettingsScript from "@/components/public_settings_script";
 import QueryClientProviderWrapper from "@/components/query_client_provider";
 import SimplifiedSignupModal from "@/components/simplified_signup_modal";
@@ -33,9 +35,11 @@ import { LanguageService } from "@/services/language_service";
 import { CurrentUser } from "@/types/users";
 import { logError } from "@/utils/core/errors";
 import { getFontsString } from "@/utils/fonts";
+import { getPostHogIdentity } from "@/utils/posthog_identity";
 import { getPublicSettings } from "@/utils/public_settings.server";
 
 import { AllBWPixelTagsForRegisteredUsers } from "./(campaigns-registration)/(bridgewater)/bridgewater/components/pixels-tags";
+import RedditPageTracker from "./(main)/services/components/reddit_page_tracker";
 
 config.autoAddCss = false;
 
@@ -120,7 +124,10 @@ export default async function RootLayout({
         <NuqsAdapter>
           <QueryClientProviderWrapper>
             <PolyfillProvider>
-              <CSPostHogProvider locale={locale}>
+              <CSPostHogProvider
+                locale={locale}
+                identity={user ? getPostHogIdentity(user, locale) : null}
+              >
                 <AuthProvider user={user} locale={locale}>
                   <AppThemeProvider nonce={nonce}>
                     <NextIntlClientProvider messages={messages}>
@@ -137,7 +144,9 @@ export default async function RootLayout({
                                 <GlobalModals />
                                 <SimplifiedSignupModal />
                                 <Toaster />
+                                <OutdatedPageListener />
                                 <GoogleTagManager />
+                                <RedditPageTracker />
                               </TranslationsBannerProvider>
                             </FeedLayoutProvider>
                           </NavigationProvider>

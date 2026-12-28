@@ -21,6 +21,10 @@ from users.models import User
 from utils.models import TimeStampedModel, TranslatedModel, validate_alpha_slug
 
 
+# A default applies to everyone, including anonymous visitors.
+PROJECT_DEFAULT_PERMISSIONS = (ObjectPermission.VIEWER, ObjectPermission.FORECASTER)
+
+
 class ProjectsQuerySet(models.QuerySet):
     def filter_topic(self):
         return self.filter(type=Project.ProjectTypes.TOPIC)
@@ -38,6 +42,22 @@ class ProjectsQuerySet(models.QuerySet):
                 Project.ProjectTypes.QUESTION_SERIES,
                 Project.ProjectTypes.INDEX,
             )
+        )
+
+    def filter_minibench(self):
+        return self.filter_tournament().filter(slug__icontains="minibench")
+
+    def filter_futureeval(self):
+        """
+        Seasonal tournaments need both the bots-only leaderboard and "FutureEval" in
+        their untranslated name, so other bots-only tournaments and FutureEval-branded
+        human projects are excluded.
+        """
+
+        return self.filter(
+            type=Project.ProjectTypes.TOURNAMENT,
+            bot_leaderboard_status=Project.BotLeaderboardStatus.BOTS_ONLY,
+            name_original__icontains="FutureEval",
         )
 
     def filter_leaderboard_tags(self):
@@ -465,7 +485,11 @@ class Project(TimeStampedModel, TranslatedModel):  # type: ignore
 
         qs = User.objects.all()
 
-        if self.default_permission in permissions:
+        # A misconfigured default must never expand a privileged group to everyone.
+        if (
+            self.default_permission in PROJECT_DEFAULT_PERMISSIONS
+            and self.default_permission in permissions
+        ):
             return qs
 
         return qs.filter(

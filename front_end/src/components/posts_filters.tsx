@@ -114,13 +114,13 @@ const PostsFilters: FC<Props> = ({
     useFeedQuery();
   defaultOrder = defaultOrder ?? QuestionOrder.ActivityDesc;
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const debouncedAnalyticsEvent = useCallback(
-    debounce(() => {
-      sendAnalyticsEvent("feedSearch", {
-        event_category: "fromPostsFilter",
-      });
-    }, 2000),
+  const debouncedAnalyticsEvent = useMemo(
+    () =>
+      debounce(() => {
+        sendAnalyticsEvent("feedSearch", {
+          event_category: "fromPostsFilter",
+        });
+      }, 2000),
     []
   );
 
@@ -283,7 +283,7 @@ const PostsFilters: FC<Props> = ({
 
       // Globally handle Withdrawn conditions
       if (optionId === POST_WITHDRAWN_FILTER) {
-        extraValues = { ...(extraValues ?? {}), [POST_STATUS_FILTER]: "open" };
+        extraValues = { ...extraValues, [POST_STATUS_FILTER]: "open" };
       }
 
       if (!optionValue) {

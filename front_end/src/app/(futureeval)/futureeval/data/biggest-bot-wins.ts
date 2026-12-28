@@ -86,7 +86,7 @@ export const BIGGEST_BOT_WINS_DATA: CategoryData[] = [
         prosForecast: 0.007,
         didItHappen: true,
         whatHappened:
-          "Pros over-anchored on early poor performance — the bots were ranked 277th and 299th at the time. Bots failed to find their current rank and were optimistic about AI progress.",
+          "Pros over-anchored on early poor performance: the bots were ranked 277th and 299th at the time. Bots failed to find their current rank and were optimistic about AI progress.",
         botQuote: {
           text: "We were unable to find specific historical rankings... trends indicate that AI models have been competitive",
           author: "metac-exa",

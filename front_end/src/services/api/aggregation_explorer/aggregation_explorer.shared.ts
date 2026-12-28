@@ -1,5 +1,7 @@
 import { AggregationExtraQuestion } from "@/app/(main)/aggregation-explorer/types";
 import { ApiService } from "@/services/api/api_service";
+import { clientPath } from "@/services/api/client_path";
+import { FetchOptions } from "@/types/fetch";
 import { encodeQueryParams } from "@/utils/navigation";
 
 type AggregationExplorerParams = {
@@ -13,7 +15,14 @@ type AggregationExplorerParams = {
 };
 
 class AggregationExplorerApi extends ApiService {
-  async getAggregations(params: AggregationExplorerParams) {
+  static readonly clientRoutes = {
+    aggregationExplorer: "/aggregation_explorer/",
+  } as const;
+
+  async getAggregations(
+    params: AggregationExplorerParams,
+    options?: FetchOptions
+  ) {
     const queryParams = encodeQueryParams({
       post_id: params.postId?.toString() || "",
       question_id: params.questionId?.toString() || "",
@@ -25,7 +34,8 @@ class AggregationExplorerApi extends ApiService {
     });
 
     return await this.get<AggregationExtraQuestion>(
-      `/aggregation_explorer/${queryParams}`
+      `${clientPath(AggregationExplorerApi.clientRoutes.aggregationExplorer)}${queryParams}`,
+      options
     );
   }
 }

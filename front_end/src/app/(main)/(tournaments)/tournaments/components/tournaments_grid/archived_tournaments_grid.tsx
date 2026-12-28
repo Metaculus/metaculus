@@ -4,10 +4,10 @@ import React from "react";
 
 import { TournamentType } from "@/types/projects";
 
-import { useTournamentsSection } from "../tournaments_provider";
 import LiveTournamentCard from "./live_tournament_card";
 import QuestionSeriesCard from "./question_series_card";
 import TournamentsGrid from "./tournaments_grid";
+import { useTournamentsSection } from "../tournaments_provider";
 
 const ArchivedTournamentsGrid: React.FC = () => {
   const { items, nowTs } = useTournamentsSection();

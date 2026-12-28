@@ -1,9 +1,9 @@
 import "server-only";
-
 import { ApiService } from "@/services/api/api_service";
 import {
   AuthResponse,
   AuthTokens,
+  EmailLinkVerifyResponse,
   SignUpResponse,
   SocialAuthResponse,
   SocialProvider,
@@ -11,12 +11,12 @@ import {
 } from "@/types/auth";
 import { serverFetcher } from "@/utils/core/fetch/fetch.server";
 import { GatedActionWire } from "@/utils/gated_actions";
+import { encodeQueryParams } from "@/utils/navigation";
 
 export type SignUpProps = {
   email: string;
   username: string;
   password: string;
-  add_to_project?: number;
   campaign_key?: string;
   campaign_data?: object;
   redirect_url?: string;
@@ -138,7 +138,10 @@ class ServerAuthApiClass extends ApiService {
   }
 
   async verifyEmailLink(userId: string, token: string) {
-    return this.post<AuthResponse, { user_id: string; token: string }>(
+    return this.post<
+      EmailLinkVerifyResponse,
+      { user_id: string; token: string }
+    >(
       "/auth/email-link/verify/",
       { user_id: userId, token },
       {},
@@ -169,6 +172,23 @@ class ServerAuthApiClass extends ApiService {
     return this.post<AuthResponse>(
       `/auth/password-reset/change/?user_id=${user_id}&token=${token}`,
       { password },
+      {},
+      { passAuthHeader: false }
+    );
+  }
+
+  async checkEmailChangeRollback(token: string) {
+    return this.get<{ old_email: string; new_email: string }>(
+      `/auth/email-change/rollback/${encodeQueryParams({ token })}`,
+      {},
+      { passAuthHeader: false }
+    );
+  }
+
+  async rollbackEmailChange(token: string, password: string) {
+    return this.post<AuthResponse, { token: string; password: string }>(
+      "/auth/email-change/rollback/",
+      { token, password },
       {},
       { passAuthHeader: false }
     );

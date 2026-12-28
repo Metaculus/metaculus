@@ -690,7 +690,7 @@ export const getMockData = (isResolved: boolean, isFanChart?: boolean) => {
               score_data: {},
               movement: null,
             },
-            single_aggregation: {
+            reputation_weighted: {
               history: [],
               latest: null,
               score_data: {},
@@ -1420,7 +1420,7 @@ export const getMockData = (isResolved: boolean, isFanChart?: boolean) => {
               score_data: {},
               movement: null,
             },
-            single_aggregation: {
+            reputation_weighted: {
               history: [],
               latest: null,
               score_data: {},
@@ -1440,7 +1440,7 @@ export const getMockData = (isResolved: boolean, isFanChart?: boolean) => {
                 end_time: null,
                 forecaster_count: 4,
                 interval_lower_bounds: [0.2827963423855313],
-                centers: [0.60354829514699353],
+                centers: [0.6035482951469935],
                 interval_upper_bounds: [0.5047518540391865],
               },
             ],

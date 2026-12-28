@@ -2,6 +2,11 @@ import DOMPurify from "dompurify";
 import { remark } from "remark";
 import strip from "strip-markdown";
 
+import {
+  IFRAME_EMBED_SOURCES,
+  METACULUS_EMBED_SOURCES,
+} from "@/constants/iframe_embeds";
+
 export function getMarkdownSummary({
   markdown,
   width,
@@ -71,6 +76,154 @@ export function estimateReadingTime(markdown: string) {
   return Math.ceil(words / wordsPerMinute);
 }
 
+// Names match EMBEDDED_QUESTION_COMPONENT_NAME and EMBEDDED_TWITTER_COMPONENT_NAME
+const EMBEDDED_QUESTION_REGEX =
+  /<EmbeddedQuestion\s+id=(?:\{(\d+)\}|["'](\d+)["'])\s*\/>/g;
+const TWEET_REGEX = /<Tweet\s+id=(?:\{(\d+)\}|["'](\d+)["'])\s*\/>/g;
+
+export function replaceEmbedsWithLinks(
+  markdown: string,
+  origin: string
+): string {
+  return markdown
+    .replace(EMBEDDED_QUESTION_REGEX, (_match, braced, quoted) =>
+      new URL(`/questions/${braced ?? quoted}/`, origin).toString()
+    )
+    .replace(
+      TWEET_REGEX,
+      (_match, braced, quoted) => `https://x.com/i/status/${braced ?? quoted}`
+    );
+}
+
+const SANITIZE_ADD_ATTR = [
+  /**
+   * Attribute-driven toggle
+   */
+  "toggle-details",
+  "ng-show",
+
+  /**
+   * Iframe attributes
+   */
+  "src",
+  "loading",
+  "style",
+  "width",
+  "height",
+  "frameborder",
+  "allowfullscreen",
+  "scrolling",
+
+  /**
+   * Link attributes
+   */
+  "target",
+  "rel",
+];
+
+// Tags MDXEditor may turn into live DOM elements (subset of its `htmlTags`)
+export const SAFE_EDITOR_HTML_TAGS: ReadonlySet<string> = new Set(
+  "a abbr address article aside audio b bdi bdo blockquote br caption cite code col colgroup data dd del details dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup hr i iframe ins kbd li main mark meter nav ol p picture pre progress q rp rt ruby s samp section small source span strong sub summary sup table tbody td tfoot th thead time tr track u ul var video wbr".split(
+    " "
+  )
+);
+
+function matchesEmbedSource(url: URL, source: string): boolean {
+  const slash = source.indexOf("/");
+  if (slash === -1) {
+    return url.host === source;
+  }
+
+  return (
+    url.host === source.slice(0, slash) &&
+    url.pathname.startsWith(source.slice(slash))
+  );
+}
+
+/**
+ * Whether user-authored Markdown may load this URL in an <iframe>: this site's
+ * own pages and the documented list of embeddable sites.
+ */
+export function isAllowedIframeSrc(src: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(src, window.location.origin);
+  } catch {
+    return false;
+  }
+
+  if (url.origin === window.location.origin) {
+    return true;
+  }
+
+  return (
+    url.protocol === "https:" &&
+    [...METACULUS_EMBED_SOURCES, ...IFRAME_EMBED_SOURCES].some((source) =>
+      matchesEmbedSource(url, source)
+    )
+  );
+}
+
+// Anything else (fixed, absolute, sticky, or a var() resolved later) can lift
+// the element out of the content and over the page's own interface.
+const IN_FLOW_POSITIONS: ReadonlySet<string> = new Set([
+  "",
+  "static",
+  "relative",
+]);
+
+export function isSafeInlineStyle(style: string): boolean {
+  const probe = document.createElement("span");
+  probe.setAttribute("style", style);
+
+  return IN_FLOW_POSITIONS.has(
+    probe.style.getPropertyValue("position").trim().toLowerCase()
+  );
+}
+
+// Restrictions on user-authored HTML that DOMPurify's own attribute check does
+// not make. Not applied by sanitizeHtmlContent, which also cleans HTML written
+// by project admins (tournament descriptions).
+function isAllowedByEmbedPolicy(
+  tag: string,
+  name: string,
+  value: string
+): boolean {
+  if (tag === "iframe" && name === "src") {
+    return isAllowedIframeSrc(value);
+  }
+
+  if (name === "style") {
+    return isSafeInlineStyle(value);
+  }
+
+  return true;
+}
+
+let attributePurifier: ReturnType<typeof DOMPurify> | null = null;
+
+export function isSafeHtmlAttribute(
+  tag: string,
+  name: string,
+  value: string
+): boolean {
+  // Separate instance: setConfig would otherwise override per-call configs
+  if (!attributePurifier) {
+    attributePurifier = DOMPurify(window);
+    attributePurifier.setConfig({
+      ADD_TAGS: ["iframe"],
+      ADD_ATTR: SANITIZE_ADD_ATTR,
+    });
+  }
+  return (
+    attributePurifier.isValidAttribute(
+      tag.toLowerCase(),
+      name.toLowerCase(),
+      value
+    ) && isAllowedByEmbedPolicy(tag.toLowerCase(), name.toLowerCase(), value)
+  );
+}
+
 export function sanitizeHtmlContent(
   content: string,
   options?: { allowStyleTag?: boolean }
@@ -91,31 +244,7 @@ export function sanitizeHtmlContent(
     ADD_TAGS: addTags,
     // FORCE_BODY prevents DOMPurify from stripping <style> tags at the beginning of HTML
     FORCE_BODY: options?.allowStyleTag,
-    ADD_ATTR: [
-      /**
-       * Attribute-driven toggle
-       */
-      "toggle-details",
-      "ng-show",
-
-      /**
-       * Iframe attributes
-       */
-      "src",
-      "loading",
-      "style",
-      "width",
-      "height",
-      "frameborder",
-      "allowfullscreen",
-      "scrolling",
-
-      /**
-       * Link attributes
-       */
-      "target",
-      "rel",
-    ],
+    ADD_ATTR: SANITIZE_ADD_ATTR,
   });
 
   // Prevent tabnabbing: add rel="noopener noreferrer" to target="_blank" links

@@ -8,7 +8,8 @@ export function formatSignedPercent(
   decimals = 1
 ): string {
   if (value == null) return "—";
-  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  const abs = Number(Math.abs(value).toFixed(decimals)).toString();
-  return `${sign}${abs}%`;
+  // Signed by the shown number, so 0.03 reads "0%", not "+0%".
+  const rounded = Number(value.toFixed(decimals));
+  const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
+  return `${sign}${Math.abs(rounded)}%`;
 }

@@ -1,7 +1,7 @@
 import datetime
-import difflib
 from collections import defaultdict
 import logging
+import re
 
 from django.db import IntegrityError, transaction
 from django.db.models import (
@@ -14,6 +14,8 @@ from django.db.models import (
     IntegerField,
     Avg,
     FloatField,
+    QuerySet,
+    Q,
 )
 from django.db.models.functions import Coalesce, Abs
 from django.utils import timezone
@@ -22,20 +24,22 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from comments.models import (
     ChangedMyMindEntry,
     Comment,
-    CommentDiff,
     CommentsOfTheWeekEntry,
+    CommentVersion,
     CommentVote,
     KeyFactor,
     KeyFactorVote,
 )
 from comments.services.key_factors.common import create_key_factors
 from comments.services.spam_detection import check_and_handle_comment_spam
+from comments.services.text_archive import ORIGINAL_TEXT
 from posts.models import Post, PostUserSnapshot
 from posts.services.common import get_post_permission_for_user
 from projects.models import Project
 from projects.permissions import ObjectPermission
 from questions.models import Forecast
 from users.models import User
+from utils.credential_detection import find_credential_providers
 from ..tasks import run_on_post_comment_create
 
 logger = logging.getLogger(__name__)
@@ -47,20 +51,61 @@ spam_error = ValidationError(
 )
 
 
+FORECASTING_TOOLS_LLMS_LINE = re.compile(r"\*LLMs\*:[^\n]*")
+FORECASTING_TOOLS_FIXED_VERSION = "0.3.2"
+FORECASTING_TOOLS_FIX_URL = "https://github.com/Metaculus/forecasting-tools/pull/353"
+
+
+def is_credential_in_forecasting_tools_llms_line(text: str) -> bool:
+    return any(
+        find_credential_providers(line)
+        for line in FORECASTING_TOOLS_LLMS_LINE.findall(text)
+    )
+
+
+def reject_text_with_credentials(user: User, text: str | None) -> None:
+    text = text or ""
+    providers = find_credential_providers(text)
+    if not providers:
+        return
+
+    provider_names = ", ".join(providers)
+    from_forecasting_tools = is_credential_in_forecasting_tools_llms_line(text)
+    logger.warning(
+        "Rejected comment text from user %s containing a %s credential "
+        "(forecasting-tools *LLMs* line: %s)",
+        user.id,
+        provider_names,
+        from_forecasting_tools,
+    )
+
+    detail = (
+        f"This comment appears to contain an API key ({provider_names}). "
+        "Remove it and post again. If the key was shared anywhere, rotate it."
+    )
+    if from_forecasting_tools:
+        detail += (
+            " The key is in the forecasting-tools '*LLMs*:' line, which older "
+            "versions filled with your LLM settings. Update forecasting-tools to "
+            f"{FORECASTING_TOOLS_FIXED_VERSION} or later, where this was patched: "
+            f"{FORECASTING_TOOLS_FIX_URL}"
+        )
+
+    raise ValidationError(detail=detail, code="CREDENTIAL_DETECTED")
+
+
 def get_comment_permission_for_user(
     comment: Comment, user: User = None
-) -> ObjectPermission:
-    """
-    A small wrapper to get the permission of post
-    """
+) -> ObjectPermission | None:
+    """Resolve comment permissions within the user's access to the post."""
 
     permissions = None
     if comment.on_post:
-        permissions = (
-            Post.objects.filter(pk=comment.on_post.pk)
-            .annotate_user_permission(user=user)[0]
-            .user_permission
-        )
+        permissions = get_post_permission_for_user(comment.on_post, user=user)
+        # Comment ownership must not restore access to a post the author lost.
+        if not ObjectPermission.can_view(permissions):
+            return None
+
     if comment.on_project:
         permissions = (
             Project.objects.filter(pk=comment.on_project.pk)
@@ -73,12 +118,60 @@ def get_comment_permission_for_user(
     ):
         permissions = ObjectPermission.VIEWER
 
-    if user.id == comment.author.id:
+    if user and user.id == comment.author_id:
         permissions = ObjectPermission.CREATOR
     if comment.is_private and permissions != ObjectPermission.CREATOR:
         permissions = None
 
     return permissions
+
+
+def check_can_act_on_comment(comment: Comment, user: User):
+    """
+    Votes, reports and changed-my-mind act on the comment itself, so they need
+    the comment's own visibility, not just the post's: a private comment is
+    visible to its author only.
+    """
+
+    permission = get_comment_permission_for_user(comment, user=user)
+    ObjectPermission.can_view(permission, raise_exception=True)
+
+    if comment.is_soft_deleted:
+        raise PermissionDenied("This comment has been deleted.")
+
+
+def check_can_vote_on_comment(comment: Comment, user: User):
+    """
+    Comment votes feed comment scores, Top Comments and Comments medals.
+    Bots are free extra accounts, so they don't vote (the UI hides the voter
+    for them too).
+    """
+
+    if comment.author_id == user.id:
+        raise ValidationError("You can not vote your own comment.")
+
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on comments.")
+
+
+def check_can_vote_on_key_factor(user: User):
+    """
+    Key factor votes feed Top Comments and the key factor order on the question
+    page. Authors may vote on their own key factors, but bots don't vote, the
+    same as on comments (the UI hides the voters for them too).
+    """
+
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on key factors.")
+
+
+def check_can_toggle_cmm(comment: Comment, user: User):
+    if comment.author_id == user.id or (
+        user.is_bot and user.bot_owner_id == comment.author_id
+    ):
+        raise ValidationError(
+            "You can not mark your own comment as changing your mind."
+        )
 
 
 def create_comment(
@@ -89,6 +182,8 @@ def create_comment(
     is_private: bool = False,
     text: str = None,
 ) -> Comment:
+    reject_text_with_credentials(user, text)
+
     on_post = parent.on_post if parent else on_post
     root = parent.root or parent if parent else None
 
@@ -190,31 +285,34 @@ def perform_create_comment(
 def update_comment(
     comment: Comment, text: str = None, included_forecast: Forecast = None
 ):
-    if comment.is_text_archived:
-        # Only a stub of the text remains in the db, so we can neither diff
-        # against it nor let it be overwritten
-        logger.info(
-            f"Attempt to update archived comment {comment.id} by "
-            f"user {comment.author_id}"
-        )
-        raise ValidationError(
-            "This comment's text has been archived and can no longer be edited."
-        )
-
-    differ = difflib.Differ()
-
-    diff = list(differ.compare(comment.text.splitlines(), text.splitlines()))
-    text_diff = "\n".join(diff)
-    should_soft_delete = False
-
     with transaction.atomic():
-        comment_diff = CommentDiff.objects.create(
+        comment = Comment.objects.select_for_update().get(pk=comment.pk)
+
+        if comment.is_text_archived:
+            # Only a stub of the text remains in the db, so we can neither version
+            # it nor let it be overwritten
+            logger.info(
+                f"Attempt to update archived comment {comment.id} by "
+                f"user {comment.author_id}"
+            )
+            raise ValidationError(
+                "This comment's text has been archived and can no longer be edited."
+            )
+
+        reject_text_with_credentials(comment.author, text)
+
+        previous_text = (
+            Comment.objects.rewrite(False)
+            .values_list(ORIGINAL_TEXT, flat=True)
+            .get(pk=comment.pk)
+        )
+        version = CommentVersion.objects.create(
             comment=comment,
             author=comment.author,
-            text_diff=text_diff,
+            text=previous_text,
         )
 
-        comment.edit_history.append(comment_diff.id)
+        comment.edit_history.append(version.id)
         comment.text = text
         comment.text_edited_at = timezone.now()
 
@@ -236,13 +334,17 @@ def update_comment(
         if should_soft_delete:
             soft_delete_comment(comment)
 
-    trigger_update_comment_translations(comment)
+        # Setting `comment.text` only wrote the active language's column, so the other
+        # localized columns are refreshed even for comments that are never translated
+        comment.update_and_maybe_translate(
+            should_translate_if_dirty=should_translate_comment(comment)
+        )
 
     if should_soft_delete:
         raise spam_error
 
 
-def trigger_update_comment_translations(comment: Comment):
+def should_translate_comment(comment: Comment) -> bool:
     on_post = comment.on_post
     author = comment.author
 
@@ -250,13 +352,17 @@ def trigger_update_comment_translations(comment: Comment):
     comment_too_long = len(comment.text) > 10000
 
     on_private_post = on_post.is_private()
-    if (
+    return (
         not author.is_bot
         and not on_private_post
         and not comment_too_long
         and not comment.is_private
         and comment.is_automatically_translated
-    ):
+    )
+
+
+def trigger_update_comment_translations(comment: Comment):
+    if should_translate_comment(comment):
         comment.update_and_maybe_translate()
 
 
@@ -386,6 +492,11 @@ def update_top_comments_of_week(week_start_date: datetime.date):
         created_at__lt=week_end_datetime,
         on_post__isnull=False,
         on_post__default_project__visibility=Project.Visibility.NORMAL,
+        # Visibility is independent of access, so private projects are excluded too
+        on_post__default_project__default_permission__isnull=False,
+        on_post__curation_status=Post.CurationStatus.APPROVED,
+        is_private=False,
+        is_soft_deleted=False,
     ).exclude(author__is_staff=True)
 
     comments_of_week = weeks_comments.annotate(
@@ -579,3 +690,41 @@ def privatize_user_comments(user) -> int:
     if to_privatize:
         Comment.objects.filter(id__in=to_privatize).update(is_private=True)
     return len(to_privatize)
+
+
+def get_publishable_bot_private_comments(project: Project) -> QuerySet[Comment]:
+    """
+    Bots' private comments on the project's questions whose community
+    prediction is already revealed.
+    """
+    return Comment.objects.filter(
+        on_post__default_project=project,
+        author__is_bot=True,
+        on_post__question__cp_reveal_time__lt=timezone.now(),
+        is_private=True,
+    )
+
+
+def publish_bot_private_comments(project: Project) -> int:
+    """
+    Makes the publishable bot private comments public and refreshes the
+    project's post comment counts, which a bulk update leaves stale.
+    Returns the number published.
+    """
+    published_count = get_publishable_bot_private_comments(project).update(
+        is_private=False
+    )
+    stale_count_posts = (
+        Post.objects.filter(default_project=project)
+        .annotate(
+            public_comment_count=Count(
+                "comments",
+                filter=Q(comments__is_private=False, comments__is_soft_deleted=False),
+            )
+        )
+        .exclude(comment_count=F("public_comment_count"))
+    )
+    for post in stale_count_posts:
+        post.update_comment_count()
+
+    return published_count
