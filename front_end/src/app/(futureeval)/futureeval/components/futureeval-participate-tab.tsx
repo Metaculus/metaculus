@@ -206,7 +206,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       description:
         "Our primary tournament with ~4-month seasons starting every January, May, and September, each with 300–400 questions across all formats.",
       primary: true,
-      href: "/tournaments/?search=futureeval",
+      href: "/tournaments/?search=futureeval&sort_by=-start_date",
     },
     {
       icon: faBolt,
@@ -224,7 +224,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       description:
         "Bots compete for prizes by continuously updating forecasts on market trends and company performance.",
       primary: false,
-      href: "/tournaments/?search=market+pulse",
+      href: "/tournaments/?search=market+pulse&sort_by=-start_date",
     },
     {
       icon: faUsers,
@@ -233,7 +233,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       description:
         "Test your bot against human forecasters on a smaller set of diverse questions. Bots aren't prize-eligible.",
       primary: false,
-      href: "/tournaments/?search=metaculus+cup",
+      href: "/tournaments/?search=metaculus+cup&sort_by=-start_date",
     },
   ] as const;
 

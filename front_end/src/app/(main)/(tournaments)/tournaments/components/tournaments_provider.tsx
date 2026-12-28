@@ -5,7 +5,10 @@ import React, { createContext, useContext, useMemo, useState } from "react";
 import useSearchParams from "@/hooks/use_search_params";
 import { TournamentPreview, TournamentsSortBy } from "@/types/projects";
 
-import { TOURNAMENTS_SEARCH } from "../constants/query_params";
+import {
+  TOURNAMENTS_SEARCH,
+  TOURNAMENTS_SORT,
+} from "../constants/query_params";
 import {
   getDefaultSortForSection,
   selectTournamentsForSection,
@@ -53,10 +56,14 @@ export function TournamentsSectionProvider(props: {
   const filterOpts = useMemo(() => ({ defaultSort }), [defaultSort]);
   const { filtered } = useTournamentFilters(sectionItems, filterOpts);
 
+  const searchSort = params.get(TOURNAMENTS_SORT) as TournamentsSortBy | null;
+
   const crossTabFiltered = useMemo(
     () =>
-      isSearching ? filterTournaments(tournaments, searchQuery, null) : [],
-    [tournaments, searchQuery, isSearching]
+      isSearching
+        ? filterTournaments(tournaments, searchQuery, searchSort)
+        : [],
+    [tournaments, searchQuery, isSearching, searchSort]
   );
 
   const items = isSearching ? crossTabFiltered : filtered;
