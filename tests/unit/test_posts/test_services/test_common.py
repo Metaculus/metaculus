@@ -105,6 +105,10 @@ def test_update_post__run_post_indexing__group_text(user1, mocker):
         title="Subquestion",
         question_type=Question.QuestionType.BINARY,
         group=post.group_of_questions,
+        open_time=timezone.now(),
+        cp_reveal_time=timezone.now(),
+        scheduled_close_time=timezone.now() + datetime.timedelta(days=1),
+        scheduled_resolve_time=timezone.now() + datetime.timedelta(days=2),
     )
 
     # Group-level text is embedded, so editing it reindexes the post
