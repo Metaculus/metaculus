@@ -22,8 +22,8 @@ Include in your report:
 
 We make one of two decisions on each report:
 
-- **Accepted:** we confirm that it is a new, valid vulnerability. The report stays open until the fix is live.
-- **Declined:** it is invalid, [informational](#bug-bounty), or a duplicate of an issue we already track. We close the report.
+- **Accepted:** we confirm that it is a new, valid vulnerability. The report stays open until the fix is live. Accepting a report does not guarantee a bounty.
+- **Declined:** it is invalid, [informational](#bug-bounty), a duplicate of an issue we already track, or its impact is too small for a bounty. We close the report, even if we still plan to fix the problem.
 
 A report is invalid if the problem it describes is not real or is out of scope.
 
@@ -31,7 +31,7 @@ Limits on reports:
 
 - Until we accept a report from you, please keep at most two reports waiting for our decision, starting with your most serious findings. Once we accept or decline one, you can send another.
 - If you send more while two are waiting, we may close them without reviewing them, and they are not eligible for the bounty.
-- After three invalid reports, we may stop reviewing your reports. Duplicates and informational reports do not count as invalid.
+- After three invalid reports, we may stop reviewing your reports. Reports that we decline for any other reason do not count as invalid.
 - Use one GitHub account. If we conclude that you used several accounts to get around these limits, none of those reports are eligible for the bounty.
 
 ## What to expect
@@ -48,7 +48,7 @@ Limits on reports:
 - Do not run denial-of-service attacks, load tests, or high-volume automated scans against our live systems. Do not use spam, social engineering, or physical attacks.
 - Reports from automated tools or AI agents must include a reproduction that you have verified. We close unverified scanner or LLM output without a working proof of concept.
 - If you use automated tools or AI agents, keep their full logs until we close your report: every request they sent, with timestamps and the IP addresses it came from, and the agent transcripts. Share them with us when we ask. If your testing reached any of our live systems, attach them to your report.
-- Keep the details private until we confirm that a fix is live. Coordinate the disclosure timing with us.
+- Keep the details private until we confirm that a fix is live, even if we declined or closed your report. Coordinate the disclosure timing with us.
 
 ## Scope
 
@@ -65,6 +65,7 @@ Out of scope, unless you show a concrete impact on Metaculus users or data:
 - Email configuration (SPF, DKIM, DMARC)
 - Missing rate limits
 - Race conditions that only exceed a limit or leave a count, score, or status out of date (we treat these as ordinary bugs)
+- Bugs that only make something slow or unavailable, without exposing data or giving control (we treat these as ordinary bugs)
 - Version numbers, banners, or error pages that contain no sensitive data
 - Outdated dependencies without a working exploit against Metaculus
 - Vulnerabilities in third-party services that we use (report these to the vendor)
@@ -107,16 +108,18 @@ We judge scope by the effect on metaculus.com as we run it, not only by what the
 - **Broad in scope:** it affects most users and leaks large amounts of information, or gives the attacker a lot of control.
   - Example: you can inspect the HTML of user profile pages and see each user's password in plain text.
 
-Payouts:
+Maximum payouts:
 
 | | Limited in scope | Broad in scope |
 |---|---|---|
 | **Hard to exploit** | $100 | $200 |
 | **Easy to exploit** | $200 | $1000 |
 
+- The amounts in the table are maximums. We may pay less when the real impact is small, and we make the final decision on the amount.
 - Informational reports receive no bounty. We still fix them where it makes sense, and we credit you if you want.
-- A vulnerability with little or no impact on metaculus.com as we run it may receive a lower payout or no bounty. Examples: it needs a role, permission, or setting that no account on metaculus.com has, or it is in code that metaculus.com doesn't use. We still fix it where it makes sense, credit you if you want, and tell you why.
-- The first reporter receives the bounty, unless we already knew about the vulnerability from our own work. In that case we tell you the date we recorded it. If we receive multiple reports within a few minutes of each other, we split the bounty.
+- A vulnerability with little or no impact on metaculus.com as we run it may receive a lower payout or no bounty. Examples: it needs a role, permission, or setting that no account on metaculus.com has, it is in code that metaculus.com doesn't use, it only affects a user's own content and staff can undo it, or the victim has to follow several steps in a specific order. We still fix it where it makes sense, credit you if you want, and tell you why.
+- The first reporter receives the bounty. If we receive multiple reports within a few minutes of each other, we split it.
+- We do not pay for a vulnerability that we already knew about from our own work before your report arrived, even if we have not fixed it yet. In that case we tell you the date we recorded it.
 - Reports that share a root cause count as one vulnerability, even if they reach it through different endpoints or steps. One fix closes them all, so we pay one bounty, to the first report of that root cause.
 - Making the vulnerability public before we confirm a fix cancels the bounty.
 - Reports that break the rules of engagement are not eligible.
