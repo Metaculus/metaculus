@@ -19,7 +19,7 @@ SCRUB = "scrub"
 WIPED_TABLES = frozenset(
     {
         "authentication_apikey",
-        "comments_commentdiff",
+        "comments_commentversion",
         "django_admin_log",
         "django_dramatiq_task",
         "django_session",
