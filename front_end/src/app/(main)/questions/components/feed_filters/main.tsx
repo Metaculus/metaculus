@@ -140,12 +140,12 @@ const MainFeedFilters: FC<Props> = ({
       setFilterParam(POST_FOLLOWING_FILTER, "true", false);
     }
 
+    // NewsHotness is not forced to "open" so recently resolved questions stay visible
     if (
       [
         QuestionOrder.ActivityDesc,
         QuestionOrder.PublishTimeDesc,
         QuestionOrder.CloseTimeAsc,
-        QuestionOrder.NewsHotness,
       ].includes(order)
     ) {
       setFilterParam(POST_STATUS_FILTER, "open", false);
