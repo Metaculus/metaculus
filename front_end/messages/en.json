@@ -87,6 +87,7 @@
   "withdrawForecast": "Withdraw Forecast",
   "withdrawAll": "Withdraw All",
   "dismiss": "Dismiss",
+  "confirmHumanToContinue": "Please confirm you're human to continue.",
   "gracePeriodTooltip": "If you don't update your forecasts before the grace period ends, your existing forecasts will be automatically withdrawn.",
   "newOptionsAddedPlural": "These options were recently added, please adjust your forecast(s) accordingly.",
   "newOptionsAddedSingular": "A new option was recently added, please adjust your forecasts accordingly.",

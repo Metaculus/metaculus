@@ -2002,6 +2002,7 @@
   "tournamentsInfoScoringLink": "什么是预测分数？",
   "tournamentsInfoPrizesLink": "奖品如何分配？",
   "dismiss": "忽略",
+  "confirmHumanToContinue": "请确认您是真人以继续。",
   "gracePeriodTooltip": "如果您在宽限期结束前没有更新您的预测，现有的预测将自动撤回。",
   "newOptionsAddedPlural": "这些选项是最近添加的，请相应调整您的预测。",
   "newOptionsAddedSingular": "最近添加了一个新选项，请相应调整您的预测。",
