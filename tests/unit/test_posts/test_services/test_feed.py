@@ -215,3 +215,41 @@ def test_get_posts_feed__categories_exclude_bots_only(user1):
 
     # Feeds without a category filter are unaffected
     assert post_bots.id in {p.id for p in get_posts_feed()}
+
+
+@freeze_time("2026-12-29")
+def test_get_posts_feed__news_hotness_keeps_recently_resolved(user1):
+    def make_post(**question_kwargs):
+        post = factory_post(
+            author=user1,
+            published_at=datetime_aware(2026, 1, 1),
+            question=create_question(
+                question_type=Question.QuestionType.BINARY,
+                open_time=datetime_aware(2026, 1, 1),
+                scheduled_close_time=datetime_aware(2027, 6, 1),
+                scheduled_resolve_time=datetime_aware(2027, 6, 1),
+                **question_kwargs,
+            ),
+        )
+        post.update_pseudo_materialized_fields()
+        return post
+
+    post_open = make_post()
+    post_resolved_recently = make_post(
+        resolution="yes",
+        actual_resolve_time=datetime_aware(2026, 12, 28),
+        actual_close_time=datetime_aware(2026, 12, 28),
+    )
+    # Resolved more than 7 days ago: should drop out of "In the news"
+    make_post(
+        resolution="yes",
+        actual_resolve_time=datetime_aware(2026, 12, 1),
+        actual_close_time=datetime_aware(2026, 12, 1),
+    )
+
+    posts = get_posts_feed(order_by="-news_hotness")
+    assert {p.id for p in posts} == {post_open.id, post_resolved_recently.id}
+
+    # Explicit "open" status still narrows to open questions only
+    posts = get_posts_feed(order_by="-news_hotness", statuses=["open"])
+    assert {p.id for p in posts} == {post_open.id}
