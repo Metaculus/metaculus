@@ -1,7 +1,8 @@
 import os
+from urllib.parse import urlsplit
 
 from .settings import *  # noqa
-from .settings import CACHES, REDIS_URL
+from .settings import CACHES
 import dj_database_url
 
 DATABASES = {
@@ -21,8 +22,10 @@ TEST = True
 AGGREGATE_CACHE_ENABLED = False
 
 # Some tests clear the whole cache, so each pytest-xdist worker needs its own Redis
-# database. 0 and 1 are the default cache and queue. Redis has 16 by default.
+# database. 0 and 1 are the default cache and queue. Redis has 16 by default, so it
+# rejects connections from a 15th worker.
 if xdist_worker := os.environ.get("PYTEST_XDIST_WORKER"):
+    redis_db = 2 + int(xdist_worker.removeprefix("gw"))
     CACHES["default"]["LOCATION"] = (
-        f"{REDIS_URL}/{2 + int(xdist_worker.removeprefix('gw')) % 14}"
+        urlsplit(CACHES["default"]["LOCATION"])._replace(path=f"/{redis_db}").geturl()
     )
