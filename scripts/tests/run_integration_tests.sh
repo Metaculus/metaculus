@@ -6,7 +6,7 @@ export DATABASE_URL="postgres://postgres:postgres@localhost:${INTEGRATION_DB_POR
 export DJANGO_SETTINGS_MODULE=tests.integration.settings
 
 # CI collects them earlier, while the frontend builds
-[[ -n "$CI" ]] || uv run ./manage.py collectstatic --noinput
+[[ -n "$CI" && -d staticfiles ]] || uv run ./manage.py collectstatic --noinput
 
 cleanup() {
     kill -TERM "$backend" "$frontend" 2>/dev/null || true

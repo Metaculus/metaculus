@@ -22,8 +22,8 @@ TEST = True
 AGGREGATE_CACHE_ENABLED = False
 
 # Some tests clear the whole cache, so each pytest-xdist worker needs its own Redis
-# database. 0 and 1 are the default cache and queue. Redis has 16 by default, so it
-# rejects connections from a 15th worker.
+# database. 0 and 1 are the default cache and queue. Redis has 16 by default, so
+# pytest.ini allows at most 14 workers.
 if xdist_worker := os.environ.get("PYTEST_XDIST_WORKER"):
     redis_db = 2 + int(xdist_worker.removeprefix("gw"))
     CACHES["default"]["LOCATION"] = (
