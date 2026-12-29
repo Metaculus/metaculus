@@ -57,5 +57,5 @@
 
         </mj-section>
         <mj-include path="../../../templates/emails/email_greeting.mjml"/>
-    <mj-section></mj-body>
+    </mj-body>
 </mjml>
