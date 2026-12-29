@@ -70,7 +70,3 @@ urlpatterns = [
         name="comment-suggested-key-factors",
     ),
 ]
-
-old_api = [
-    path("comments/", common.comment_create_oldapi_view, name="oldapi-comment-create")
-]

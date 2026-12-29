@@ -17,7 +17,6 @@ from comments.models import (
 )
 from comments.serializers.common import (
     CommentWriteSerializer,
-    OldAPICommentWriteSerializer,
     serialize_comment,
     serialize_comment_many,
     CommentFilterSerializer,
@@ -29,7 +28,6 @@ from comments.services.common import (
     check_can_vote_on_comment,
     get_comment_permission_for_user,
     set_comment_excluded_from_week_top,
-    create_comment,
     perform_create_comment,
     pin_comment,
     unpin_comment,
@@ -275,54 +273,6 @@ def comment_detail_api_view(request: Request, pk: int):
     data["text"] = text
 
     return Response(data)
-
-
-@api_view(["POST"])
-def comment_create_oldapi_view(request: Request):
-    """
-    This has to respond to requests of this form:
-    response = requests.post(
-         f"metaculus.com/api2/comments/",
-         json={
-             "comment_text": comment_text,
-             "submit_type": "N",
-             "include_latest_prediction": True,
-             "question": question_id,
-         },
-         **AUTH_HEADERS,
-     )
-    """
-    user = request.user
-    serializer = OldAPICommentWriteSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-
-    on_post = serializer.validated_data["question"]
-    is_private = serializer.validated_data.get("submit_type") == "N"
-    included_forecast = serializer.validated_data.pop("include_latest_prediction", None)
-    text = serializer.validated_data["comment_text"]
-
-    permission = get_post_permission_for_user(on_post, user=user)
-    ObjectPermission.can_comment(permission, raise_exception=True)
-
-    forecast = (
-        (
-            on_post.question.user_forecasts.filter(author_id=user.id)
-            .order_by("-start_time")
-            .first()
-        )
-        if included_forecast
-        else None
-    )
-
-    new_comment = create_comment(
-        on_post=on_post,
-        is_private=is_private,
-        included_forecast=forecast,
-        user=user,
-        text=text,
-    )
-
-    return Response(serialize_comment(new_comment), status=status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])
