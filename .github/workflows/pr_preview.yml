@@ -4,9 +4,9 @@
 #
 # This workflow creates ephemeral preview environments for pull requests:
 # 1. Builds Docker image and pushes to GitHub Container Registry (ghcr.io)
-# 2. Meanwhile, creates and migrates a NeonDB database branch for isolated PostgreSQL
+# 2. Meanwhile, creates a NeonDB database branch for isolated PostgreSQL
 # 3. Creates a Redis database via Fly.io CLI (managed Upstash) for isolated caching
-# 4. Deploys the preview app to Fly.io
+# 4. Migrates the database and deploys the preview app to Fly.io
 # 5. Cleans up resources when PR is closed
 #
 # NOTE: This workflow only runs for internal PRs (from the same repository).
@@ -241,6 +241,7 @@ jobs:
       deployment: false
     outputs:
       url: ${{ steps.app.outputs.url }}
+      migrate: ${{ steps.migrations.outputs.migrate }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -263,18 +264,6 @@ jobs:
           # into this database and role on the parent branch. Keep them in step.
           database: metaculus
           role: metaculus_owner
-
-      - name: Reset NeonDB Branch to parent
-        if: github.event_name == 'workflow_dispatch' && (inputs.reset_db == true || inputs.reset_db == 'true')
-        id: reset-branch
-        uses: neondatabase/reset-branch-action@470ab8101095ea33737c294d17364a72fd80761b # v1.3.2
-        with:
-          project_id: ${{ secrets.NEON_PROJECT_ID }}
-          branch: ${{ needs.setup.outputs.neon_branch }}
-          cs_role_name: metaculus_owner
-          cs_database: metaculus
-          parent: true
-          api_key: ${{ secrets.NEON_API_KEY }}
 
       - name: Create or Get Fly Redis Database
         id: redis
@@ -367,12 +356,19 @@ jobs:
           cache-dependency-glob: "uv.lock"
           prune-cache: true
 
-      # Fly's release_command would do this after the build, on a machine that has to
-      # pull the whole image first.
-      - name: Run migrations
+      # Most PRs have nothing to migrate, so the deploy job can skip it. This only
+      # reads, because the running preview still uses the database.
+      - name: Check for unapplied migrations
+        id: migrations
         env:
           DATABASE_URL: ${{ steps.neon.outputs.db_url }}
-        run: uv run --frozen --no-dev python manage.py migrate
+          RESET_DB: ${{ inputs.reset_db }}
+        run: |
+          if [ "${RESET_DB}" != "true" ] && uv run --frozen --no-dev python manage.py migrate --check; then
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrate=true" >> "$GITHUB_OUTPUT"
+          fi
 
   # ===========================================================================
   # Deploy to Fly.io - Deploy preview app with the built image
@@ -396,7 +392,7 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
       app_name: ${{ steps.deploy.outputs.app_name }}
     steps:
-      # Only fly.preview.toml is read from it; match the commit in the image.
+      # Read for its migrations and fly.preview.toml. Match the commit in the image.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -406,6 +402,47 @@ jobs:
         uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
         with:
           version: 0.4.14
+
+      - name: Install uv
+        if: needs.prepare-preview.outputs.migrate == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.x"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: true
+
+      # The running preview uses this database, so only change it once there is a new
+      # image to deploy. Job outputs can't pass the URL, because it's a secret.
+      - name: Get NeonDB Branch
+        if: needs.prepare-preview.outputs.migrate == 'true'
+        id: neon
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # 6.3.1
+        with:
+          project_id: ${{ secrets.NEON_PROJECT_ID }}
+          branch_name: ${{ needs.setup.outputs.neon_branch }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          database: metaculus
+          role: metaculus_owner
+
+      - name: Reset NeonDB Branch to parent
+        if: github.event_name == 'workflow_dispatch' && (inputs.reset_db == true || inputs.reset_db == 'true')
+        id: reset-branch
+        uses: neondatabase/reset-branch-action@470ab8101095ea33737c294d17364a72fd80761b # v1.3.2
+        with:
+          project_id: ${{ secrets.NEON_PROJECT_ID }}
+          branch: ${{ needs.setup.outputs.neon_branch }}
+          cs_role_name: metaculus_owner
+          cs_database: metaculus
+          parent: true
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      # Quicker than Fly's release_command, which has to pull the whole image first
+      - name: Run migrations
+        if: needs.prepare-preview.outputs.migrate == 'true'
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+        run: uv run --frozen --no-dev python manage.py migrate
 
       - name: Deploy to Fly.io
         id: deploy

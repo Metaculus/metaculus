@@ -35,4 +35,4 @@ primary_region = "iad"
   cpus = 2
   processes = ["app"]
 
-# No release_command: pr_preview.yml runs the migrations while the image builds
+# No release_command: pr_preview.yml runs the migrations before deploying
