@@ -81,7 +81,7 @@ export const QuestionCPMovement: FC<Props> = ({
   );
 };
 
-function getMovementPeriodMessage(period: number): TranslationKey {
+export function getMovementPeriodMessage(period: number): TranslationKey {
   if (period <= 60 * 60) return "CPMovementHourChangeLabel";
   if (period <= 24 * 60 * 60) return "CPMovementDayChangeLabel";
 

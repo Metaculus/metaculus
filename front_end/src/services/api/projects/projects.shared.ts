@@ -1,6 +1,7 @@
 import { ApiService } from "@/services/api/api_service";
 import { clientPath } from "@/services/api/client_path";
 import {
+  FetchConfig,
   FetchOptions,
   PaginatedPayload,
   PaginationParams,
@@ -85,11 +86,13 @@ class ProjectsApi extends ApiService {
 
   async getTournament(
     slug: string | number,
-    fetchOptions?: FetchOptions
+    fetchOptions?: FetchOptions,
+    config?: Pick<FetchConfig, "forceLocale" | "passAuthHeader">
   ): Promise<Tournament | null> {
     return await this.get<Tournament>(
       `/projects/tournaments/${slug}/`,
-      fetchOptions
+      fetchOptions,
+      config
     );
   }
 

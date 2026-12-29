@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { EmbedChartType, TimelineChartZoomOption } from "@/types/charts";
 import { PostWithForecasts } from "@/types/post";
@@ -12,7 +12,6 @@ import { EmbedSize, getEmbedChartHeight } from "../helpers/embed_chart_height";
 
 type Props = {
   post: PostWithForecasts;
-  ogMode?: boolean;
   size: EmbedSize;
   theme?: EmbedTheme;
   titleOverride?: string;
@@ -23,7 +22,6 @@ type Props = {
 
 const EmbedQuestionCard: React.FC<Props> = ({
   post,
-  ogMode,
   size,
   theme,
   titleOverride,
@@ -33,50 +31,17 @@ const EmbedQuestionCard: React.FC<Props> = ({
 }) => {
   const [headerHeight, setHeaderHeight] = useState(0);
   const [legendHeight, setLegendHeight] = useState(0);
-  const [ogReady, setOgReady] = useState(!ogMode);
 
-  const chartHeight = useMemo(() => {
-    if (ogMode) {
-      return getEmbedChartHeight({
+  const chartHeight = useMemo(
+    () =>
+      getEmbedChartHeight({
         post,
-        ogMode,
         size,
         headerHeight,
         legendHeight,
-      });
-    }
-
-    return getEmbedChartHeight({
-      post,
-      ogMode,
-      size,
-      headerHeight,
-      legendHeight,
-    });
-  }, [post, ogMode, size, headerHeight, legendHeight]);
-
-  useEffect(() => {
-    if (!ogMode) return;
-
-    if (!headerHeight) {
-      setOgReady(false);
-      return;
-    }
-
-    let raf1 = 0;
-    let raf2 = 0;
-
-    raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => {
-        setOgReady(true);
-      });
-    });
-
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, [ogMode, headerHeight, legendHeight]);
+      }),
+    [post, size, headerHeight, legendHeight]
+  );
 
   return (
     <QuestionViewModeProvider mode="embed" containerWidth={containerWidth}>
@@ -95,7 +60,7 @@ const EmbedQuestionCard: React.FC<Props> = ({
         defaultZoom={defaultZoom}
         embedChartType={embedChartType}
       />
-      <EmbedQuestionFooter ogReady={ogReady} post={post} />
+      <EmbedQuestionFooter post={post} />
     </QuestionViewModeProvider>
   );
 };

@@ -12,8 +12,6 @@ import { getEmbedTheme } from "../../helpers/embed_theme";
 
 import "./styles.scss";
 
-const OG_WIDTH = 1200;
-const OG_HEIGHT = 630;
 const MIN_EMBED_WIDTH = 360;
 const MIN_EMBED_HEIGHT = 200;
 const MAX_EMBED_WIDTH = 1200;
@@ -67,8 +65,6 @@ export default async function GenerateQuestionPreview(props: {
     ? (chartTypeParam as EmbedChartType)
     : undefined;
 
-  const isOgCapture = searchParams["og"] === "1";
-
   // Custom dimensions (consumer handles responsive logic)
   // Both width and height must be provided for custom sizing to take effect
   const width = parseIntParam(
@@ -92,13 +88,5 @@ export default async function GenerateQuestionPreview(props: {
     embedChartType,
   };
 
-  return isOgCapture ? (
-    <EmbedScreen
-      {...commonProps}
-      targetWidth={OG_WIDTH}
-      targetHeight={OG_HEIGHT}
-    />
-  ) : (
-    <EmbedScreen {...commonProps} />
-  );
+  return <EmbedScreen {...commonProps} />;
 }

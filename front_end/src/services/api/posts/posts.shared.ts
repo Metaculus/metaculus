@@ -2,6 +2,7 @@ import { ApiService } from "@/services/api/api_service";
 import { clientPath } from "@/services/api/client_path";
 import {
   CountlessPaginatedPayload,
+  FetchConfig,
   FetchOptions,
   PaginatedPayload,
   PaginationParams,
@@ -118,9 +119,11 @@ class PostsApi extends ApiService {
 
   async getPostAnonymous(
     id: number,
-    options?: FetchOptions
+    options?: FetchOptions,
+    config?: Pick<FetchConfig, "forceLocale">
   ): Promise<PostWithForecasts> {
     return await this.get<PostWithForecasts>(`/posts/${id}/`, options, {
+      ...config,
       passAuthHeader: false,
     });
   }

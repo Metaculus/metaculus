@@ -364,8 +364,6 @@ REDIS_URL_CONFIG = os.environ.get("REDIS_URL_CONFIG", "")
 REDIS_CACHE_URL = os.environ.get("REDIS_CACHE_URL")
 REDIS_MQ_URL = os.environ.get("REDIS_MQ_URL")
 
-SCREENSHOT_SERVICE_API_KEY = os.environ.get("SCREENSHOT_SERVICE_API_KEY", "")
-
 # django-dramatiq
 # https://github.com/Bogdanp/django_dramatiq
 DRAMATIQ_BROKER = {
