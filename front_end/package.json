@@ -30,7 +30,7 @@
     "@fortawesome/free-solid-svg-icons": "^6.7.2",
     "@fortawesome/react-fontawesome": "^0.2.6",
     "@github/relative-time-element": "^4.5.1",
-    "@googleapis/sheets": "^14.0.0",
+    "@googleapis/sheets": "^17.0.0",
     "@headlessui/react": "^2.2.10",
     "@hookform/resolvers": "^5.9.2",
     "@kodingdotninja/use-tailwind-breakpoint": "^1.0.0",
