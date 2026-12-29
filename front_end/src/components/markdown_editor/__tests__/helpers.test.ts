@@ -408,6 +408,18 @@ describe("processMarkdown", () => {
       expect(result).toContain("</iframe>");
     });
 
+    it("should handle long input quickly", () => {
+      // Given
+      const input = `<iframe${" ".repeat(100_000)}`;
+
+      // When
+      const start = performance.now();
+      processMarkdown(input);
+
+      // Then
+      expect(performance.now() - start).toBeLessThan(500);
+    });
+
     it("should preserve allowed custom attributes on HTML elements", () => {
       // Given
       const input = '<div toggle-details="true">Content</div>';

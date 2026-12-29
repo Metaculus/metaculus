@@ -56,7 +56,7 @@ function escapePlainTextSymbols(str: string) {
   let tempStr = str;
 
   // pre-process html tags
-  const tagRegex = /<\/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?>/g;
+  const tagRegex = /<\/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?>/g;
   const { markdown: processedTagsMarkdown, placeholders: tags } =
     preProcessMarkdownContent(tempStr, {
       search: tagRegex,

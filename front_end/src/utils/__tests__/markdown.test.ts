@@ -129,4 +129,25 @@ describe("sanitizeHtmlContent", () => {
   ])("leaves %s untouched", (html) => {
     expect(sanitizeHtmlContent(html)).toBe(html);
   });
+
+  it.each([
+    ['<iframe src="https://example.com/a"/>', "https://example.com/a"],
+    ['<iframe \n src="https://example.com/a"  />', "https://example.com/a"],
+    ['<iframe title="a<b" src="/a/b/" />', "/a/b/"],
+  ])("closes the self-closing iframe %j", (html, src) => {
+    const doc = parse(`${html}<p>after</p>`);
+
+    expect(doc.querySelector("iframe")?.getAttribute("src")).toBe(src);
+    expect(doc.querySelector("iframe + p")?.textContent).toBe("after");
+  });
+
+  it.each([
+    ["spaces", `<iframe${" ".repeat(4096)}`],
+    ["repeated tags", "<iframe ".repeat(18_000)],
+  ])("handles long input quickly (%s)", (_name, html) => {
+    const start = performance.now();
+    sanitizeHtmlContent(html);
+
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });

@@ -250,9 +250,9 @@ export function sanitizeHtmlContent(
 ): string {
   // DOMPurify doesn't allow self-closing tags for mXSS protection
   // Our DB includes a bunch of self-closing tags for iframes, so pre-process text to expected HTML format
-  const iframeRegex = /<iframe\s+([^>]*?)\s*\/>/gs;
+  const iframeRegex = /<iframe\s((?:(?!<iframe\s)[^>])*)\/>/g;
   const processedContent = content.replace(iframeRegex, (match, attributes) => {
-    return `<iframe ${attributes}></iframe>`;
+    return `<iframe ${attributes.trim()}></iframe>`;
   });
 
   const addTags = ["iframe"];
