@@ -55,6 +55,7 @@ describe("isAllowedIframeSrc", () => {
     "https://www.metaculus.com/questions/embed/123/",
     "https://metaculus.com/questions/embed/123/",
     "/questions/embed/123/?theme=dark",
+    "/experiments/embed/elections/",
   ])("allows %s", (src) => {
     expect(isAllowedIframeSrc(src)).toBe(true);
   });
@@ -75,6 +76,16 @@ describe("isAllowedIframeSrc", () => {
     "https://docs.google.com/forms/d/e/1/viewform",
     "https://docs.google.com/spreadsheets/d/e/../../../forms/d/e/1/viewform",
     "https://tradingeconomics.com/login",
+    // Only the embed pages of this site, on any host
+    "/",
+    "",
+    "/questions/123/",
+    "/about/",
+    "/questions/embed/../../about/",
+    "/questions/embed/%2e%2e/%2e%2e/about/",
+    "https://www.metaculus.com/questions/123/",
+    "https://metaculus.com/about/",
+    "https://www.metaculus.com/questions/embed/../123/",
   ])("rejects %s", (src) => {
     expect(isAllowedIframeSrc(src)).toBe(false);
   });

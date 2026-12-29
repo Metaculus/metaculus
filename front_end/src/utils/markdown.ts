@@ -4,6 +4,7 @@ import strip from "strip-markdown";
 
 import {
   IFRAME_EMBED_SOURCES,
+  METACULUS_EMBED_PATHS,
   METACULUS_EMBED_SOURCES,
 } from "@/constants/iframe_embeds";
 
@@ -142,7 +143,7 @@ function matchesEmbedSource(url: URL, source: string): boolean {
 
 /**
  * Whether user-authored Markdown may load this URL in an <iframe>: this site's
- * own pages and the documented list of embeddable sites.
+ * embed pages and the documented list of embeddable sites.
  */
 export function isAllowedIframeSrc(src: string): boolean {
   let url: URL;
@@ -153,7 +154,7 @@ export function isAllowedIframeSrc(src: string): boolean {
   }
 
   if (url.origin === window.location.origin) {
-    return true;
+    return METACULUS_EMBED_PATHS.some((path) => url.pathname.startsWith(path));
   }
 
   return (
@@ -191,6 +192,11 @@ function isAllowedByEmbedPolicy(
 ): boolean {
   if (tag === "iframe" && name === "src") {
     return isAllowedIframeSrc(value);
+  }
+
+  // Embeds don't use it
+  if (tag === "iframe" && name === "name") {
+    return false;
   }
 
   if (name === "style") {

@@ -201,6 +201,21 @@ const MARKUP_CASES: MarkupCase[] = [
     },
   ],
   [
+    "iframe of a page that isn't an embed",
+    '<iframe src="/about/"></iframe>',
+    (editor) =>
+      expect(editor.querySelector("iframe")?.hasAttribute("src")).toBe(false),
+  ],
+  [
+    "iframe with a name",
+    '<iframe src="/questions/embed/1/" name="a"></iframe>',
+    (editor) => {
+      const iframe = editor.querySelector("iframe");
+      expect(iframe?.getAttribute("src")).toBe("/questions/embed/1/");
+      expect(iframe?.hasAttribute("name")).toBe(false);
+    },
+  ],
+  [
     "iframe from a lookalike of an allowed site",
     '<iframe src="https://ourworldindata.org.attacker.invalid/"></iframe>',
     (editor) =>

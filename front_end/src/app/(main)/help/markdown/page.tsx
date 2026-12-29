@@ -437,7 +437,7 @@ def hello_world():
         {IFRAME_EMBED_SOURCES.map((source) => (
           <li key={source}>{source}</li>
         ))}
-        <li>metaculus.com</li>
+        <li>www.metaculus.com/questions/embed/</li>
       </ul>
       <p>For example, you can embed a Metaculus question via iframe:</p>
       <pre>
