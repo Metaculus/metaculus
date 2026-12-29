@@ -96,7 +96,10 @@ class Command(BaseCommand):
             mjml_content, os.path.dirname(mjml_file_path)
         )
 
-        html_content = mjml_render(mjml_content)
+        try:
+            html_content = mjml_render(mjml_content)
+        except CommandError as e:
+            raise CommandError(f"{mjml_file_path}: {e}") from e
 
         if not html_content:
             raise CommandError(f"{mjml_file_path}: mjml produced no output")
