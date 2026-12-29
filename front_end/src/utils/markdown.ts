@@ -165,22 +165,21 @@ export function isAllowedIframeSrc(src: string): boolean {
   );
 }
 
-// Anything else (fixed, absolute, sticky, or a var() resolved later) can lift
-// the element out of the content and over the page's own interface.
-const IN_FLOW_POSITIONS: ReadonlySet<string> = new Set([
-  "",
-  "static",
-  "relative",
-]);
+// What this site's embed code (embed_modal.tsx) and existing posts use
+const FRAME_STYLE_PROPERTY_REGEX =
+  /^(?:(?:min-|max-)?(?:width|height)|border(?:-[a-z-]+)?|overflow(?:-[xy])?)$/;
 
-export function isSafeInlineStyle(style: string): boolean {
+export function isSafeFrameStyle(style: string): boolean {
   const probe = document.createElement("span");
   probe.setAttribute("style", style);
 
-  return IN_FLOW_POSITIONS.has(
-    probe.style.getPropertyValue("position").trim().toLowerCase()
+  return Array.from(probe.style).every((property) =>
+    FRAME_STYLE_PROPERTY_REGEX.test(property)
   );
 }
+
+// Our own wrapper around tweet previews, which passes through the same filter
+export const TWEETS_WRAPPER_CLASS = "tweets-wrapper";
 
 // Restrictions on user-authored HTML that DOMPurify's own attribute check does
 // not make. Not applied by sanitizeHtmlContent, which also cleans HTML written
@@ -200,7 +199,11 @@ function isAllowedByEmbedPolicy(
   }
 
   if (name === "style") {
-    return isSafeInlineStyle(value);
+    return tag === "iframe" && isSafeFrameStyle(value);
+  }
+
+  if (name === "class") {
+    return value === TWEETS_WRAPPER_CLASS;
   }
 
   return true;

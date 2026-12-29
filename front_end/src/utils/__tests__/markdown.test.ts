@@ -1,6 +1,7 @@
 import {
   isAllowedIframeSrc,
-  isSafeInlineStyle,
+  isSafeFrameStyle,
+  isSafeHtmlAttribute,
   replaceEmbedsWithLinks,
   sanitizeHtmlContent,
 } from "../markdown";
@@ -91,25 +92,44 @@ describe("isAllowedIframeSrc", () => {
   });
 });
 
-describe("isSafeInlineStyle", () => {
+describe("isSafeFrameStyle", () => {
   it.each([
-    "color: red",
+    "",
+    // The embed code this site generates
+    "height:430px; width:100%; max-width:550px",
     "width: 100%; height: 600px; border: 0px none;",
-    "position: relative",
-    "position: static",
-  ])("allows %s", (style) => {
-    expect(isSafeInlineStyle(style)).toBe(true);
+    "min-height: 20vh; border-radius: 4px",
+    // Common in existing posts
+    "height: 600px; width: 100%; border: 0px none; overflow:hidden",
+  ])("allows %j", (style) => {
+    expect(isSafeFrameStyle(style)).toBe(true);
   });
 
   it.each([
+    "color: red",
+    "height: 400px; color: red",
+    "height: 400px; COLOR : red",
+    "margin: 1em auto",
+    "position: relative",
     "position: fixed; top: 0; left: 0",
-    "color: red; POSITION : FIXED",
-    "position: sticky",
-    "position: absolute; inset: 0",
-    "position: var(--x, fixed)",
-    "--p: fixed; position: var(--p)",
-  ])("rejects %s", (style) => {
-    expect(isSafeInlineStyle(style)).toBe(false);
+    "--w: 1px; width: var(--w)",
+  ])("rejects %j", (style) => {
+    expect(isSafeFrameStyle(style)).toBe(false);
+  });
+});
+
+describe("isSafeHtmlAttribute", () => {
+  it.each([
+    ["iframe", "style", "height:430px; width:100%; max-width:550px", true],
+    ["IFRAME", "STYLE", "color: red", false],
+    ["div", "style", "height: 100px", false],
+    ["a", "class", "note", false],
+    ["iframe", "class", "note", false],
+    ["div", "class", "tweets-wrapper", true],
+    ["div", "class", "tweets-wrapper note", false],
+    ["td", "colspan", "2", true],
+  ])("<%s %s=%j>: %p", (tag, name, value, expected) => {
+    expect(isSafeHtmlAttribute(tag, name, value)).toBe(expected);
   });
 });
 
