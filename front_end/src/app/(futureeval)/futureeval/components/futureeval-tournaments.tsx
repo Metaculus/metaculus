@@ -17,7 +17,7 @@ const FutureEvalTournaments: React.FC = () => {
     {
       title: "Spring 2027",
       href: "/tournament/spring-futureeval-2027/",
-      imgUrl: "/images/futureeval/covers/spring-2027.webp",
+      imgUrl: "https://cdn.metaculus.com/cover-spring-2027.webp",
       prize: "$58,000",
     },
     {
