@@ -9,7 +9,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from comments.constants import CommentReportType
+from comments.constants import COMMENT_TEXT_MAX_LENGTH, CommentReportType
 from comments.models import (
     Comment,
     CommentVote,
@@ -153,7 +153,9 @@ def comment_create_api_view(request: Request):
 def comment_edit_api_view(request: Request, pk: int):
     # Small validation
     comment = get_object_or_404(Comment, pk=pk)
-    text = serializers.CharField().run_validation(request.data.get("text"))
+    text = serializers.CharField(max_length=COMMENT_TEXT_MAX_LENGTH).run_validation(
+        request.data.get("text")
+    )
     include_forecast = serializers.BooleanField(
         required=False, allow_null=True
     ).run_validation(request.data.get("include_forecast"))

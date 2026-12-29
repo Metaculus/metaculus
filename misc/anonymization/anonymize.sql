@@ -17,7 +17,7 @@
 -- message with its recipients and body), the admin audit log and the
 -- pre-edit text of comments.
 DELETE FROM authentication_apikey;
-DELETE FROM comments_commentdiff;
+DELETE FROM comments_commentversion;
 DELETE FROM django_admin_log;
 DELETE FROM django_dramatiq_task;
 DELETE FROM django_session;
@@ -209,7 +209,7 @@ WHERE (is_private OR is_soft_deleted)
       OR is_text_archived
   );
 
--- edit_history holds ids of the comments_commentdiff rows deleted above.
+-- edit_history holds ids of the comments_commentversion rows deleted above.
 UPDATE comments_comment
 SET edit_history = '[]'::jsonb
 WHERE edit_history <> '[]'::jsonb;
