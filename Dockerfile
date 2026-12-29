@@ -38,6 +38,13 @@ COPY front_end/package.json front_end/bun.lock ./
 ENV NODE_ENV=production
 RUN bun install --frozen-lockfile
 
+# What the running app needs, without the devDependencies used to build it
+FROM base AS frontend_runtime_deps
+WORKDIR /app/front_end
+
+COPY front_end/package.json front_end/bun.lock ./
+RUN bun install --frozen-lockfile --production
+
 # ============================================================
 # BACKEND DEPENDENCIES
 # ============================================================
@@ -94,14 +101,11 @@ RUN . venv/bin/activate \
 # ============================================================
 # FRONTEND BUILD
 # ============================================================
-FROM base AS frontend_build
+FROM frontend_deps AS frontend_build
 WORKDIR /app
 
 # Copy only frontend source files
 COPY front_end/ /app/front_end/
-
-# Copy node_modules from deps stage
-COPY --from=frontend_deps /app/front_end/node_modules /app/front_end/node_modules
 
 # Identifies this frontend version, so open tabs can tell when it changed.
 # final_env must set the same value: if it's missing at runtime, every link click
@@ -139,12 +143,13 @@ RUN rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default /e
     && chown -R 1001:0 /var/cache/nginx /var/log/nginx /var/lib/nginx /run/nginx.pid /etc/nginx \
     && chmod -R 755 /var/lib/nginx /var/log/nginx
 
+# Copy dependencies from build stages. Keep these above the source code: a layer
+# is rebuilt and uploaded again whenever one before it changes.
+COPY --chown=1001:0 --from=backend_deps /app/venv /app/venv
+COPY --chown=1001:0 --from=frontend_runtime_deps /app/front_end/node_modules /app/front_end/node_modules
+
 # Copy ALL source code (backend + frontend source, but .next is overwritten)
 COPY --chown=1001:0 . /app/
-
-# Copy dependencies from build stages
-COPY --chown=1001:0 --from=backend_deps /app/venv /app/venv
-COPY --chown=1001:0 --from=frontend_deps /app/front_end/node_modules /app/front_end/node_modules
 
 # Copy pre-built frontend (overwrites the source-only front_end/.next)
 COPY --chown=1001:0 --from=frontend_build /app/front_end/.next /app/front_end/.next

@@ -17,6 +17,7 @@ import GoogleTagManager from "@/components/google_tag_manager";
 import { OutdatedPageListener } from "@/components/outdated_page_notice";
 import PublicSettingsScript from "@/components/public_settings_script";
 import QueryClientProviderWrapper from "@/components/query_client_provider";
+import ServerActionChallenge from "@/components/server_action_challenge";
 import SimplifiedSignupModal from "@/components/simplified_signup_modal";
 import AppThemeProvider from "@/components/theme_provider";
 import { TailwindIndicator } from "@/components/ui/tailwind-indicator";
@@ -140,6 +141,8 @@ export default async function RootLayout({
                                   showSpinner={false}
                                   color={METAC_COLORS.blue["500"].DEFAULT}
                                 />
+                                {/* Before children: its effect has to wrap fetch before theirs call actions */}
+                                <ServerActionChallenge />
                                 {children}
                                 <GlobalModals />
                                 <SimplifiedSignupModal />

@@ -1994,6 +1994,7 @@
   "questionsPreviouslyPredicted": "先前預測的{count, plural, =1 {# 個問題} other {# 個問題}}",
   "includeMyForecastAtTheTime": "包括我當時的預測 <strong>({forecast})</strong>",
   "dismiss": "關閉",
+  "confirmHumanToContinue": "請確認您是真人以繼續。",
   "gracePeriodTooltip": "如果您在寬限期間結束之前未更新您的預測，您的現有預測將自動撤回。",
   "newOptionsAddedPlural": "這些選項最近新增，請相應調整您的預測。",
   "newOptionsAddedSingular": "一個新選項最近新增，請相應調整您的預測。",
