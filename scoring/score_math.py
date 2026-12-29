@@ -284,6 +284,12 @@ def evaluate_forecasts_peer_accuracy(
     for gm in geometric_mean_forecasts:
         gm.timestamp = max(gm.timestamp, forecast_horizon_start)
     total_duration = forecast_horizon_end - forecast_horizon_start
+    interval_starts = [
+        gm.timestamp
+        for gm in geometric_mean_forecasts
+        if gm.timestamp < actual_close_time
+    ]
+    interval_ends = interval_starts[1:] + [actual_close_time]
     forecast_scores: list[ForecastScore] = []
     for forecast in forecasts:
         forecast_start = max(forecast.start_time.timestamp(), forecast_horizon_start)
@@ -299,37 +305,26 @@ def evaluate_forecasts_peer_accuracy(
         p = resolution_probability(
             forecast.get_pmf(), resolution_bucket, resolution_range
         )
-        interval_scores: list[float | None] = []
-        for gm in geometric_mean_forecasts:
-            if forecast_start <= gm.timestamp < forecast_end:
-                gmp = geometric_mean_probability(
-                    gm, resolution_bucket, resolution_range
-                )
-                interval_score = (
-                    100
-                    * (gm.num_forecasters / (gm.num_forecasters - 1))
-                    * np.log(p / gmp)
-                )
-                if question_type in QUESTION_CONTINUOUS_TYPES:
-                    interval_score /= 2
-                interval_scores.append(interval_score)
-            else:
-                interval_scores.append(None)
-
         forecast_score: float = 0.0
         forecast_coverage: float = 0.0
-        times = [
-            gm.timestamp
-            for gm in geometric_mean_forecasts
-            if gm.timestamp < actual_close_time
-        ] + [actual_close_time]
-        for i in range(len(times) - 1):
-            interval_score = interval_scores[i]
-            if interval_score is None:
+        for gm, interval_start, interval_end in zip(
+            geometric_mean_forecasts, interval_starts, interval_ends
+        ):
+            # A forecast that isn't in base_forecasts (e.g. a bot's) can start or
+            # end partway through an interval
+            duration = min(interval_end, forecast_end) - max(
+                interval_start, forecast_start
+            )
+            if duration <= 0:
                 continue
-            interval_duration = times[i + 1] - times[i]
-            forecast_score += interval_score * interval_duration / total_duration
-            forecast_coverage += interval_duration / total_duration
+            gmp = geometric_mean_probability(gm, resolution_bucket, resolution_range)
+            interval_score = (
+                100 * (gm.num_forecasters / (gm.num_forecasters - 1)) * np.log(p / gmp)
+            )
+            if question_type in QUESTION_CONTINUOUS_TYPES:
+                interval_score /= 2
+            forecast_score += interval_score * duration / total_duration
+            forecast_coverage += duration / total_duration
         forecast_scores.append(ForecastScore(forecast_score, forecast_coverage))
 
     return forecast_scores

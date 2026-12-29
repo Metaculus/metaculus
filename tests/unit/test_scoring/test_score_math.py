@@ -318,15 +318,11 @@ class TestScoreMath:
             ([F(s=5)], {}, [S(c=0.5)]),
             ([F(s=7)], {}, [S(c=0.3)]),
             ([F(s=1), F(s=7)], {}, [S(c=0.9), S(c=0.3)]),
-            #
-            # TODO: neglectable bug exists where the last forecast is withdrawn, it will
-            # receive coverage as if it was never withdrawn, but will also inherently
-            # have a peer score of 0 during that interval, so it doesn't really matter
-            # ([F(e=3)], {}, [S(c=0.3)]),
-            # ([F(s=5, e=8)], {}, [S(c=0.3)]),
-            # ([F(e=3), F(e=7)], {}, [S(c=0.3), S(c=0.7)]),
-            # ([F(e=5), F(s=2, e=7)], {}, [S(c=0.5), S(c=0.5)]),
-            #
+            # withdrawn
+            ([F(e=3)], {}, [S(c=0.3)]),
+            ([F(s=5, e=8)], {}, [S(c=0.3)]),
+            ([F(e=3), F(e=7)], {}, [S(c=0.3), S(c=0.7)]),
+            ([F(e=5), F(s=2, e=7)], {}, [S(c=0.5), S(c=0.5)]),
             ([F(), F(s=4, e=6)], {}, [S(c=1), S(c=0.2)]),
             ([F(e=5), F(s=5), F(s=2)], {}, [S(c=0.5), S(c=0.5), S(c=0.8)]),
             # early resolver
@@ -443,7 +439,35 @@ class TestScoreMath:
                 {"resolution_bucket": 3, "question_type": QT.MULTIPLE_CHOICE},
                 [S(v=25), S(v=-25)],
             ),  # chosen to have a score of 25 for simplicity
-            # TODO: add tests with base forecasts different from forecasts
+            # forecasts that aren't in base_forecasts, e.g. a bot's
+            (  # starts after the last base forecast
+                [F(s=2)],
+                {"base_forecasts": [F(), F()]},
+                [S(c=0.8)],
+            ),
+            (  # ends before the next base forecast
+                [F(s=2, e=4)],
+                {"base_forecasts": [F(), F(), F(s=5)]},
+                [S(c=0.2)],
+            ),
+            (  # spans a base forecast
+                [F(s=2, e=8)],
+                {"base_forecasts": [F(), F(), F(s=5)]},
+                [S(c=0.6)],
+            ),
+            (  # updated between base forecasts: each counts while it stood
+                [F(v=0.9, e=5), F(v=0.1, s=5)],
+                {"base_forecasts": [F(), F()]},
+                [
+                    S(v=100 * 2 * np.log(0.9 / 0.5) / 2, c=0.5),
+                    S(v=100 * 2 * np.log(0.1 / 0.5) / 2, c=0.5),
+                ],
+            ),
+            (  # nobody to compare to before the first base forecast
+                [F()],
+                {"base_forecasts": [F(s=3), F(s=3)]},
+                [S(c=0.7)],
+            ),
         ],
     )
     def test_evaluate_forecasts_peer_accuracy(self, forecasts, args, expected):
