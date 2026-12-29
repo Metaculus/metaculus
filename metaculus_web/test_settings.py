@@ -1,5 +1,5 @@
 import os
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode
 
 from .settings import *  # noqa
 from .settings import CACHES
@@ -26,6 +26,7 @@ AGGREGATE_CACHE_ENABLED = False
 # pytest.ini allows at most 14 workers.
 if xdist_worker := os.environ.get("PYTEST_XDIST_WORKER"):
     redis_db = 2 + int(xdist_worker.removeprefix("gw"))
-    CACHES["default"]["LOCATION"] = (
-        urlsplit(CACHES["default"]["LOCATION"])._replace(path=f"/{redis_db}").geturl()
-    )
+    redis_url, _, options = CACHES["default"]["LOCATION"].partition("?")
+    # `db` takes priority over a database number in the path
+    options = urlencode(dict(parse_qsl(options)) | {"db": redis_db})
+    CACHES["default"]["LOCATION"] = f"{redis_url}?{options}"
