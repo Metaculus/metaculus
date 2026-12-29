@@ -54,6 +54,7 @@ jobs:
           version: "0.11.x"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: true
       - name: Install dependencies
         run: uv sync --frozen
       - name: Check Ruff formatting
@@ -83,6 +84,7 @@ jobs:
           version: "0.11.x"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: true
       - name: Install dependencies
         run: uv sync --frozen
 

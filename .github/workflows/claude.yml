@@ -68,6 +68,7 @@ jobs:
           version: "0.11.x"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: true
       - name: "Install Python dependencies"
         run: uv sync --frozen
 
