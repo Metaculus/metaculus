@@ -154,7 +154,7 @@ jobs:
       pr_head_sha: ${{ steps.pr_head_ref.outputs.pr_head_sha }}
     steps:
       - name: Checkout scripts
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
 
@@ -255,7 +255,7 @@ jobs:
     steps:
       # Only fly.preview.toml is read from it; match the commit in the image.
       - name: Checkout code
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.setup.outputs.pr_head_sha }}
 
