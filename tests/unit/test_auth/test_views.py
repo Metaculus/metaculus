@@ -150,6 +150,39 @@ class TestVerifyEmail:
         assert user.language == expected_language
 
 
+class TestResendActivationLink:
+    url = "/api/auth/signup/resend/"
+
+    def test_resend_activation_link(self, anon_client, mocker):
+        mock_send_activation_email = mocker.patch(
+            "authentication.views.common.send_activation_email"
+        )
+        user = User.objects.create_user(
+            username="inactive_user", email="inactive@metaculus.com", is_active=False
+        )
+
+        response = anon_client.post(
+            self.url, {"login": "Inactive@Metaculus.com"}, format="json"
+        )
+
+        assert response.status_code == 204
+        mock_send_activation_email.assert_called_once_with(user, None)
+
+    @pytest.mark.parametrize("login", [None, ["inactive_user"], {"a": "b"}, True])
+    def test_resend_activation_link__invalid_login(self, anon_client, mocker, login):
+        mock_send_activation_email = mocker.patch(
+            "authentication.views.common.send_activation_email"
+        )
+        User.objects.create_user(
+            username="inactive_user", email="inactive@metaculus.com", is_active=False
+        )
+
+        response = anon_client.post(self.url, {"login": login}, format="json")
+
+        assert response.status_code == 400
+        mock_send_activation_email.assert_not_called()
+
+
 class TestLogout:
     url = "/api/auth/logout/"
 
