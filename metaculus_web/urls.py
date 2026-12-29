@@ -21,7 +21,6 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import TemplateView
 
-import comments
 import posts
 import questions
 
@@ -46,7 +45,6 @@ urlpatterns = [
     path("api/", include("misc.urls")),
     path("api/", include("coherence.urls")),
     # Backward compatibility endpoints
-    path("api2/", include(comments.urls.old_api)),
     path("api2/", include(posts.urls.old_api)),
     path("api2/", include(questions.urls.old_api)),
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
