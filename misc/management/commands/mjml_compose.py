@@ -91,14 +91,13 @@ class Command(BaseCommand):
         with open(mjml_file_path, "r") as mjml_file:
             mjml_content = mjml_file.read()
 
-        # Compiling final mjml file after processing mj-include
-        mjml_content = process_mj_includes(
-            mjml_content, os.path.dirname(mjml_file_path)
-        )
-
         try:
+            # Compiling final mjml file after processing mj-include
+            mjml_content = process_mj_includes(
+                mjml_content, os.path.dirname(mjml_file_path)
+            )
             html_content = mjml_render(mjml_content)
-        except CommandError as e:
+        except (CommandError, FileNotFoundError) as e:
             raise CommandError(f"{mjml_file_path}: {e}") from e
 
         if not html_content:
