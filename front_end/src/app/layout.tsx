@@ -11,6 +11,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "react-hot-toast";
 
 import "./globals.css";
+import "./does_not_exist.css";
 
 import GlobalModals from "@/components/global_modals";
 import GoogleTagManager from "@/components/google_tag_manager";
