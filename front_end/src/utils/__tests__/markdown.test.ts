@@ -150,4 +150,17 @@ describe("sanitizeHtmlContent", () => {
 
     expect(performance.now() - start).toBeLessThan(500);
   });
+
+  it("removes forms and their controls but keeps the text", () => {
+    const doc = parse(
+      '<form action="/x"><input name="a"><button formaction="/y">Open</button><select><option>One</option></select><textarea>Note</textarea></form><p form="f">after</p>'
+    );
+
+    expect(
+      doc.querySelector(
+        "form, input, button, select, textarea, [form], [formaction]"
+      )
+    ).toBeNull();
+    expect(doc.body.textContent).toBe("OpenOneNoteafter");
+  });
 });

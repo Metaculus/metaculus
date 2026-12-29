@@ -420,6 +420,18 @@ describe("processMarkdown", () => {
       expect(performance.now() - start).toBeLessThan(500);
     });
 
+    it("should keep form tags in code samples", () => {
+      // Given
+      const input =
+        'Use `<input type="text">`:\n\n```html\n<form><button>Go</button></form>\n```';
+
+      // When
+      const result = processMarkdown(input);
+
+      // Then
+      expect(result).toBe(input);
+    });
+
     it("should preserve allowed custom attributes on HTML elements", () => {
       // Given
       const input = '<div toggle-details="true">Content</div>';

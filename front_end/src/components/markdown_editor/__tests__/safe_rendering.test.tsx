@@ -173,6 +173,14 @@ const MARKUP_CASES: MarkupCase[] = [
     (editor) => expect(editor.querySelector("script")).toBeNull(),
   ],
   [
+    "form with controls",
+    '<form action="/x"><button>Open</button><select><option>One</option></select></form>',
+    (editor) => {
+      expect(editor.querySelector("form, button, select")).toBeNull();
+      expect(editor).toHaveTextContent("Open");
+    },
+  ],
+  [
     "iframe srcdoc",
     '<iframe src="https://ourworldindata.org/grapher/x" srcdoc="payload"></iframe>',
     (editor) => {

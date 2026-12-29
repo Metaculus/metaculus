@@ -224,6 +224,8 @@ export function isSafeHtmlAttribute(
   );
 }
 
+const FORM_TAGS = ["form", "input", "button", "select", "textarea"];
+
 let contentPurifier: ReturnType<typeof DOMPurify> | null = null;
 
 function getContentPurifier() {
@@ -246,7 +248,7 @@ function getContentPurifier() {
 
 export function sanitizeHtmlContent(
   content: string,
-  options?: { allowStyleTag?: boolean }
+  options?: { allowStyleTag?: boolean; allowFormTags?: boolean }
 ): string {
   // DOMPurify doesn't allow self-closing tags for mXSS protection
   // Our DB includes a bunch of self-closing tags for iframes, so pre-process text to expected HTML format
@@ -265,5 +267,7 @@ export function sanitizeHtmlContent(
     // FORCE_BODY prevents DOMPurify from stripping <style> tags at the beginning of HTML
     FORCE_BODY: options?.allowStyleTag,
     ADD_ATTR: SANITIZE_ADD_ATTR,
+    FORBID_TAGS: options?.allowFormTags ? [] : FORM_TAGS,
+    FORBID_ATTR: ["form", "formaction"],
   });
 }

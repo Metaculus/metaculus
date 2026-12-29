@@ -254,6 +254,11 @@ const VOID_TAG_REGEX =
 const toSelfClosingVoidTags = (html: string) =>
   html.replace(/<(hr|br|img)\b([^>]*?)\s*\/?>/g, "<$1$2 />");
 
+// The editor never renders form tags (SAFE_EDITOR_HTML_TAGS). Removing them
+// here would only delete them from code samples such as `<input>`.
+const sanitizeMarkdownHtml = (html: string) =>
+  sanitizeHtmlContent(html, { allowFormTags: true });
+
 function sanitizeHtml(markdown: string) {
   const marker = createMarkerFactory(markdown);
   const ampersand = marker("amp");
@@ -277,11 +282,11 @@ function sanitizeHtml(markdown: string) {
       createPlaceholder: (id) => marker(`void${id}`),
     });
 
-  markdown = sanitizeHtmlContent(withoutVoidTags);
+  markdown = sanitizeMarkdownHtml(withoutVoidTags);
 
   // Void-tag chunks can contain embed placeholders, so restore them first
   voidTags.forEach(({ placeholder, original }) => {
-    const sanitized = toSelfClosingVoidTags(sanitizeHtmlContent(original));
+    const sanitized = toSelfClosingVoidTags(sanitizeMarkdownHtml(original));
     markdown = markdown.replace(placeholder, () => sanitized);
   });
   embeds.forEach(({ placeholder, original }) => {
