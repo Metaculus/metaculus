@@ -37,9 +37,6 @@ class ITNArticle(DeferredByDefaultMixin, TimeStampedModel):
     # cluster so that repeated coverage counts only once towards news hotness.
     cluster_id = models.BigIntegerField(null=True, blank=True, db_index=True)
 
-    class Meta:
-        verbose_name_plural = "ITN articles"
-
 
 class PostArticleQuerySet(models.QuerySet):
     def annotate_article_post_count(self):
