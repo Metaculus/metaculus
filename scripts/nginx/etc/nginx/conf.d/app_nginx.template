@@ -75,6 +75,16 @@ server {
         # Stale chunk requests (clients holding pre-deploy HTML) are expected;
         # don't log each miss as an [error]
         log_not_found off;
+        error_page 404 = @missing_static;
+    }
+
+    # During a deploy, a new page can request a new chunk from an old server.
+    # Cloudflare adds a browser cache time to 404s without a Cache-Control header,
+    # so the chunk would stay missing in that browser even after a refresh.
+    location @missing_static {
+        access_log off;
+        add_header Cache-Control "no-store" always;
+        return 404;
     }
 
     # Backend

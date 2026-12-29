@@ -5,7 +5,7 @@
   "scripts": {
     "preinstall": "case \"${npm_config_user_agent:-}\" in *bun/*) ;; *) printf '\\nERROR: This project uses Bun.\\nRun: bun install\\n\\n' >&2; exit 1;; esac",
     "dev": "next dev",
-    "build": "next build --webpack",
+    "build": "next build",
     "start": "next start",
     "lint": "run-p lint:*",
     "lint:js": "oxlint --report-unused-disable-directives",

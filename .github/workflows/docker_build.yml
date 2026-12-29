@@ -168,6 +168,12 @@ jobs:
           # Falls back to github.sha for non-PR events (push, workflow_dispatch)
           ref: ${{ inputs.commit_sha || github.event.pull_request.head.sha || github.sha }}
 
+      # Hash of front_end/ rather than the commit, so backend-only changes keep
+      # the cached frontend build and don't make open tabs reload.
+      - name: Compute frontend deployment ID
+        id: frontend
+        run: echo "deployment_id=$(git rev-parse HEAD:front_end)" >> $GITHUB_OUTPUT
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -234,6 +240,8 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NEXT_DEPLOYMENT_ID=${{ steps.frontend.outputs.deployment_id }}
           # Multi-source cache strategy:
           # - Read from: main cache (stable baseline) + branch cache (incremental)
           # - Write to: branch-specific cache (or main if on main branch)
@@ -257,6 +265,7 @@ jobs:
               --sbom=false \
               --platform linux/amd64 \
               --target "$target" \
+              --build-arg "NEXT_DEPLOYMENT_ID=${{ steps.frontend.outputs.deployment_id }}" \
               --output "type=image,name=registry.heroku.com/${{ inputs.heroku_app }}/$target,push=true,oci-mediatypes=false" \
               --cache-from "type=registry,ref=${IMAGE_NAME}:buildcache-main" \
               --cache-from "type=registry,ref=${IMAGE_NAME}:buildcache-${CACHE_SCOPE}" \

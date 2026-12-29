@@ -25,6 +25,10 @@ export type GetInTouchForm = {
   service: string;
 };
 
+// Counting every forecast takes minutes when the backend cache is empty, so
+// callers show fallback numbers instead of holding up the whole page.
+const SITE_STATS_TIMEOUT_MS = 3000;
+
 export interface SiteStats {
   predictions: number;
   questions: number;
@@ -70,6 +74,7 @@ class MiscApi extends ApiService {
       next: {
         revalidate: 60 * 60 * 24, // 24 hours
       },
+      signal: AbortSignal.timeout(SITE_STATS_TIMEOUT_MS),
     });
   }
 

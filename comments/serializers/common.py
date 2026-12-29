@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from authentication.auth import FallbackTokenAuthentication
-from comments.constants import TimeWindow
+from comments.constants import COMMENT_TEXT_MAX_LENGTH, TimeWindow
 from comments.models import Comment, KeyFactor, CommentsOfTheWeekEntry
 from comments.utils import comments_extract_user_mentions_mapping
 from posts.models import Post
@@ -176,7 +176,9 @@ class CommentSerializer(serializers.ModelSerializer):
 
 
 class OldAPICommentWriteSerializer(serializers.Serializer):
-    comment_text = serializers.CharField(required=True)
+    comment_text = serializers.CharField(
+        required=True, max_length=COMMENT_TEXT_MAX_LENGTH
+    )
     question = serializers.PrimaryKeyRelatedField(required=True, queryset=Post.objects)
     submit_type = serializers.ChoiceField(required=True, choices=["N", "S"])
     include_latest_prediction = serializers.BooleanField(required=False)
@@ -190,7 +192,12 @@ class CommentWriteSerializer(serializers.ModelSerializer):
     parent = serializers.IntegerField(required=False, allow_null=True)
     is_private = serializers.BooleanField(required=False, default=False)
     included_forecast = serializers.BooleanField(required=False, default=False)
-    text = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    text = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        max_length=COMMENT_TEXT_MAX_LENGTH,
+    )
     key_factors = KeyFactorWriteSerializer(many=True, allow_null=True, required=False)
 
     class Meta:

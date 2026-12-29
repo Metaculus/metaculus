@@ -1,6 +1,11 @@
 "use client";
 import dynamic from "next/dynamic";
 
-const HtmlContent = dynamic(() => import("./html_content"), { ssr: false });
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
+
+const HtmlContent = dynamic(
+  () => import("./html_content").catch(keepPageOnMissingChunk),
+  { ssr: false }
+);
 
 export default HtmlContent;

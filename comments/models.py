@@ -20,6 +20,7 @@ from django.db.models.functions import Coalesce
 from django.db.models.lookups import Exact
 from django.utils import timezone
 
+from comments.constants import COMMENT_TEXT_MAX_LENGTH
 from posts.models import Post
 from projects.models import Project
 from questions.models import Forecast
@@ -99,7 +100,7 @@ class Comment(DeferredByDefaultMixin, TimeStampedModel, TranslatedModel):
     # auto_now_add=True must be disabled when the migration is run
     is_soft_deleted = models.BooleanField(default=False, db_index=True)
     # Some comments with KeyFactors can have empty text
-    text = models.TextField(max_length=150_000, blank=True)
+    text = models.TextField(max_length=COMMENT_TEXT_MAX_LENGTH, blank=True)
     # Set by the `archive_bot_comment_texts` command. The full text lives in S3
     # under a key derived from the comment id, so no pointer is stored here.
     # example path:
@@ -211,10 +212,11 @@ class Comment(DeferredByDefaultMixin, TimeStampedModel, TranslatedModel):
         return score
 
 
-class CommentDiff(TimeStampedModel):
+class CommentVersion(TimeStampedModel):
     comment = models.ForeignKey(Comment, models.CASCADE)
     author = models.ForeignKey(User, models.CASCADE)  # are we sure we want this?
-    text_diff = models.TextField()
+    # Comment text before the edit
+    text = models.TextField()
 
 
 class CommentVote(TimeStampedModel):

@@ -555,6 +555,11 @@ def make_repost(post: Post, project: Project):
 
 
 def vote_post(post: Post, user: User, direction: int):
+    # Bots are free extra accounts, and post votes feed the hotness ranking
+    # (the UI ignores their votes too)
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on posts.")
+
     try:
         with transaction.atomic():
             Vote.objects.filter(user=user, post=post).delete()

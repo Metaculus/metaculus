@@ -7,6 +7,7 @@ from django.utils import timezone
 from django_dynamic_fixture import G
 from freezegun import freeze_time
 
+from comments.constants import COMMENT_TEXT_MAX_LENGTH
 from comments.models import (
     Comment,
     KeyFactorBaseRate,
@@ -1462,6 +1463,16 @@ class TestCommentActionsRespectCommentVisibility:
         assert response.status_code == 400
         assert "parent" in response.data
         assert not Comment.objects.filter(parent=parent).exists()
+
+    def test_rejects_too_long_text(self, user1, post, user1_client):
+        comment = factory_comment(author=user1, on_post=post)
+        data = {"on_post": post.pk, "text": "a" * (COMMENT_TEXT_MAX_LENGTH + 1)}
+
+        for url in (
+            reverse("comment-create"),
+            reverse("comment-edit", kwargs={"pk": comment.pk}),
+        ):
+            assert user1_client.post(url, data, format="json").status_code == 400
 
     def test_report_email_leaves_out_private_and_deleted_text(
         self, user1, user2, post, send_email

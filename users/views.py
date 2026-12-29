@@ -1,7 +1,5 @@
 import logging
-from datetime import timedelta
 
-from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
@@ -139,13 +137,7 @@ def users_list_api_view(request):
 def change_username_api_view(request: Request):
     user = request.user
     username = serializers.CharField().run_validation(request.data.get("username"))
-    username = validate_username(username)
-
-    if old_usernames := user.get_old_usernames():
-        _, change_date = old_usernames[0]
-
-        if (timezone.now() - change_date) < timedelta(days=180):
-            raise ValidationError("can only change username once every 180 days")
+    username = validate_username_change(user, username)
 
     user.update_username(username)
     user.save(update_fields=["username", "old_usernames", "username_set_at"])
