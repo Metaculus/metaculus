@@ -281,6 +281,35 @@ class UserFilterSerializer(serializers.Serializer):
         return attrs
 
 
+class UserLookupFilterSerializer(serializers.Serializer):
+    ids = serializers.ListField(
+        child=serializers.IntegerField(), required=False, max_length=20
+    )
+    usernames = serializers.ListField(
+        child=serializers.CharField(), required=False, max_length=20
+    )
+
+    def validate(self, attrs):
+        if len(attrs) != 1:
+            raise serializers.ValidationError("Provide either 'ids' or 'usernames'.")
+        return attrs
+
+
+class UserLookupSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "username",
+            "email",
+            "is_active",
+            "is_spam",
+            "is_bot",
+            "bot_owner_id",
+            "newsletter_optin",
+        )
+
+
 class PasswordChangeSerializer(serializers.Serializer):
     password = serializers.CharField()
     new_password = serializers.CharField()
