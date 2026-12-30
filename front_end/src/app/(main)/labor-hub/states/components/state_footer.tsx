@@ -9,6 +9,10 @@ import cn from "@/utils/core/cn";
 import { SectionCard, SectionHeader } from "../../components/section";
 import { FAQItem, MethodologyToggleBody } from "../../sections/methodology";
 import { AWF_CONTACT_EMAIL, CENTER_FOR_CIVIC_FUTURES_URL } from "../constants";
+import {
+  AUTOCAST_EXTRA_FORECASTS,
+  AUTOCAST_FORECASTS,
+} from "../data/autocast_forecasts";
 import { STATE_SHAPES } from "../data/state_shapes";
 import { STATES, type StateConfig } from "../data/states";
 
@@ -30,6 +34,9 @@ export async function StateMethodology({ state }: { state: StateConfig }) {
   const t = await getTranslations();
   const ccf = external(CENTER_FOR_CIVIC_FUTURES_URL);
   const metaculus = internal("/about/");
+  const hasAutocast =
+    Object.keys(AUTOCAST_FORECASTS[state.slug] ?? {}).length > 0 ||
+    (AUTOCAST_EXTRA_FORECASTS[state.slug]?.length ?? 0) > 0;
   const toggles = [
     {
       title: t("laborHubStateAboutPage"),
@@ -89,6 +96,17 @@ export async function StateMethodology({ state }: { state: StateConfig }) {
           question: t("laborHubStateProjectionQuestion"),
           answer: t("laborHubStateProjectionAnswer"),
         },
+        ...(hasAutocast
+          ? [
+              {
+                question: t("laborHubStateAutocastQuestion"),
+                answer: t.rich("laborHubStateAutocastAnswer", {
+                  state: state.name,
+                  autocast: external("https://autocast.metaculus.com"),
+                }),
+              },
+            ]
+          : []),
       ],
     },
     {

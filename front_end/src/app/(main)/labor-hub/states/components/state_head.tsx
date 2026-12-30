@@ -8,6 +8,7 @@ import Button from "@/components/ui/button";
 
 import { PdfDownloadButton } from "../../components/pdf_download_button";
 import { AWF_CONTACT_EMAIL, CENTER_FOR_CIVIC_FUTURES_URL } from "../constants";
+import { AUTOCAST_EXTRA_FORECASTS } from "../data/autocast_forecasts";
 import { type StateConfig } from "../data/states";
 import { type StateForecast } from "../helpers/fetch_state_forecasts";
 import { formatForecastValue } from "../helpers/format_forecast";
@@ -47,6 +48,14 @@ export async function StateHead({ state, top, own, locale }: Props) {
       href: `#${forecast.key}`,
       label: forecast.navLabel ?? forecast.shortTitle,
     })),
+    ...(AUTOCAST_EXTRA_FORECASTS[state.slug]?.length
+      ? [
+          {
+            href: "#more-autocast",
+            label: t("laborHubStateExtraAutocastLink"),
+          },
+        ]
+      : []),
     { href: "#about", label: t("laborHubStateMethodology") },
   ];
   const format = (value: number | null, forecast: StateForecast) =>
