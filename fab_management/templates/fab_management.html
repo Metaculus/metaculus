@@ -11,6 +11,7 @@
 
 {% block content %}
 <h1>FAB Management Page</h1>
+<p class="mt-2"><a class="underline" href="{% url 'fab-commercial-bots' %}">Commercial bot exclusions</a></p>
 
 <form method="post" x-data="{ form_loading: false, actionName: ''}" @submit="form_loading = true">
     {% csrf_token %}
