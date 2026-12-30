@@ -2,10 +2,12 @@ import { faFileLines } from "@fortawesome/free-regular-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { type ReactNode } from "react";
 
 import Button from "@/components/ui/button";
 
 import { PdfDownloadButton } from "../../components/pdf_download_button";
+import { AWF_CONTACT_EMAIL, CENTER_FOR_CIVIC_FUTURES_URL } from "../constants";
 import { type StateConfig } from "../data/states";
 import { type StateForecast } from "../helpers/fetch_state_forecasts";
 import { formatForecastValue } from "../helpers/format_forecast";
@@ -13,15 +15,40 @@ import { formatForecastValue } from "../helpers/format_forecast";
 // Small enough on phones for both buttons to sit side by side.
 const DOWNLOAD_BUTTON = "px-3 text-sm xs:px-4 xs:text-base";
 
+const INLINE_LINK =
+  "text-inherit underline decoration-blue-400 underline-offset-2 hover:text-blue-900 hover:decoration-current dark:decoration-blue-400-dark dark:hover:text-blue-900-dark";
+
 type Props = {
   state: StateConfig;
   top: StateForecast[];
-  updated: string | null;
+  own: StateForecast[];
   locale: string;
 };
 
-export async function StateHead({ state, top, updated, locale }: Props) {
+export async function StateHead({ state, top, own, locale }: Props) {
   const t = await getTranslations();
+  const external = (href: string) => (chunks: ReactNode) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={INLINE_LINK}
+    >
+      {chunks}
+    </a>
+  );
+  const about = (chunks: ReactNode) => (
+    <a href="#about" className={INLINE_LINK}>
+      {chunks}
+    </a>
+  );
+  const jumpLinks = [
+    ...[...top, ...own].map((forecast) => ({
+      href: `#${forecast.key}`,
+      label: forecast.navLabel ?? forecast.shortTitle,
+    })),
+    { href: "#about", label: t("laborHubStateMethodology") },
+  ];
   const format = (value: number | null, forecast: StateForecast) =>
     formatForecastValue(value, forecast.unit, locale);
 
@@ -60,17 +87,59 @@ export async function StateHead({ state, top, updated, locale }: Props) {
             <h1 className="m-0 text-3xl font-extrabold leading-[1.05] tracking-tight text-blue-900 [text-wrap:balance] dark:text-blue-900-dark sm:text-5xl">
               {t("laborHubStateTitle", { state: state.name })}
             </h1>
-            <p className="m-0 mt-4 max-w-xl text-base leading-relaxed text-blue-700 dark:text-blue-700-dark sm:text-lg">
-              {state.intro ?? t("laborHubStateIntro", { state: state.name })}
+            <p className="m-0 mt-3 text-sm font-medium text-blue-700 dark:text-blue-700-dark">
+              {t.rich("laborHubStateProjectLine", {
+                ccf: external(CENTER_FOR_CIVIC_FUTURES_URL),
+                metaculus: (chunks) => (
+                  <Link href="/about/" className={INLINE_LINK}>
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </p>
+            <p className="m-0 mt-4 max-w-xl text-base leading-relaxed text-blue-700 dark:text-blue-700-dark sm:text-lg">
+              {state.intro ??
+                t.rich("laborHubStateIntro", {
+                  state: state.name,
+                  code: state.code,
+                  about,
+                })}
+            </p>
+            <p className="m-0 mt-3 max-w-xl text-sm leading-relaxed text-blue-700 dark:text-blue-700-dark">
+              {t.rich("laborHubStateHowTo", {
+                about,
+                email: (chunks) => (
+                  <a
+                    href={`mailto:${AWF_CONTACT_EMAIL}`}
+                    className={INLINE_LINK}
+                  >
+                    {chunks}
+                  </a>
+                ),
+              })}
+            </p>
+            <nav
+              aria-label={t("laborHubStateOnThisPage")}
+              className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-blue-700 dark:text-blue-700-dark print:hidden"
+            >
+              <span className="font-semibold">
+                {t("laborHubStateOnThisPage")}:
+              </span>
+              {jumpLinks.map((link, index) => (
+                <span key={link.href} className="flex items-baseline gap-x-2">
+                  {index > 0 && <span aria-hidden="true">·</span>}
+                  <a href={link.href} className={INLINE_LINK}>
+                    {link.label}
+                  </a>
+                </span>
+              ))}
+            </nav>
           </div>
 
           <div className="flex flex-col gap-3">
-            {updated && (
-              <span className="text-sm text-blue-700 dark:text-blue-700-dark">
-                {t("laborHubStateLastUpdated", { date: updated })}
-              </span>
-            )}
+            <span className="text-sm text-blue-700 dark:text-blue-700-dark">
+              {t("laborHubStateForecastsMade")}
+            </span>
             <div className="flex flex-wrap gap-2 print:hidden">
               <Button
                 href={`/labor-hub/states/${state.slug}/csv/`}

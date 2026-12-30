@@ -17,7 +17,7 @@ function aiValue(forecast: AutocastForecast) {
     : formatSignedPercent(forecast.median);
 }
 
-/** The Pros' reasoning, as the first pill of the card's foot. */
+/** The Pros' reasoning and the question itself, as the first pills of the card's foot. */
 export async function ProReasoningPill({ url }: { url: string }) {
   const t = await getTranslations();
   return (
@@ -30,6 +30,17 @@ export async function ProReasoningPill({ url }: { url: string }) {
           {t("laborHubStateProForecasters")}
         </span>
         <span className="min-w-0 truncate">{t("laborHubStateReasoning")}</span>
+        <span
+          aria-hidden="true"
+          className="flex-none text-blue-600 dark:text-blue-600-dark"
+        >
+          →
+        </span>
+      </Link>
+      <Link href={url} className={PILL}>
+        <span className="min-w-0 truncate">
+          {t("laborHubStateFullQuestion")}
+        </span>
         <span
           aria-hidden="true"
           className="flex-none text-blue-600 dark:text-blue-600-dark"
