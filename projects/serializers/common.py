@@ -8,7 +8,12 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from posts.models import Post
-from projects.models import Project, ProjectUserPermission, ProjectIndex
+from projects.models import (
+    PROJECT_DEFAULT_PERMISSIONS,
+    Project,
+    ProjectUserPermission,
+    ProjectIndex,
+)
 from projects.serializers.communities import CommunitySerializer
 from projects.services.cache import get_projects_questions_count_cached
 from projects.services.common import get_timeline_data_for_projects
@@ -19,6 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    default_permission = serializers.ChoiceField(
+        choices=PROJECT_DEFAULT_PERMISSIONS, allow_null=True, required=False
+    )
+
     class Meta:
         model = Project
         fields = (

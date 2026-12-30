@@ -1,5 +1,6 @@
 import { $insertDataTransferForRichText } from "@lexical/clipboard";
 import { GenericHTMLNode, MDXEditorMethods } from "@mdxeditor/editor";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import {
   afterEach,
@@ -63,15 +64,17 @@ async function renderEditor({
   const ref = createRef<MDXEditorMethods>();
   await act(async () => {
     render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <InitializedMarkdownEditor
-          forwardedRef={ref}
-          markdown={markdown}
-          mode={mode}
-          withTwitterPreview
-          withUgcLinks
-        />
-      </NextIntlClientProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <InitializedMarkdownEditor
+            forwardedRef={ref}
+            markdown={markdown}
+            mode={mode}
+            withTwitterPreview
+            withUgcLinks
+          />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
     );
   });
   return { editor: screen.getByLabelText("editable markdown"), ref };
@@ -147,11 +150,11 @@ const MARKUP_CASES: MarkupCase[] = [
   ],
   [
     "expression and spread attributes",
-    '<div class="note" {...props} title={"x"} onclick={alert(1)}>spread body</div>',
+    '<div title="note" {...props} lang={"x"} onclick={alert(1)}>spread body</div>',
     (editor) => {
-      const div = editor.querySelector("div.note");
+      const div = editor.querySelector("div[title=note]");
       expect(div).toHaveTextContent("spread body");
-      expect(div?.getAttributeNames().sort()).toEqual(["class"]);
+      expect(div?.getAttributeNames().sort()).toEqual(["title"]);
     },
   ],
   [
@@ -168,6 +171,14 @@ const MARKUP_CASES: MarkupCase[] = [
     "script element",
     '<script src="https://attacker.invalid/x.js"></script>',
     (editor) => expect(editor.querySelector("script")).toBeNull(),
+  ],
+  [
+    "form with controls",
+    '<form action="/x"><button>Open</button><select><option>One</option></select></form>',
+    (editor) => {
+      expect(editor.querySelector("form, button, select")).toBeNull();
+      expect(editor).toHaveTextContent("Open");
+    },
   ],
   [
     "iframe srcdoc",
@@ -190,6 +201,21 @@ const MARKUP_CASES: MarkupCase[] = [
     },
   ],
   [
+    "iframe of a page that isn't an embed",
+    '<iframe src="/about/"></iframe>',
+    (editor) =>
+      expect(editor.querySelector("iframe")?.hasAttribute("src")).toBe(false),
+  ],
+  [
+    "iframe with a name",
+    '<iframe src="/questions/embed/1/" name="a"></iframe>',
+    (editor) => {
+      const iframe = editor.querySelector("iframe");
+      expect(iframe?.getAttribute("src")).toBe("/questions/embed/1/");
+      expect(iframe?.hasAttribute("name")).toBe(false);
+    },
+  ],
+  [
     "iframe from a lookalike of an allowed site",
     '<iframe src="https://ourworldindata.org.attacker.invalid/"></iframe>',
     (editor) =>
@@ -205,6 +231,21 @@ const MARKUP_CASES: MarkupCase[] = [
       expect(overlay).toBeDefined();
       expect(overlay?.hasAttribute("style")).toBe(false);
     },
+  ],
+  [
+    "link with a class",
+    '<a class="note" href="https://example.com">class link</a>',
+    (editor) => {
+      const link = editor.querySelector("a");
+      expect(link).toHaveTextContent("class link");
+      expect(link?.hasAttribute("class")).toBe(false);
+    },
+  ],
+  [
+    "iframe with other styles",
+    '<iframe src="/questions/embed/1/" style="height:400px;color:red"></iframe>',
+    (editor) =>
+      expect(editor.querySelector("iframe")?.hasAttribute("style")).toBe(false),
   ],
   [
     "object element",
@@ -343,8 +384,17 @@ describe("safe rendering in the real editor", () => {
 
       expect(mockGetPost.mock.calls.map(([id]) => id)).toEqual([456, 789]);
       expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
-        "/tweet/1234567890?v=2"
+        "/tweet/1234567890/?v=2"
       );
+    });
+
+    it("keeps the wrapper that lays out tweet previews", async () => {
+      const { editor } = await renderEditor({
+        markdown: "https://x.com/a/status/123 https://x.com/a/status/456",
+      });
+
+      const wrapper = editor.querySelector("div.tweets-wrapper");
+      expect(wrapper?.querySelectorAll(".tweet-embed")).toHaveLength(2);
     });
 
     it("restores an embed nested in a void-tag chunk", async () => {
@@ -565,7 +615,11 @@ describe("pasted Lexical clipboard JSON", () => {
       namespace: "MDXEditor",
       nodes: [
         node("img", { src: "x", onerror: "alert(1)" }, "image text"),
-        node("div", { class: "note", onclick: "alert(1)" }, "div text"),
+        node(
+          "div",
+          { title: "note", class: "note", onclick: "alert(1)" },
+          "div text"
+        ),
         node("script", { src: "https://attacker.invalid/x.js" }, "kept text"),
         node("a", { href: "javascript:alert(1)", title: "t" }, "link"),
       ],
@@ -590,9 +644,10 @@ describe("pasted Lexical clipboard JSON", () => {
 
     expect(root.querySelector("img")).toBeNull();
     expect(root).toHaveTextContent("image text");
-    const div = root.querySelector("div.note");
+    const div = root.querySelector("div[title=note]");
     expect(div).toHaveTextContent("div text");
     expect(div?.hasAttribute("onclick")).toBe(false);
+    expect(div?.hasAttribute("class")).toBe(false);
     expect(root.querySelector("script")).toBeNull();
     expect(root).toHaveTextContent("kept text");
     expect(root.querySelector("a")?.hasAttribute("href")).toBe(false);

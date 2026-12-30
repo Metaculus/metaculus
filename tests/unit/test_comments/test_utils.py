@@ -156,6 +156,29 @@ def test_comment_extract_user_mentions(
     assert mentions == expected_mentions
 
 
+@pytest.mark.parametrize(
+    "permission", [ObjectPermission.ADMIN, ObjectPermission.CURATOR]
+)
+def test_group_mentions_ignore_privileged_defaults(
+    question_binary, user1, user2, user_admin, permission
+):
+    project = factory_project(
+        default_permission=permission,
+        override_permissions={user2: ObjectPermission.ADMIN},
+    )
+    post = factory_post(question=question_binary, default_project=project)
+    forecaster = factory_user(username="forecaster")
+    factory_forecast(question=question_binary, author=forecaster)
+    comment = factory_comment(
+        author=user1,
+        on_post=post,
+        text_original="@admins @moderators @curators @predictors",
+    )
+    users, _ = comment_extract_user_mentions(comment)
+
+    assert set(users) == {user2, user_admin}
+
+
 @pytest.mark.django_db
 def test_predictors_mention_excludes_withdrawn_forecasts(question_binary):
     """@predictors should only notify users with active (non-withdrawn) predictions."""

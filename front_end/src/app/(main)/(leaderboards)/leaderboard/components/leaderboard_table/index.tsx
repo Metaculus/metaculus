@@ -96,7 +96,7 @@ const LeaderboardTable: FC<Props> = ({
             )}
             <th className="w-20 px-4 py-2.5 text-right">{t("score")}</th>
           </tr>
-          {!!entriesToDisplay.length ? (
+          {entriesToDisplay.length ? (
             entriesToDisplay.map((entry) => {
               let navigationUrl: string;
               if (cardSized) {

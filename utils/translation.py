@@ -8,7 +8,6 @@ import logging
 from datetime import datetime
 import time
 
-import aiohttp
 from django.conf import settings
 from django.core.cache import cache
 from django.db.models import F, Q, TextField
@@ -22,6 +21,10 @@ from modeltranslation.utils import (
     get_language as get_translation_language,
     resolution_order,
 )
+
+from utils.http import get_async_http_client
+
+TRANSLATE_API_TIMEOUT_S = 300
 
 
 def migration_update_default_fields(model, translation_fields):
@@ -69,17 +72,18 @@ async def agoogle_translate_detect_language(text):
     }
     data = {"content": text}
 
-    async with aiohttp.ClientSession() as session:
-        async with session.post(url, headers=headers, json=data) as response:
-            if response.status == 200:
-                result = await response.json()
-                langCode = result["languages"][0]["languageCode"]
-                if "-" in langCode:
-                    langCode = langCode.split("-")[0]
-                return langCode
-            else:
-                error = await response.text()
-                raise Exception(f"Error detecting language: {error}")
+    async with get_async_http_client(TRANSLATE_API_TIMEOUT_S) as client:
+        response = await client.post(url, headers=headers, json=data)
+
+    if response.status_code == 200:
+        result = response.json()
+        langCode = result["languages"][0]["languageCode"]
+        if "-" in langCode:
+            langCode = langCode.split("-")[0]
+        return langCode
+    else:
+        error = response.text
+        raise Exception(f"Error detecting language: {error}")
 
 
 async def agoogle_translate_text(source_language, target_language, text):
@@ -108,18 +112,19 @@ async def agoogle_translate_text(source_language, target_language, text):
         "contents": text,
     }
 
-    async with aiohttp.ClientSession() as session:
-        async with session.post(url, headers=headers, json=data) as response:
-            if response.status == 200:
-                result = await response.json()
-                output = result["translations"][0]["translatedText"]
-                # See the comment above with the new lines
-                output = output.replace("<br>", "\n")
-                output = html.unescape(output)
-                return output
-            else:
-                error = await response.text()
-                raise Exception(f"Error translating text: {error}")
+    async with get_async_http_client(TRANSLATE_API_TIMEOUT_S) as client:
+        response = await client.post(url, headers=headers, json=data)
+
+    if response.status_code == 200:
+        result = response.json()
+        output = result["translations"][0]["translatedText"]
+        # See the comment above with the new lines
+        output = output.replace("<br>", "\n")
+        output = html.unescape(output)
+        return output
+    else:
+        error = response.text
+        raise Exception(f"Error translating text: {error}")
 
 
 # Other utils

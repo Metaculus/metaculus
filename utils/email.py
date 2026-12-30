@@ -17,6 +17,10 @@ def send_email_with_template(
     use_async: bool = True,
     from_email=None,
 ):
+    # Subjects often interpolate user text (post titles, comment previews), and
+    # Django's mail backends reject a subject containing a line break.
+    subject = " ".join(str(subject).split())
+
     # Add subject to context so it can be displayed in email header
     if context is None:
         context = {}
@@ -30,7 +34,7 @@ def send_email_with_template(
     to = [to] if isinstance(to, str) else list(to)
 
     kwargs = dict(
-        subject=str(subject),
+        subject=subject,
         message=plain_message,
         from_email=from_email or settings.EMAIL_HOST_USER,
         recipient_list=to,

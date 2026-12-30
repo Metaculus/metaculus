@@ -16,9 +16,9 @@ import React from "react";
 
 import cn from "@/utils/core/cn";
 
-import { useTournamentsSection } from "../tournaments_provider";
 import TournamentsInfo from "./tournaments_info";
 import TournamentsInfoButton from "./tournaments_info_button";
+import { useTournamentsSection } from "../tournaments_provider";
 
 type Props = {
   open: boolean;

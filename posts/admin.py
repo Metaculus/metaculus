@@ -65,7 +65,7 @@ class PostAdmin(CustomTranslationAdmin):
         "group_of_questions",
         "coauthors",
     ]
-    search_fields = ["id", "title_original"]
+    search_fields = ["id__exact", "title_original"]
     readonly_fields = [
         "notebook",
         "hotness_explanation",

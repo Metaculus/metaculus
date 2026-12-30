@@ -130,7 +130,7 @@ export function buildNumericChartData({
       });
     }
 
-    if (!!forecast.end_time) {
+    if (forecast.end_time) {
       line.push({
         x: forecast.end_time,
         y: center,
@@ -184,8 +184,8 @@ export function buildNumericChartData({
         x: forecast.start_time,
         y:
           questionType === "binary"
-            ? forecast.forecast_values[1] ?? null
-            : forecast.centers?.[aggregationIndex] ?? 0,
+            ? (forecast.forecast_values[1] ?? null)
+            : (forecast.centers?.[aggregationIndex] ?? 0),
         y1:
           questionType === "binary"
             ? undefined
@@ -208,7 +208,7 @@ export function buildNumericChartData({
       }
 
       points.push(newPoint);
-      if (!!forecast.end_time) {
+      if (forecast.end_time) {
         points.push({
           x: forecast.end_time,
           y: newPoint.y,

@@ -1,7 +1,6 @@
 "use client";
 
 import "./styles.scss";
-
 import { isNil } from "lodash";
 import { useLocale } from "next-intl";
 import { useTranslations } from "next-intl";

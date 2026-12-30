@@ -1,3 +1,4 @@
+from datetime import timedelta
 from itertools import chain
 
 from django.core.exceptions import ValidationError
@@ -994,6 +995,10 @@ class PostSubscription(TimeStampedModel):
         MILESTONE = "milestone"
         STATUS_CHANGE = "status_change"
         SPECIFIC_TIME = "specific_time"
+
+    # Reminders are sent by an hourly job, so they can't repeat more often
+    MIN_RECURRENCE_INTERVAL = timedelta(hours=1)
+    MAX_RECURRENCE_INTERVAL = timedelta(days=3660)
 
     user = models.ForeignKey(User, models.CASCADE, related_name="subscriptions")
     post = models.ForeignKey(Post, models.CASCADE, related_name="subscriptions")

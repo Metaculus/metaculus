@@ -1,5 +1,4 @@
 import "server-only";
-
 import ServerAggregationsExplorerApi from "@/services/api/aggregation_explorer/aggregation_explorer.server";
 import { PostWithForecasts } from "@/types/post";
 import { QuestionWithForecasts } from "@/types/question";

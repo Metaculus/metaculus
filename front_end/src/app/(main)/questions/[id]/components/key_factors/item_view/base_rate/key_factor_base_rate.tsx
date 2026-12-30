@@ -5,12 +5,12 @@ import { useTranslations } from "next-intl";
 import { KeyFactor, KeyFactorVoteTypes } from "@/types/comment";
 import cn from "@/utils/core/cn";
 
+import KeyFactorBaseRateFrequency from "./key_factor_base_rate_frequency";
+import KeyFactorBaseRateTrend from "./key_factor_base_rate_trend";
 import KeyFactorStrengthItem, {
   ImpactVoteHandler,
 } from "../key_factor_strength_item";
 import KeyFactorText from "../key_factor_text";
-import KeyFactorBaseRateFrequency from "./key_factor_base_rate_frequency";
-import KeyFactorBaseRateTrend from "./key_factor_base_rate_trend";
 
 type Props = {
   keyFactor: KeyFactor;

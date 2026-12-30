@@ -106,7 +106,7 @@ const PeriodMovement: FC<Props> = ({
           "text-sm": size === "sm",
         })}
       >
-        {!!chip ? (
+        {chip ? (
           <span
             className={cn("rounded-xs px-1.5 py-0.5", {
               "bg-salmon-200 dark:bg-salmon-200-dark":

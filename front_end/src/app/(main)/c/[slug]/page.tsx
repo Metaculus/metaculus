@@ -37,7 +37,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
   return {
     title: community.name,
-    description: !!parsedDescription ? parsedDescription : defaultDescription,
+    description: parsedDescription ? parsedDescription : defaultDescription,
     // Hide unlisted pages from search engines
     ...(community.visibility === ProjectVisibility.Unlisted
       ? {

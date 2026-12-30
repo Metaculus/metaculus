@@ -6,9 +6,9 @@ import { FC, useEffect, useRef, useState } from "react";
 import { RegistrationForm } from "@/app/(campaigns-registration)/(bridgewater)/bridgewater/components/registration-forms";
 import { CurrentUser } from "@/types/users";
 
-import { CAMPAIGN_KEY } from "../constants";
 import EligibilityStatus from "./eligibility-status";
 import RegistrationSteps from "./registration-steps";
+import { CAMPAIGN_KEY } from "../constants";
 
 interface RegistrationContainerProps {
   currentUser: CurrentUser | null;

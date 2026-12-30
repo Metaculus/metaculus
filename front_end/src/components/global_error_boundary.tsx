@@ -3,6 +3,7 @@ import { FC, useEffect } from "react";
 
 import Button from "@/components/ui/button";
 import { API_ERROR_TAG, extractError, logError } from "@/utils/core/errors";
+import { shouldReloadForMissingChunk } from "@/utils/core/missing_chunk";
 
 type GlobalErrorProps = {
   error: unknown;
@@ -41,6 +42,10 @@ const GlobalErrorBoundary: FC<GlobalErrorBoundaryProps> = ({
   console.log("Error name:", error.stack);
 
   useEffect(() => {
+    if (shouldReloadForMissingChunk(error)) {
+      window.location.reload();
+      return;
+    }
     logError(error);
   }, [error]);
 

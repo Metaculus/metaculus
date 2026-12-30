@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from comments.models import (
     Comment,
-    CommentDiff,
+    CommentVersion,
     KeyFactorVote,
     KeyFactorDriver,
     KeyFactorBaseRate,
@@ -450,7 +450,7 @@ def test_update_comment__rejects_text_with_credential(post, user1):
     assert "forecasting-tools" not in str(error.value.detail)
     comment.refresh_from_db()
     assert comment.text == "Old text"
-    assert not CommentDiff.objects.filter(comment=comment).exists()
+    assert not CommentVersion.objects.filter(comment=comment).exists()
 
 
 @pytest.mark.parametrize(
@@ -485,6 +485,32 @@ def test_update_comment__edit_shown_in_every_language(
         "en": "New text",
         "es": "New text",
     }
+    version = CommentVersion.objects.get(comment=comment)
+    assert version.text == "Old text"
+    assert comment.edit_history == [version.id]
+
+
+def test_update_comment__keeps_every_version_when_edits_overlap(post, user1):
+    comment = create_comment(user=user1, on_post=post, text="v0")
+    stale_comment = Comment.objects.get(pk=comment.pk)
+
+    update_comment(comment, text="v1")
+    update_comment(stale_comment, text="v2")
+
+    comment.refresh_from_db()
+    versions = CommentVersion.objects.filter(comment=comment).order_by("id")
+    assert [version.text for version in versions] == ["v0", "v1"]
+    assert comment.edit_history == [version.id for version in versions]
+    assert comment.text == "v2"
+
+
+def test_update_comment__keeps_text_stored_only_in_base_column(post, user1):
+    comment = create_comment(user=user1, on_post=post, text="Old text")
+    Comment.objects.filter(pk=comment.pk).update(text_original=None, text_en=None)
+
+    update_comment(Comment.objects.get(pk=comment.pk), text="New text")
+
+    assert CommentVersion.objects.get(comment=comment).text == "Old text"
 
 
 def test_comments_feed_search_leaves_search_vector_unloaded(user1, post):

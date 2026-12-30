@@ -4,12 +4,12 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from comments.constants import CommentReportType
+from comments.constants import COMMENT_TEXT_MAX_LENGTH, CommentReportType
 from comments.models import (
     Comment,
     CommentVote,
@@ -17,16 +17,17 @@ from comments.models import (
 )
 from comments.serializers.common import (
     CommentWriteSerializer,
-    OldAPICommentWriteSerializer,
     serialize_comment,
     serialize_comment_many,
     CommentFilterSerializer,
     serialize_comments_of_the_week_many,
 )
 from comments.services.common import (
+    check_can_act_on_comment,
+    check_can_toggle_cmm,
+    check_can_vote_on_comment,
     get_comment_permission_for_user,
     set_comment_excluded_from_week_top,
-    create_comment,
     perform_create_comment,
     pin_comment,
     unpin_comment,
@@ -150,7 +151,9 @@ def comment_create_api_view(request: Request):
 def comment_edit_api_view(request: Request, pk: int):
     # Small validation
     comment = get_object_or_404(Comment, pk=pk)
-    text = serializers.CharField().run_validation(request.data.get("text"))
+    text = serializers.CharField(max_length=COMMENT_TEXT_MAX_LENGTH).run_validation(
+        request.data.get("text")
+    )
     include_forecast = serializers.BooleanField(
         required=False, allow_null=True
     ).run_validation(request.data.get("include_forecast"))
@@ -187,11 +190,8 @@ def comment_vote_api_view(request: Request, pk: int):
     comment = get_object_or_404(Comment, pk=pk)
     user: User = request.user
 
-    permission = get_post_permission_for_user(comment.on_post, user=user)
-    ObjectPermission.can_view(permission, raise_exception=True)
-
-    if comment.author_id == user.id:
-        raise ValidationError("You can not vote your own comment.")
+    check_can_act_on_comment(comment, user)
+    check_can_vote_on_comment(comment, user)
 
     direction = serializers.ChoiceField(
         required=False, allow_null=True, choices=CommentVote.VoteDirection.choices
@@ -208,8 +208,8 @@ def comment_toggle_cmm_view(request, pk=int):
     enabled = request.data.get("enabled", False)
     comment = get_object_or_404(Comment, pk=pk)
 
-    permission = get_post_permission_for_user(comment.on_post, user=request.user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, request.user)
+    check_can_toggle_cmm(comment, request.user)
 
     result = toggle_cmm(comment, request.user, enabled)
 
@@ -225,10 +225,8 @@ def comment_toggle_cmm_view(request, pk=int):
 @api_view(["POST"])
 def comment_report_api_view(request, pk=int):
     comment = get_object_or_404(Comment, pk=pk)
-    post = comment.on_post
 
-    permission = get_post_permission_for_user(post, user=request.user)
-    ObjectPermission.can_view(permission, raise_exception=True)
+    check_can_act_on_comment(comment, request.user)
 
     reason = serializers.ChoiceField(choices=CommentReportType.choices).run_validation(
         request.data.get("reason")
@@ -275,54 +273,6 @@ def comment_detail_api_view(request: Request, pk: int):
     data["text"] = text
 
     return Response(data)
-
-
-@api_view(["POST"])
-def comment_create_oldapi_view(request: Request):
-    """
-    This has to respond to requests of this form:
-    response = requests.post(
-         f"metaculus.com/api2/comments/",
-         json={
-             "comment_text": comment_text,
-             "submit_type": "N",
-             "include_latest_prediction": True,
-             "question": question_id,
-         },
-         **AUTH_HEADERS,
-     )
-    """
-    user = request.user
-    serializer = OldAPICommentWriteSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-
-    on_post = serializer.validated_data["question"]
-    is_private = serializer.validated_data.get("submit_type") == "N"
-    included_forecast = serializer.validated_data.pop("include_latest_prediction", None)
-    text = serializer.validated_data["comment_text"]
-
-    permission = get_post_permission_for_user(on_post, user=user)
-    ObjectPermission.can_comment(permission, raise_exception=True)
-
-    forecast = (
-        (
-            on_post.question.user_forecasts.filter(author_id=user.id)
-            .order_by("-start_time")
-            .first()
-        )
-        if included_forecast
-        else None
-    )
-
-    new_comment = create_comment(
-        on_post=on_post,
-        is_private=is_private,
-        included_forecast=forecast,
-        user=user,
-        text=text,
-    )
-
-    return Response(serialize_comment(new_comment), status=status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])

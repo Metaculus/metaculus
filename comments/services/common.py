@@ -1,5 +1,4 @@
 import datetime
-import difflib
 from collections import defaultdict
 import logging
 import re
@@ -25,14 +24,18 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from comments.models import (
     ChangedMyMindEntry,
     Comment,
-    CommentDiff,
     CommentsOfTheWeekEntry,
+    CommentVersion,
     CommentVote,
     KeyFactor,
     KeyFactorVote,
 )
-from comments.services.key_factors.common import create_key_factors
+from comments.services.key_factors.common import (
+    create_key_factors,
+    lock_key_factor_author,
+)
 from comments.services.spam_detection import check_and_handle_comment_spam
+from comments.services.text_archive import ORIGINAL_TEXT
 from posts.models import Post, PostUserSnapshot
 from posts.services.common import get_post_permission_for_user
 from projects.models import Project
@@ -96,18 +99,16 @@ def reject_text_with_credentials(user: User, text: str | None) -> None:
 
 def get_comment_permission_for_user(
     comment: Comment, user: User = None
-) -> ObjectPermission:
-    """
-    A small wrapper to get the permission of post
-    """
+) -> ObjectPermission | None:
+    """Resolve comment permissions within the user's access to the post."""
 
     permissions = None
     if comment.on_post:
-        permissions = (
-            Post.objects.filter(pk=comment.on_post.pk)
-            .annotate_user_permission(user=user)[0]
-            .user_permission
-        )
+        permissions = get_post_permission_for_user(comment.on_post, user=user)
+        # Comment ownership must not restore access to a post the author lost.
+        if not ObjectPermission.can_view(permissions):
+            return None
+
     if comment.on_project:
         permissions = (
             Project.objects.filter(pk=comment.on_project.pk)
@@ -120,12 +121,60 @@ def get_comment_permission_for_user(
     ):
         permissions = ObjectPermission.VIEWER
 
-    if user.id == comment.author.id:
+    if user and user.id == comment.author_id:
         permissions = ObjectPermission.CREATOR
     if comment.is_private and permissions != ObjectPermission.CREATOR:
         permissions = None
 
     return permissions
+
+
+def check_can_act_on_comment(comment: Comment, user: User):
+    """
+    Votes, reports and changed-my-mind act on the comment itself, so they need
+    the comment's own visibility, not just the post's: a private comment is
+    visible to its author only.
+    """
+
+    permission = get_comment_permission_for_user(comment, user=user)
+    ObjectPermission.can_view(permission, raise_exception=True)
+
+    if comment.is_soft_deleted:
+        raise PermissionDenied("This comment has been deleted.")
+
+
+def check_can_vote_on_comment(comment: Comment, user: User):
+    """
+    Comment votes feed comment scores, Top Comments and Comments medals.
+    Bots are free extra accounts, so they don't vote (the UI hides the voter
+    for them too).
+    """
+
+    if comment.author_id == user.id:
+        raise ValidationError("You can not vote your own comment.")
+
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on comments.")
+
+
+def check_can_vote_on_key_factor(user: User):
+    """
+    Key factor votes feed Top Comments and the key factor order on the question
+    page. Authors may vote on their own key factors, but bots don't vote, the
+    same as on comments (the UI hides the voters for them too).
+    """
+
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on key factors.")
+
+
+def check_can_toggle_cmm(comment: Comment, user: User):
+    if comment.author_id == user.id or (
+        user.is_bot and user.bot_owner_id == comment.author_id
+    ):
+        raise ValidationError(
+            "You can not mark your own comment as changing your mind."
+        )
 
 
 def create_comment(
@@ -221,6 +270,9 @@ def perform_create_comment(
     )
 
     with transaction.atomic():
+        if key_factors:
+            lock_key_factor_author(user)
+
         new_comment = create_comment(
             user=user,
             on_post=on_post,
@@ -239,33 +291,34 @@ def perform_create_comment(
 def update_comment(
     comment: Comment, text: str = None, included_forecast: Forecast = None
 ):
-    if comment.is_text_archived:
-        # Only a stub of the text remains in the db, so we can neither diff
-        # against it nor let it be overwritten
-        logger.info(
-            f"Attempt to update archived comment {comment.id} by "
-            f"user {comment.author_id}"
-        )
-        raise ValidationError(
-            "This comment's text has been archived and can no longer be edited."
-        )
-
-    reject_text_with_credentials(comment.author, text)
-
-    differ = difflib.Differ()
-
-    diff = list(differ.compare(comment.text.splitlines(), text.splitlines()))
-    text_diff = "\n".join(diff)
-    should_soft_delete = False
-
     with transaction.atomic():
-        comment_diff = CommentDiff.objects.create(
+        comment = Comment.objects.select_for_update().get(pk=comment.pk)
+
+        if comment.is_text_archived:
+            # Only a stub of the text remains in the db, so we can neither version
+            # it nor let it be overwritten
+            logger.info(
+                f"Attempt to update archived comment {comment.id} by "
+                f"user {comment.author_id}"
+            )
+            raise ValidationError(
+                "This comment's text has been archived and can no longer be edited."
+            )
+
+        reject_text_with_credentials(comment.author, text)
+
+        previous_text = (
+            Comment.objects.rewrite(False)
+            .values_list(ORIGINAL_TEXT, flat=True)
+            .get(pk=comment.pk)
+        )
+        version = CommentVersion.objects.create(
             comment=comment,
             author=comment.author,
-            text_diff=text_diff,
+            text=previous_text,
         )
 
-        comment.edit_history.append(comment_diff.id)
+        comment.edit_history.append(version.id)
         comment.text = text
         comment.text_edited_at = timezone.now()
 
@@ -287,11 +340,11 @@ def update_comment(
         if should_soft_delete:
             soft_delete_comment(comment)
 
-    # Setting `comment.text` only wrote the active language's column, so the other
-    # localized columns are refreshed even for comments that are never translated
-    comment.update_and_maybe_translate(
-        should_translate_if_dirty=should_translate_comment(comment)
-    )
+        # Setting `comment.text` only wrote the active language's column, so the other
+        # localized columns are refreshed even for comments that are never translated
+        comment.update_and_maybe_translate(
+            should_translate_if_dirty=should_translate_comment(comment)
+        )
 
     if should_soft_delete:
         raise spam_error

@@ -9,7 +9,6 @@ import StorefrontFooter from "./components/storefront_footer";
 import FeedbackFloat from "../(main)/(home)/components/feedback_float";
 import CookiesBanner from "../(main)/components/cookies_banner";
 import { TopChrome } from "../(main)/components/top_chrome";
-import VersionChecker from "../(main)/components/version_checker";
 
 config.autoAddCss = false;
 
@@ -33,7 +32,6 @@ export default function StorefrontLayout({
       <FeedbackFloat />
       <StorefrontFooter />
       <CookiesBanner />
-      <VersionChecker />
     </ThemeOverrideContainer>
   );
 }

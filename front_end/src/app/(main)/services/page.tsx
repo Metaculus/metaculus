@@ -1,8 +1,6 @@
 import { getTranslations } from "next-intl/server";
 
-import serverMiscApi from "@/services/api/misc/misc.server";
 import ServerProjectsApi from "@/services/api/projects/projects.server";
-import { abbreviatedNumber } from "@/utils/formatters/number";
 
 import { CASE_STUDIES } from "./components/case_studies/constants";
 import ServicesPageTemplate from "./components/templates/services_page_template";
@@ -19,12 +17,9 @@ export default async function ServicesPage() {
   const t = await getTranslations();
   const { mainPageTournamentsList } = ServiceConfig;
 
-  const [tournaments, siteStats] = await Promise.all([
-    ServerProjectsApi.getTournaments({
-      show_on_services_page: true,
-    }),
-    serverMiscApi.getSiteStats(),
-  ]);
+  const tournaments = await ServerProjectsApi.getTournaments({
+    show_on_services_page: true,
+  });
 
   const mainPageTournaments = tournaments.filter((tournament) =>
     mainPageTournamentsList.find(
@@ -34,29 +29,9 @@ export default async function ServicesPage() {
 
   const sortedTournaments = sortServiceTournaments(mainPageTournaments);
 
-  const statsList = [
-    {
-      label: t("predictions"),
-      value: `${abbreviatedNumber(siteStats.predictions)}+`,
-    },
-    {
-      label: t("forecastingQuestions"),
-      value: `${abbreviatedNumber(siteStats.questions)}+`,
-    },
-    {
-      label: t("questionsResolved"),
-      value: `${abbreviatedNumber(siteStats.resolved_questions)}+`,
-    },
-    {
-      label: `${t("years")} ${t("ofPredictions")}`,
-      value: `${siteStats.years_of_predictions}`,
-    },
-  ];
-
   return (
     <ServicesPageTemplate
       heading={{
-        statsList,
         overview: t("weHelpOrganizationsMakeBetterDecisions"),
       }}
       solutions={{

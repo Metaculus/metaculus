@@ -185,6 +185,66 @@ class TestScoringUtilsHelpers:
             assert entry.exclusion_status == expectation["exclusion_status"]
             assert entry.rank == expectation["rank"]
 
+    @pytest.mark.parametrize(
+        "user_props, human_status, bot_status, expected",
+        [
+            (
+                {"is_bot": True, "is_primary_bot": True},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE_AND_SHOW,
+                ExclusionStatuses.EXCLUDE_AND_SHOW,
+            ),
+            (
+                {"is_bot": True, "is_primary_bot": False},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+            ),
+            (
+                {"is_bot": False},
+                ExclusionStatuses.EXCLUDE,
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+            ),
+            # Someone who left keeps their rank
+            (
+                {"is_bot": False},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+                ExclusionStatuses.INCLUDE,
+            ),
+            (
+                {"is_bot": False, "is_spam": True},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+            ),
+        ],
+        ids=[
+            "bot, bots excluded",
+            "non-primary bot",
+            "human, humans excluded",
+            "human",
+            "spam",
+        ],
+    )
+    def test_assign_exclusions__deactivated_user(
+        self, user_props, human_status, bot_status, expected
+    ):
+        leaderboard = Leaderboard.objects.create(
+            project=factory_project(type=Project.ProjectTypes.TOURNAMENT),
+            score_type=LeaderboardScoreTypes.PEER_TOURNAMENT,
+            human_exclusion_status=human_status,
+            bot_exclusion_status=bot_status,
+        )
+        entry = LeaderboardEntry(
+            user=factory_user(is_active=False, **user_props), score=1
+        )
+
+        assign_exclusions_([entry], leaderboard)
+
+        assert entry.exclusion_status == expected
+
 
 class TestAssignConfidenceIntervals:
     @staticmethod
@@ -424,6 +484,35 @@ def test_comment_insight_contributions_skip_deleted_and_private_comments():
     contributions = get_contribution_comment_insight(author, leaderboard)
 
     assert [c.comment.id for c in contributions] == [visible.id]
+
+
+@pytest.mark.django_db
+def test_comment_insight_contributions_require_positive_net_votes():
+    project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+    leaderboard = Leaderboard(
+        project=project, score_type=LeaderboardScoreTypes.COMMENT_INSIGHT
+    )
+    post = factory_post(default_project=project)
+    author, voter = factory_user(), factory_user()
+    downvoted = factory_comment(author=author, on_post=post)
+    mixed_votes = factory_comment(author=author, on_post=post)
+    for comment in (downvoted, mixed_votes):
+        CommentVote.objects.create(
+            user=voter, comment=comment, direction=CommentVote.VoteDirection.DOWN
+        )
+
+    assert get_contribution_comment_insight(author, leaderboard) == []
+
+    CommentVote.objects.create(
+        user=factory_user(), comment=mixed_votes, direction=CommentVote.VoteDirection.UP
+    )
+    assert get_contribution_comment_insight(author, leaderboard) == []
+
+    CommentVote.objects.create(
+        user=factory_user(), comment=mixed_votes, direction=CommentVote.VoteDirection.UP
+    )
+    contributions = get_contribution_comment_insight(author, leaderboard)
+    assert [(c.comment, c.score) for c in contributions] == [(mixed_votes, 1)]
 
 
 @pytest.mark.django_db

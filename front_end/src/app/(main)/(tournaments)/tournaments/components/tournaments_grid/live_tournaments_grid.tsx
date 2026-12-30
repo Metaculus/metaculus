@@ -2,9 +2,9 @@
 
 import React from "react";
 
+import LiveTournamentCard from "./live_tournament_card";
 import TournamentsGrid from "./tournaments_grid";
 import { useTournamentsSection } from "../tournaments_provider";
-import LiveTournamentCard from "./live_tournament_card";
 
 const LiveTournamentsGrid: React.FC = () => {
   const { items, nowTs } = useTournamentsSection();

@@ -1,50 +1,40 @@
+import { unstable_cache } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import type { TweetEntities } from "react-tweet/api";
-import { fetchTweet } from "react-tweet/api";
 
-const CACHE_MAX_AGE = 86400; // 24 hours
-const CACHE_STALE_WHILE_REVALIDATE = 604800; // 7 days
+import { isEmbedId } from "@/components/markdown_editor/createJsxComponent";
+import { getTweet } from "@/utils/tweets.server";
 
-// In some cases, the Twitter API omits entity arrays instead of returning [] for empty ones
-// react-tweet iterates them without a guard, so patch before sending to client.
-function fixEntities(entities: Partial<TweetEntities> | undefined) {
-  if (!entities) return;
-  entities.hashtags ??= [];
-  entities.urls ??= [];
-  entities.user_mentions ??= [];
-  entities.symbols ??= [];
-}
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+
+const FULL_TWEET_CACHE = `public, max-age=${DAY}, stale-while-revalidate=${7 * DAY}`;
+// Shorter, so full tweets return soon after react-tweet works again
+const PREVIEW_CACHE = `public, max-age=${HOUR}`;
+
+const getCachedTweet = unstable_cache(getTweet, ["tweet"], {
+  revalidate: HOUR,
+});
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const cacheHeaders = {
-    "Cache-Control": `public, max-age=${CACHE_MAX_AGE}, stale-while-revalidate=${CACHE_STALE_WHILE_REVALIDATE}`,
-  };
 
   try {
-    const result = await fetchTweet(id, {
-      next: { revalidate: CACHE_MAX_AGE },
-    } as RequestInit);
-
-    if (result.notFound || result.tombstone) {
+    const tweet = isEmbedId(id) ? await getCachedTweet(id) : null;
+    if (!tweet) {
       return NextResponse.json({ data: null }, { status: 404 });
     }
 
-    if (result.data) {
-      fixEntities(result.data.entities);
-      fixEntities(result.data.quoted_tweet?.entities);
-    }
-
-    return NextResponse.json(
-      { data: result.data ?? null },
-      { headers: cacheHeaders }
-    );
+    return NextResponse.json(tweet, {
+      headers: {
+        "Cache-Control": tweet.data ? FULL_TWEET_CACHE : PREVIEW_CACHE,
+      },
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to fetch tweet";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }

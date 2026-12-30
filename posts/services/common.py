@@ -411,6 +411,22 @@ def compute_post_sorting_divergence_and_update_snapshots(post: Post):
     )
 
 
+def _lock_post_status(post: Post):
+    """
+    Locks the post and rejects the transition if its status changed after `post`
+    was loaded.
+    """
+
+    status = (
+        Post.objects.select_for_update(no_key=True)
+        .values_list("curation_status", flat=True)
+        .get(pk=post.pk)
+    )
+
+    if status != post.curation_status:
+        raise ValidationError("Post status has changed. Please reload the page")
+
+
 @transaction.atomic
 def approve_post(
     post: Post,
@@ -420,6 +436,8 @@ def approve_post(
     scheduled_close_time: date,
     scheduled_resolve_time: date,
 ):
+    _lock_post_status(post)
+
     if post.curation_status == Post.CurationStatus.APPROVED:
         raise ValidationError("Post is already approved")
 
@@ -488,6 +506,8 @@ def approve_post(
 
 @transaction.atomic
 def reject_post(post: Post):
+    _lock_post_status(post)
+
     if post.curation_status != Post.CurationStatus.PENDING:
         raise ValidationError("Post is not under review")
 
@@ -495,7 +515,10 @@ def reject_post(post: Post):
     post.save()
 
 
+@transaction.atomic
 def submit_for_review_post(post: Post):
+    _lock_post_status(post)
+
     if post.curation_status != Post.CurationStatus.DRAFT:
         raise ValidationError("Can't submit for review non-draft post")
 
@@ -503,7 +526,10 @@ def submit_for_review_post(post: Post):
     post.save()
 
 
+@transaction.atomic
 def post_make_draft(post: Post):
+    _lock_post_status(post)
+
     if post.curation_status != Post.CurationStatus.PENDING:
         raise ValidationError("Can't submit for review non-pending post")
 
@@ -511,7 +537,10 @@ def post_make_draft(post: Post):
     post.save()
 
 
+@transaction.atomic
 def send_back_to_review(post: Post):
+    _lock_post_status(post)
+
     if post.curation_status != Post.CurationStatus.APPROVED:
         raise ValidationError("Can't send back to review non-approved post")
 
@@ -555,6 +584,11 @@ def make_repost(post: Post, project: Project):
 
 
 def vote_post(post: Post, user: User, direction: int):
+    # Bots are free extra accounts, and post votes feed the hotness ranking
+    # (the UI ignores their votes too)
+    if user.is_bot:
+        raise ValidationError("Bots can not vote on posts.")
+
     try:
         with transaction.atomic():
             Vote.objects.filter(user=user, post=post).delete()

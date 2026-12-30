@@ -295,7 +295,7 @@ const DataRequestModal: FC<Props> = ({
                   label={t("includeUserData")}
                   errors={errors.include_user_data}
                 />
-                {!!include_user_data ? (
+                {include_user_data ? (
                   <CheckboxField
                     control={control}
                     name="include_comments"

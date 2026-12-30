@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib import messages
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _, activate, get_language
@@ -238,7 +238,9 @@ class TranslatedModel(models.Model):
         # translations are enabled
         if should_translate_if_dirty and is_dirty and automatic_translations_enabled():
             app_label, model_name = model._meta.app_label, model._meta.model_name
-            update_translations_task.send(app_label, model_name, self.pk)
+            transaction.on_commit(
+                lambda: update_translations_task.send(app_label, model_name, self.pk)
+            )
 
 
 class TimeStampedModel(models.Model):

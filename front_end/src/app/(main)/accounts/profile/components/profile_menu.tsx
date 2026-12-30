@@ -37,7 +37,7 @@ const ProfileMenu: FC<Props> = ({
       label: t("medals"),
       href: `/accounts/profile/${id}/medals/`,
     },
-    ...(!!comments_count
+    ...(comments_count
       ? [
           {
             value: "comments",
@@ -46,7 +46,7 @@ const ProfileMenu: FC<Props> = ({
           },
         ]
       : []),
-    ...(!!posts_authored_count
+    ...(posts_authored_count
       ? [
           {
             value: "questions",

@@ -20,7 +20,7 @@ from social_django.models import Association, Code, Nonce, Partial, UserSocialAu
 
 from authentication.models import ApiKey
 from comments.models import (
-    CommentDiff,
+    CommentVersion,
     CommentsOfTheWeekNotification,
     KeyFactorBaseRate,
     KeyFactorDriver,
@@ -295,8 +295,8 @@ class TestRunAnonymization:
             author=user, on_post=post, is_soft_deleted=True
         )
         public_comment = factory_comment(author=user, on_post=post)
-        diff = CommentDiff.objects.create(
-            comment=public_comment, author=user, text_diff="removed text"
+        version = CommentVersion.objects.create(
+            comment=public_comment, author=user, text="removed text"
         )
 
         with connection.cursor() as cursor:
@@ -315,7 +315,7 @@ class TestRunAnonymization:
                     "WHERE id = %(id)s",
                     {
                         "text": text,
-                        "history": f"[{diff.pk}]",
+                        "history": f"[{version.pk}]",
                         "archived": is_text_archived,
                         "id": comment.pk,
                     },

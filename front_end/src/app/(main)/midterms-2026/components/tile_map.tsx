@@ -4,10 +4,10 @@ import { FC, MouseEvent, useRef, useState } from "react";
 
 import cn from "@/utils/core/cn";
 
-import { MIDTERMS_COLORS, STATE_NAMES } from "../constants";
-import { US_TILE_GRID } from "../data";
 import MapTooltipPortal from "./map_tooltip_portal";
 import StateTooltipContent from "./state_tooltip";
+import { MIDTERMS_COLORS, STATE_NAMES } from "../constants";
+import { US_TILE_GRID } from "../data";
 import { SenateRaceWithQuestion } from "../helpers/post_utils";
 import { getStateColor } from "../helpers/state_color";
 import { useIsDark } from "../helpers/use_is_dark";

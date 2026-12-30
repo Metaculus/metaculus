@@ -129,11 +129,20 @@ jobs:
       heroku_targets: ${{ inputs.heroku_targets }}
 
     steps:
+      # Takes several seconds, so it runs alongside the steps up to the build
+      - name: Set up Docker Buildx
+        id: buildx
+        background: true
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # The runner is thrown away anyway, and cleaning up can take over a minute
+          cleanup: false
+
       # Take scripts from the commit this workflow file came from, not the one
       # being built: a PR branch can predate a script. The code checkout below
       # turns sparse mode off and replaces these files.
       - name: Checkout workflow scripts
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
 
@@ -162,17 +171,20 @@ jobs:
           echo "commit_sha=${COMMIT_SHA}" >> $GITHUB_OUTPUT
 
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Use PR branch HEAD (not merge commit) for consistent caching
           # Falls back to github.sha for non-PR events (push, workflow_dispatch)
           ref: ${{ inputs.commit_sha || github.event.pull_request.head.sha || github.sha }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      # Hash of front_end/ rather than the commit, so backend-only changes keep
+      # the cached frontend build and don't make open tabs reload.
+      - name: Compute frontend deployment ID
+        id: frontend
+        run: echo "deployment_id=$(git rev-parse HEAD:front_end)" >> $GITHUB_OUTPUT
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -180,7 +192,7 @@ jobs:
 
       - name: Login to Heroku Container Registry
         if: inputs.heroku_app != ''
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: registry.heroku.com
           username: _
@@ -190,7 +202,7 @@ jobs:
       # See: https://github.com/docker/metadata-action
       - name: Generate Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.vars.outputs.image_name }}
           # Control latest tag behavior explicitly via our input
@@ -225,8 +237,11 @@ jobs:
 
           echo "cache_scope=${BRANCH_SLUG}" >> $GITHUB_OUTPUT
 
+      - name: Wait for Docker Buildx
+        wait: buildx
+
       - name: Build and push Docker image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
@@ -234,6 +249,8 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NEXT_DEPLOYMENT_ID=${{ steps.frontend.outputs.deployment_id }}
           # Multi-source cache strategy:
           # - Read from: main cache (stable baseline) + branch cache (incremental)
           # - Write to: branch-specific cache (or main if on main branch)
@@ -257,6 +274,7 @@ jobs:
               --sbom=false \
               --platform linux/amd64 \
               --target "$target" \
+              --build-arg "NEXT_DEPLOYMENT_ID=${{ steps.frontend.outputs.deployment_id }}" \
               --output "type=image,name=registry.heroku.com/${{ inputs.heroku_app }}/$target,push=true,oci-mediatypes=false" \
               --cache-from "type=registry,ref=${IMAGE_NAME}:buildcache-main" \
               --cache-from "type=registry,ref=${IMAGE_NAME}:buildcache-${CACHE_SCOPE}" \

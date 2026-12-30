@@ -8,7 +8,7 @@ import type { LegacyEntityDecoding } from "./plugins/literal_entities";
 // match block math: $$...$$
 const BLOCK_MATH_REGEX = /\$\$(?:[^$]|\\\$)*?\$\$/g;
 // match valid inline math: $...$ with a non-word/non-backslash boundary before it
-const INLINE_MATH_REGEX = /(^|[^\w\\])(\$([^\$]+?)\$(?!\w))/gs;
+const INLINE_MATH_REGEX = /(^|[^\w\\])(\$([^$]+?)\$(?!\w))/gs;
 
 const isEscapedAt = (input: string, index: number): boolean => {
   let backslashCount = 0;
@@ -56,7 +56,7 @@ function escapePlainTextSymbols(str: string) {
   let tempStr = str;
 
   // pre-process html tags
-  const tagRegex = /<\/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*?)?>/g;
+  const tagRegex = /<\/?\s*[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?>/g;
   const { markdown: processedTagsMarkdown, placeholders: tags } =
     preProcessMarkdownContent(tempStr, {
       search: tagRegex,
@@ -136,7 +136,7 @@ const transformMathJaxToLatex = (markdown: string): string => {
 
   // convert MathJax expressions to markdown math syntax
   // \[ and \] are used for block math, \( and \) are used for inline math
-  const simpleMathJaxExpression = /\\([\(\[])(.*?)(\\[\)\]])/gs;
+  const simpleMathJaxExpression = /\\([([])(.*?)(\\[)\]])/gs;
   markdown = markdown.replace(simpleMathJaxExpression, (_match, p1, p2, p3) => {
     if (p1.includes("(") && p3.includes(")")) {
       return `$${p2}$`;
@@ -254,6 +254,11 @@ const VOID_TAG_REGEX =
 const toSelfClosingVoidTags = (html: string) =>
   html.replace(/<(hr|br|img)\b([^>]*?)\s*\/?>/g, "<$1$2 />");
 
+// The editor never renders form tags (SAFE_EDITOR_HTML_TAGS). Removing them
+// here would only delete them from code samples such as `<input>`.
+const sanitizeMarkdownHtml = (html: string) =>
+  sanitizeHtmlContent(html, { allowFormTags: true });
+
 function sanitizeHtml(markdown: string) {
   const marker = createMarkerFactory(markdown);
   const ampersand = marker("amp");
@@ -277,11 +282,11 @@ function sanitizeHtml(markdown: string) {
       createPlaceholder: (id) => marker(`void${id}`),
     });
 
-  markdown = sanitizeHtmlContent(withoutVoidTags);
+  markdown = sanitizeMarkdownHtml(withoutVoidTags);
 
   // Void-tag chunks can contain embed placeholders, so restore them first
   voidTags.forEach(({ placeholder, original }) => {
-    const sanitized = toSelfClosingVoidTags(sanitizeHtmlContent(original));
+    const sanitized = toSelfClosingVoidTags(sanitizeMarkdownHtml(original));
     markdown = markdown.replace(placeholder, () => sanitized);
   });
   embeds.forEach(({ placeholder, original }) => {

@@ -5,8 +5,8 @@ import { FC, Suspense } from "react";
 import { Tournament, TournamentType } from "@/types/projects";
 import { formatDate } from "@/utils/formatters/date";
 
-import TournamentTimeline from "../components/tournament_timeline";
 import IndexHeaderBlock from "./index/index_header_block";
+import TournamentTimeline from "../components/tournament_timeline";
 
 type Props = {
   tournament: Tournament;
