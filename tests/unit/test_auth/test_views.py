@@ -4,6 +4,7 @@ from rest_framework.reverse import reverse
 
 from authentication.jwt_session import SessionAccessToken, get_session_enforce_at
 from authentication.services.common import SignupInviteService, get_tokens_for_user
+from tests.unit.test_users.factories import factory_user
 from users.models import User
 
 
@@ -148,6 +149,30 @@ class TestVerifyEmail:
         assert response.status_code == 201
         user = User.objects.get(username="new_user")
         assert user.language == expected_language
+
+
+class TestLogin:
+    def test_email_match_takes_priority(self, anon_client, mocker):
+        factory_user(username="owner@metaculus.com", email="other@metaculus.com")
+        owner = factory_user(username="owner", email="owner@metaculus.com")
+        owner.set_password("StrongPassword@1")
+        owner.save()
+
+        for login in ("owner@metaculus.com", "Owner@Metaculus.com", "owner"):
+            response = anon_client.post(
+                "/api/auth/login/token/",
+                {"login": login, "password": "StrongPassword@1"},
+            )
+
+            assert response.status_code == 200
+            assert response.data["user"]["id"] == owner.id
+
+        mock_send_email = mocker.patch(
+            "authentication.views.common.send_password_reset_email"
+        )
+        anon_client.post("/api/auth/password-reset/", {"login": "owner@metaculus.com"})
+
+        mock_send_email.assert_called_once_with(owner)
 
 
 class TestLogout:
