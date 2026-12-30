@@ -22,8 +22,14 @@ export const IFRAME_EMBED_SOURCES: readonly string[] = [
   "www.npr.org/player/embed/",
 ];
 
-// Question embeds, which are cross-origin on non-production hosts
+// The pages of this site that user content can embed
+export const METACULUS_EMBED_PATHS: readonly string[] = [
+  "/questions/embed/",
+  "/experiments/embed/",
+];
+
+// The same pages on production, which is cross-origin on other hosts
 export const METACULUS_EMBED_SOURCES: readonly string[] = [
   "www.metaculus.com",
   "metaculus.com",
-];
+].flatMap((host) => METACULUS_EMBED_PATHS.map((path) => `${host}${path}`));
