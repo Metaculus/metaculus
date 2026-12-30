@@ -1,10 +1,13 @@
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
+import pytest
 from django.utils import timezone
 from django.utils.timezone import make_aware
 from freezegun import freeze_time
 
 from notifications.models import Notification
+from posts.models import PostSubscription
 from posts.services.subscriptions import (
     create_subscription_new_comments,
     notify_new_comments,
@@ -128,6 +131,78 @@ class TestNotifyDate:
         with freeze_time("2024-09-18T13:46Z"):
             notify_date()
             assert Notification.objects.filter(recipient=user1).count() == 2
+
+    def test_notify_date__skips_missed_runs(self, user1):
+        sub = create_subscription_specific_time(
+            user=user1,
+            post=factory_post(author=user1),
+            next_trigger_datetime=make_aware(datetime(2024, 9, 1)),
+            recurrence_interval=timedelta(hours=1),
+        )
+
+        with freeze_time("2024-09-17T12:30Z"):
+            notify_date()
+
+        sub.refresh_from_db()
+        assert sub.next_trigger_datetime == make_aware(datetime(2024, 9, 17, 13))
+        assert Notification.objects.filter(recipient=user1).count() == 1
+
+    @pytest.mark.parametrize(
+        "interval",
+        [timedelta(days=-1), timedelta(minutes=30), timedelta(days=4000)],
+    )
+    def test_notify_date__stored_interval_out_of_limits(self, user1, user2, interval):
+        post = factory_post(author=user1)
+        due_at = timezone.now() - timedelta(days=1)
+        subscriptions = [
+            create_subscription_specific_time(
+                user=user,
+                post=post,
+                next_trigger_datetime=due_at,
+                recurrence_interval=recurrence_interval,
+            )
+            for user, recurrence_interval in ((user1, interval), (user2, None))
+        ]
+
+        # The second run must not send either of them again
+        notify_date()
+        notify_date()
+
+        for subscription in subscriptions:
+            subscription.refresh_from_db()
+            assert subscription.next_trigger_datetime == due_at
+        assert Notification.objects.filter(recipient=user1).count() == 1
+        assert Notification.objects.filter(recipient=user2).count() == 1
+
+    def test_notify_date__one_reminder_fails(self, user1, user2):
+        post = factory_post(author=user1)
+        failing, working = (
+            create_subscription_specific_time(
+                user=user,
+                post=post,
+                next_trigger_datetime=timezone.now() - timedelta(minutes=1),
+            )
+            for user in (user1, user2)
+        )
+        save = PostSubscription.save
+
+        def save_or_fail(self, *args, **kwargs):
+            if self.pk == failing.pk:
+                raise ValueError("Broken reminder")
+            save(self, *args, **kwargs)
+
+        # Fails after its notification was created
+        with patch.object(PostSubscription, "save", save_or_fail):
+            notify_date()
+
+        assert not Notification.objects.filter(recipient=user1).exists()
+        assert Notification.objects.filter(recipient=user2).count() == 1
+
+        # It's still due, so the next run sends it
+        notify_date()
+
+        assert Notification.objects.filter(recipient=user1).count() == 1
+        assert Notification.objects.filter(recipient=user2).count() == 1
 
 
 class TestGetUsersWithActiveForecasts:

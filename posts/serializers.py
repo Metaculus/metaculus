@@ -753,6 +753,15 @@ class SubscriptionSpecificTimeSerializer(serializers.ModelSerializer):
         if not value:
             return
 
+        if not (
+            PostSubscription.MIN_RECURRENCE_INTERVAL
+            <= value
+            <= PostSubscription.MAX_RECURRENCE_INTERVAL
+        ):
+            raise ValidationError(
+                "Recurrence interval must be between 1 hour and 3660 days"
+            )
+
         return value
 
 

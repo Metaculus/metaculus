@@ -1,7 +1,9 @@
+import logging
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from django.contrib.postgres.aggregates import ArrayAgg
+from django.db import transaction
 from django.db.models import Q, F, OuterRef, Case, When, Value, IntegerField
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -34,6 +36,8 @@ from utils.the_math.measures import (
     prediction_difference_for_sorting,
     get_difference_display,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _get_question_data_for_cp_change_notification(
@@ -407,6 +411,31 @@ def notify_post_status_change(
         subscription.save()
 
 
+def _notify_specific_time(subscription: PostSubscription):
+    NotificationPostSpecificTime.schedule(
+        subscription.user,
+        NotificationPostSpecificTime.ParamsType(
+            post=NotificationPostParams.from_post(subscription.post)
+        ),
+    )
+
+    interval = subscription.recurrence_interval
+
+    # Rows saved before the limits existed may be outside them. Those don't repeat
+    if interval and (
+        PostSubscription.MIN_RECURRENCE_INTERVAL
+        <= interval
+        <= PostSubscription.MAX_RECURRENCE_INTERVAL
+    ):
+        # This protects us from cases when we missed notifications job run for 2+ iterations
+        # So this job won't send any duplicate reminders
+        missed = (timezone.now() - subscription.next_trigger_datetime) // interval
+        subscription.next_trigger_datetime += (missed + 1) * interval
+
+    subscription.update_last_sent_at()
+    subscription.save()
+
+
 def notify_date():
     """
     Custom on date notification
@@ -430,21 +459,12 @@ def notify_date():
     )
 
     for subscription in subscriptions:
-        NotificationPostSpecificTime.schedule(
-            subscription.user,
-            NotificationPostSpecificTime.ParamsType(
-                post=NotificationPostParams.from_post(subscription.post)
-            ),
-        )
-
-        if subscription.recurrence_interval:
-            # This protects us from cases when we missed notifications job run for 2+ iterations
-            # So this job won't send any duplicate reminders
-            while subscription.next_trigger_datetime <= timezone.now():
-                subscription.next_trigger_datetime += subscription.recurrence_interval
-
-        subscription.update_last_sent_at()
-        subscription.save()
+        try:
+            # Otherwise a reminder that fails halfway is sent again on every run
+            with transaction.atomic():
+                _notify_specific_time(subscription)
+        except Exception:
+            logger.exception(f"Failed to send reminder {subscription.id}")
 
 
 #

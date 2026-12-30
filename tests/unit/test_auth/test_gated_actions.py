@@ -184,6 +184,20 @@ class TestPostSubscribeAction:
                 }
             )
 
+    def test_validate_recurrence_interval(self):
+        subscription = {
+            "type": "specific_time",
+            "next_trigger_datetime": "2024-10-13T00:00:00Z",
+            "recurrence_interval": "00:30:00",
+        }
+        with pytest.raises(ValidationError):
+            validate_gated_action(
+                {
+                    "type": "post_subscribe",
+                    "payload": {"post": 1, "subscriptions": [subscription]},
+                }
+            )
+
     def test_apply_creates_subscriptions(self, user1, user2, public_post):
         set_pending_action(
             user2.id,
