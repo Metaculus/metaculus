@@ -118,6 +118,8 @@ export type ContinuousAreaType =
 
 export type ContinuousAreaHoverState = {
   x: number;
+  // x is then the nearest bound and yData the probability mass beyond it
+  isOutOfBounds?: boolean;
   yData: Record<ContinuousAreaType, number | null>;
 };
 

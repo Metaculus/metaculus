@@ -1,5 +1,5 @@
 "use client";
-import { isNil, merge } from "lodash";
+import { clamp, isNil, merge } from "lodash";
 import React, { FC, useEffect, useMemo, useRef } from "react";
 import {
   Tuple,
@@ -34,9 +34,19 @@ import {
 import { generateScale } from "@/utils/charts/axis";
 import { getClosestYValue, interpolateYValue } from "@/utils/charts/helpers";
 import { FEED_CHART_TARGET_POINTS, lttb } from "@/utils/charts/lttb";
+import {
+  addOobGutters,
+  findQuartileOobBar,
+  getOobBars,
+  getOobSide,
+  OOB_BAR_CENTER,
+  OobBar,
+} from "@/utils/charts/oob_bars";
 import { getResolutionPoint } from "@/utils/charts/resolution";
 import { isForecastActive } from "@/utils/forecasts/helpers";
 import { cdfToPmf, computeQuartilesFromCDF } from "@/utils/math";
+
+import OobBars from "./primitives/oob_bars";
 
 type ContinuousAreaColor = "orange" | "green" | "gray" | "purple";
 const CHART_COLOR_MAP: Record<ContinuousAreaType, ContinuousAreaColor> = {
@@ -155,10 +165,12 @@ const MinifiedContinuousAreaChart: FC<Props> = ({
   }>(() => {
     if (question.type !== QuestionType.Discrete) {
       const maxValue = Math.max(
-        ...data.map((x) => x.pmf.slice(1, x.pmf.length - 1)).flat()
+        ...charts.map((chart) =>
+          chart.type === "user_components" ? 0 : chart.maxY
+        )
       );
       return {
-        xDomain: [0, 1],
+        xDomain: addOobGutters([0, 1], question),
         yDomain: [0, 1.2 * (maxValue <= 0 ? 1 : maxValue)],
       };
     }
@@ -180,7 +192,7 @@ const MinifiedContinuousAreaChart: FC<Props> = ({
       xDomain: xDomain,
       yDomain: [0, Math.min(1, 1.2 * (maxValue <= 0 ? 1 : maxValue))],
     };
-  }, [data, question.type, charts]);
+  }, [data, question, charts]);
 
   const xScale = useMemo(
     () =>
@@ -188,14 +200,14 @@ const MinifiedContinuousAreaChart: FC<Props> = ({
         displayType: question.type,
         axisLength: chartWidth,
         direction: ScaleDirection.Horizontal,
-        domain: xDomain,
+        domain: discrete ? xDomain : [0, 1],
         shortLabels,
         adjustLabels: true,
         question: question,
         forceTickCount,
         alwaysShowTicks: true,
       }),
-    [chartWidth, question, xDomain, shortLabels, forceTickCount]
+    [chartWidth, question, discrete, xDomain, shortLabels, forceTickCount]
   );
   const yScale = useMemo(
     () =>
@@ -264,6 +276,61 @@ const MinifiedContinuousAreaChart: FC<Props> = ({
     return baseMinimalPadding;
   }, [hideCP, hideLabels, minMaxLabelsOnly, question.resolution]);
 
+  const getFillColor = (chart: NumericPredictionGraph) => {
+    if (colorOverride) return colorOverride;
+    if (extraTheme?.area?.style?.data?.fill) {
+      return extraTheme.area.style.data.fill;
+    }
+    switch (chart.color) {
+      case "orange":
+        return getThemeColor(
+          METAC_COLORS.orange[chart.type === "user" ? "500" : "400"]
+        );
+      case "green":
+        return getThemeColor(METAC_COLORS.olive["500"]);
+      case "gray":
+        return getThemeColor(METAC_COLORS.gray["500"]);
+      case "purple":
+        return getThemeColor(METAC_COLORS.purple["500"]);
+      default:
+        return undefined;
+    }
+  };
+
+  const getBorderColor = (chart: NumericPredictionGraph) => {
+    if (colorOverride) return colorOverride;
+    switch (chart.color) {
+      case "orange":
+        return getThemeColor(METAC_COLORS.orange["600"]);
+      case "green":
+        return getThemeColor(METAC_COLORS.olive["700"]);
+      case "gray":
+        return getThemeColor(METAC_COLORS.gray["600"]);
+      case "purple":
+        return getThemeColor(METAC_COLORS.purple["700"]);
+      default:
+        return getThemeColor(METAC_COLORS.olive["700"]);
+    }
+  };
+
+  const oobBarsSeries = charts
+    .filter((chart) => chart.type !== "user_components")
+    .map((chart) => ({
+      bars: chart.oobBars,
+      fill: getFillColor(chart) as string | undefined,
+      fillOpacity: chart.type === "user_previous" ? 0.1 : 0.3,
+      stroke: getBorderColor(chart),
+      strokeWidth: 1,
+    }));
+
+  const resolutionX = (() => {
+    if (!resolutionPoint) return null;
+    const x = Number(resolutionPoint.y);
+    const oobSide = discrete ? null : getOobSide(x);
+    if (!oobSide) return x;
+    return clamp(OOB_BAR_CENTER[oobSide], xDomain[0], xDomain[1]);
+  })();
+
   return (
     <div ref={chartContainerRef} className="h-full w-full" style={{ height }}>
       {!!chartWidth && (
@@ -315,28 +382,7 @@ const MinifiedContinuousAreaChart: FC<Props> = ({
                     y0={yDomain[0]}
                     style={{
                       data: {
-                        fill: (() => {
-                          if (colorOverride) return colorOverride;
-                          if (extraTheme?.area?.style?.data?.fill) {
-                            return extraTheme.area.style.data.fill;
-                          }
-                          switch (chart.color) {
-                            case "orange":
-                              return getThemeColor(
-                                METAC_COLORS.orange[
-                                  chart.type === "user" ? "500" : "400"
-                                ]
-                              );
-                            case "green":
-                              return getThemeColor(METAC_COLORS.olive["500"]);
-                            case "gray":
-                              return getThemeColor(METAC_COLORS.gray["500"]);
-                            case "purple":
-                              return getThemeColor(METAC_COLORS.purple["500"]);
-                            default:
-                              return undefined;
-                          }
-                        })(),
+                        fill: getFillColor(chart),
                         opacity: chart.type === "user_previous" ? 0.1 : 0.3,
                       },
                     }}
@@ -389,27 +435,22 @@ const MinifiedContinuousAreaChart: FC<Props> = ({
                 interpolation={discrete ? "step" : undefined}
                 style={{
                   data: {
-                    stroke: (() => {
-                      if (colorOverride) return colorOverride;
-                      switch (chart.color) {
-                        case "orange":
-                          return getThemeColor(METAC_COLORS.orange["600"]);
-                        case "green":
-                          return getThemeColor(METAC_COLORS.olive["700"]);
-                        case "gray":
-                          return getThemeColor(METAC_COLORS.gray["600"]);
-                        case "purple":
-                          return getThemeColor(METAC_COLORS.purple["700"]);
-                        default:
-                          return getThemeColor(METAC_COLORS.olive["700"]);
-                      }
-                    })(),
+                    stroke: getBorderColor(chart),
                     strokeWidth: 1,
                     fill: "none",
                   },
                 }}
               />
             ))}
+
+          {oobBarsSeries.some(({ bars }) => bars.length > 0) && (
+            <VictoryScatter
+              data={[{ x: 0, y: 0 }]}
+              dataComponent={
+                <OobBars series={oobBarsSeries} chartWidth={chartWidth} />
+              }
+            />
+          )}
 
           <VictoryAxis
             tickValues={xScale.ticks}
@@ -521,11 +562,11 @@ const MinifiedContinuousAreaChart: FC<Props> = ({
           )}
 
           {/* Resolution point */}
-          {resolutionPoint && (
+          {resolutionX !== null && (
             <VictoryScatter
               data={[
                 {
-                  x: resolutionPoint.y,
+                  x: resolutionX,
                   y: yDomain[0], // Use bottom of domain
                   symbol: "diamond",
                   size: 3.5, // Much larger for visibility
@@ -552,6 +593,8 @@ type NumericPredictionGraph = {
   color: ContinuousAreaColor;
   type: ContinuousAreaType;
   graphType: ContinuousAreaGraphType;
+  oobBars: OobBar[];
+  maxY: number;
 };
 
 function generateNumericAreaGraph(data: {
@@ -562,6 +605,11 @@ function generateNumericAreaGraph(data: {
   question: Question | GraphingQuestionProps;
 }): NumericPredictionGraph {
   const { pmf, cdf, graphType, type, question } = data;
+  const oobBars = graphType === "pmf" ? getOobBars(pmf, question) : [];
+  const maxY = Math.max(
+    ...pmf.slice(1, -1),
+    ...oobBars.map((bar) => bar.height)
+  );
 
   const graph: Line = [];
   if (question.type === QuestionType.Discrete) {
@@ -624,26 +672,22 @@ function generateNumericAreaGraph(data: {
       color: CHART_COLOR_MAP[type],
       type,
       graphType,
+      oobBars,
+      maxY,
     };
   }
 
   const verticalLines: Line = [];
   const quantiles = computeQuartilesFromCDF(cdf);
   if (question.type !== QuestionType.Discrete) {
-    verticalLines.push(
-      {
-        x: quantiles.lower25,
-        y: interpolateYValue(quantiles.lower25, graph),
-      },
-      {
-        x: quantiles.median,
-        y: interpolateYValue(quantiles.median, graph),
-      },
-      {
-        x: quantiles.upper75,
-        y: interpolateYValue(quantiles.upper75, graph),
-      }
-    );
+    for (const x of [quantiles.lower25, quantiles.median, quantiles.upper75]) {
+      const oobBar = findQuartileOobBar(x, oobBars);
+      verticalLines.push(
+        oobBar
+          ? { x: OOB_BAR_CENTER[oobBar.side], y: oobBar.height }
+          : { x, y: interpolateYValue(x, graph) }
+      );
+    }
   } else {
     // Discrete case uses a bar chart, so has to snap to y values
     verticalLines.push(
@@ -668,6 +712,8 @@ function generateNumericAreaGraph(data: {
     color: CHART_COLOR_MAP[type],
     type,
     graphType,
+    oobBars,
+    maxY,
   };
 }
 

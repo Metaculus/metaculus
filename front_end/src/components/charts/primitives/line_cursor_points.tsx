@@ -9,6 +9,7 @@ import {
   getClosestYValue,
   interpolateYValue,
 } from "@/utils/charts/helpers";
+import { getOobSide, OobBar } from "@/utils/charts/oob_bars";
 
 const SIZE = 4;
 
@@ -18,6 +19,7 @@ type Props<T> = {
     line: Line;
     color: string;
     graphType: "pmf" | "cdf";
+    oobBars?: OobBar[];
   }>;
   chartWidth: number;
   chartHeight: number;
@@ -51,27 +53,46 @@ const LineCursorPoints = <T extends string>({
   if (suppress || isNil(datum?.x) || isNil(datum?.y) || isNil(x)) {
     return null;
   }
+  const availableWidth = chartWidth - paddingLeft - paddingRight;
+  const availableHeight = chartHeight - paddingBottom - paddingTop;
+  const scaleX = (value: number) =>
+    ((value - xDomain[0]) / (xDomain[1] - xDomain[0])) * availableWidth +
+    paddingLeft;
+  const oobSide = discrete ? null : getOobSide(datum.x);
+
   return (
     <>
-      {chartData.map(({ line, color }, index) => {
+      {chartData.map(({ line, color, graphType, oobBars }, index) => {
+        if (oobSide && graphType === "pmf") {
+          const bar = oobBars?.find((bar) => bar.side === oobSide);
+          if (!bar) return null;
+          const barHeight = (bar.height / yDomain[1]) * availableHeight;
+          return (
+            <rect
+              key={index}
+              x={scaleX(bar.x0)}
+              y={chartHeight - paddingBottom - barHeight}
+              width={scaleX(bar.x1) - scaleX(bar.x0)}
+              height={barHeight}
+              style={{
+                fill: color,
+                opacity: 0.3,
+              }}
+            />
+          );
+        }
+
         const yValue = discrete
           ? getClosestYValue(datum.x, line)
           : interpolateYValue(datum.x, line);
 
         // adjust the scaledY using the visible graph area
         // the graph is visually stretched from top due to padding, so we need to add the top padding after scaling
-        const scaledY =
-          ((yValue ?? 0) / yDomain[1]) *
-          (chartHeight - paddingBottom - paddingTop);
+        const scaledY = ((yValue ?? 0) / yDomain[1]) * availableHeight;
         // adjust the final position by adding paddingBottom to place it in the correct position
         const finalScaledY = chartHeight - scaledY - paddingBottom;
 
-        const availableWidth = chartWidth - paddingLeft - paddingRight;
-        const xValue = getClosestXValue(datum.x, line);
-        const scaledX =
-          ((xValue - xDomain[0]) / (xDomain[1] - xDomain[0])) * availableWidth +
-          paddingLeft -
-          barWidth / 2;
+        const scaledX = scaleX(getClosestXValue(datum.x, line)) - barWidth / 2;
 
         return discrete ? (
           <rect
@@ -88,7 +109,7 @@ const LineCursorPoints = <T extends string>({
         ) : (
           <Point
             key={index}
-            x={x}
+            x={oobSide ? scaleX(oobSide === "lower" ? 0 : 1) : x}
             y={finalScaledY}
             size={SIZE}
             style={{
