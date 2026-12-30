@@ -229,12 +229,19 @@ class BotUpdateProfileSerializer(UserUpdateProfileSerializer):
 def validate_username(value: str) -> str:
     # create_user NFKC-normalizes too, so check the name that will be stored
     value = User.normalize_username(value)
+
+    if "@" in value:
+        raise serializers.ValidationError(
+            "Usernames can't contain @. They are public, so don't use your email "
+            "address."
+        )
+
     value = serializers.RegexField(
-        r"^\w([\w.@+-]*\w)?$",
+        r"^\w([\w.+-]*\w)?$",
         error_messages={
             "invalid": (
                 "Enter a valid username. This value may contain only letters, "
-                "numbers, and @/./+/-/_ characters."
+                "numbers, and ./+/-/_ characters."
             )
         },
     ).run_validation(value)
@@ -279,6 +286,35 @@ class UserFilterSerializer(serializers.Serializer):
                 "At least one of 'search' or 'post_id' is required."
             )
         return attrs
+
+
+class UserLookupFilterSerializer(serializers.Serializer):
+    ids = serializers.ListField(
+        child=serializers.IntegerField(), required=False, max_length=100
+    )
+    usernames = serializers.ListField(
+        child=serializers.CharField(), required=False, max_length=100
+    )
+
+    def validate(self, attrs):
+        if len(attrs) != 1:
+            raise serializers.ValidationError("Provide either 'ids' or 'usernames'.")
+        return attrs
+
+
+class UserLookupSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "username",
+            "email",
+            "is_active",
+            "is_spam",
+            "is_bot",
+            "bot_owner_id",
+            "newsletter_optin",
+        )
 
 
 class PasswordChangeSerializer(serializers.Serializer):

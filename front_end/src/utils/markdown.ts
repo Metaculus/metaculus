@@ -4,6 +4,7 @@ import strip from "strip-markdown";
 
 import {
   IFRAME_EMBED_SOURCES,
+  METACULUS_EMBED_PATHS,
   METACULUS_EMBED_SOURCES,
 } from "@/constants/iframe_embeds";
 
@@ -142,7 +143,7 @@ function matchesEmbedSource(url: URL, source: string): boolean {
 
 /**
  * Whether user-authored Markdown may load this URL in an <iframe>: this site's
- * own pages and the documented list of embeddable sites.
+ * embed pages and the documented list of embeddable sites.
  */
 export function isAllowedIframeSrc(src: string): boolean {
   let url: URL;
@@ -153,7 +154,7 @@ export function isAllowedIframeSrc(src: string): boolean {
   }
 
   if (url.origin === window.location.origin) {
-    return true;
+    return METACULUS_EMBED_PATHS.some((path) => url.pathname.startsWith(path));
   }
 
   return (
@@ -164,22 +165,21 @@ export function isAllowedIframeSrc(src: string): boolean {
   );
 }
 
-// Anything else (fixed, absolute, sticky, or a var() resolved later) can lift
-// the element out of the content and over the page's own interface.
-const IN_FLOW_POSITIONS: ReadonlySet<string> = new Set([
-  "",
-  "static",
-  "relative",
-]);
+// What this site's embed code (embed_modal.tsx) and existing posts use
+const FRAME_STYLE_PROPERTY_REGEX =
+  /^(?:(?:min-|max-)?(?:width|height)|border(?:-[a-z-]+)?|overflow(?:-[xy])?)$/;
 
-export function isSafeInlineStyle(style: string): boolean {
+export function isSafeFrameStyle(style: string): boolean {
   const probe = document.createElement("span");
   probe.setAttribute("style", style);
 
-  return IN_FLOW_POSITIONS.has(
-    probe.style.getPropertyValue("position").trim().toLowerCase()
+  return Array.from(probe.style).every((property) =>
+    FRAME_STYLE_PROPERTY_REGEX.test(property)
   );
 }
+
+// Our own wrapper around tweet previews, which passes through the same filter
+export const TWEETS_WRAPPER_CLASS = "tweets-wrapper";
 
 // Restrictions on user-authored HTML that DOMPurify's own attribute check does
 // not make. Not applied by sanitizeHtmlContent, which also cleans HTML written
@@ -193,8 +193,17 @@ function isAllowedByEmbedPolicy(
     return isAllowedIframeSrc(value);
   }
 
+  // Embeds don't use it
+  if (tag === "iframe" && name === "name") {
+    return false;
+  }
+
   if (name === "style") {
-    return isSafeInlineStyle(value);
+    return tag === "iframe" && isSafeFrameStyle(value);
+  }
+
+  if (name === "class") {
+    return value === TWEETS_WRAPPER_CLASS;
   }
 
   return true;
@@ -224,15 +233,37 @@ export function isSafeHtmlAttribute(
   );
 }
 
+const FORM_TAGS = ["form", "input", "button", "select", "textarea"];
+
+let contentPurifier: ReturnType<typeof DOMPurify> | null = null;
+
+function getContentPurifier() {
+  // Separate instance: hooks apply to every call on the instance they're added to
+  if (!contentPurifier) {
+    contentPurifier = DOMPurify(window);
+    // Set on the parsed node, so DOMPurify's output is never edited
+    contentPurifier.addHook("afterSanitizeAttributes", (node) => {
+      if (
+        node.nodeName.toLowerCase() === "a" &&
+        node.getAttribute("target")?.toLowerCase() === "_blank" &&
+        !node.hasAttribute("rel")
+      ) {
+        node.setAttribute("rel", "noopener noreferrer");
+      }
+    });
+  }
+  return contentPurifier;
+}
+
 export function sanitizeHtmlContent(
   content: string,
-  options?: { allowStyleTag?: boolean }
+  options?: { allowStyleTag?: boolean; allowFormTags?: boolean }
 ): string {
   // DOMPurify doesn't allow self-closing tags for mXSS protection
   // Our DB includes a bunch of self-closing tags for iframes, so pre-process text to expected HTML format
-  const iframeRegex = /<iframe\s+([^>]*?)\s*\/>/gs;
+  const iframeRegex = /<iframe\s((?:(?!<iframe\s)[^>])*)\/>/g;
   const processedContent = content.replace(iframeRegex, (match, attributes) => {
-    return `<iframe ${attributes}></iframe>`;
+    return `<iframe ${attributes.trim()}></iframe>`;
   });
 
   const addTags = ["iframe"];
@@ -240,23 +271,12 @@ export function sanitizeHtmlContent(
     addTags.push("style");
   }
 
-  const purified = DOMPurify.sanitize(processedContent, {
+  return getContentPurifier().sanitize(processedContent, {
     ADD_TAGS: addTags,
     // FORCE_BODY prevents DOMPurify from stripping <style> tags at the beginning of HTML
     FORCE_BODY: options?.allowStyleTag,
     ADD_ATTR: SANITIZE_ADD_ATTR,
+    FORBID_TAGS: options?.allowFormTags ? [] : FORM_TAGS,
+    FORBID_ATTR: ["form", "formaction"],
   });
-
-  // Prevent tabnabbing: add rel="noopener noreferrer" to target="_blank" links
-  const withSafeLinks = purified.replace(
-    /<a\s+([^>]*target="_blank"[^>]*)>/gi,
-    (match, attrs) => {
-      if (/rel=/.test(attrs)) {
-        return match;
-      }
-      return `<a ${attrs} rel="noopener noreferrer">`;
-    }
-  );
-
-  return withSafeLinks;
 }

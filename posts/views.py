@@ -50,7 +50,7 @@ from posts.services.notes import update_private_note, get_private_notes_feed
 from posts.services.onboarding import get_onboarding_feed
 from posts.services.spam_detection import check_and_handle_post_spam
 from posts.services.subscriptions import update_post_subscriptions
-from posts.utils import check_can_edit_post, get_post_slug
+from posts.utils import check_can_delete_post, check_can_edit_post, get_post_slug
 from projects.models import Project
 from projects.permissions import ObjectPermission
 from projects.services.common import get_project_permission_for_user
@@ -450,10 +450,7 @@ def post_send_back_to_review_api_view(request, pk):
 @api_view(["DELETE"])
 def post_delete_api_view(request, pk):
     post = get_object_or_404(Post, pk=pk)
-
-    # Check permissions
-    permission = get_post_permission_for_user(post, user=request.user)
-    ObjectPermission.can_delete(permission, raise_exception=True)
+    check_can_delete_post(post, request.user)
 
     soft_delete_post(post)
 

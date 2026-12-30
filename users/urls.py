@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("users/", views.users_list_api_view, name="users-list"),
+    path("admin/users/", views.admin_users_lookup_api_view, name="admin-users-lookup"),
     path("users/me/", views.current_user_api_view, name="user-me"),
     path("users/<int:pk>/", views.user_profile_api_view, name="user-profile"),
     path(

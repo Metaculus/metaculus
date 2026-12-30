@@ -1,16 +1,20 @@
 import logging
 
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.db.models.functions import Upper
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 from authentication.auth import SessionJWTAuthentication
 from authentication.models import ApiKey
@@ -26,6 +30,8 @@ from users.serializers import (
     PasswordChangeSerializer,
     UserCampaignRegistrationSerializer,
     UserFilterSerializer,
+    UserLookupFilterSerializer,
+    UserLookupSerializer,
     UserPrivateDataAccessSerializer,
     UserPrivateSerializer,
     UserPublicSerializer,
@@ -46,6 +52,7 @@ from users.services.email_change import (
     confirm_email_change,
     request_email_change,
 )
+from utils.permissions import IsSuperUser
 from utils.tasks import email_user_their_data_task
 
 from .services.bots_management import create_bot, get_user_bots
@@ -131,6 +138,39 @@ def users_list_api_view(request):
     users = get_users(**filters_serializer.validated_data, user=request.user)[:20]
 
     return Response(UserPublicSerializer(users, many=True).data)
+
+
+class UserLookupThrottle(UserRateThrottle):
+    scope = "user_lookup"
+    rate = "20/day"
+
+
+@api_view(["GET"])
+@permission_classes([IsSuperUser])
+@throttle_classes([UserLookupThrottle])
+def admin_users_lookup_api_view(request: Request):
+    filters_serializer = UserLookupFilterSerializer(data=request.query_params)
+    filters_serializer.is_valid(raise_exception=True)
+    filters = filters_serializer.validated_data
+
+    if "ids" in filters:
+        qs = User.objects.filter(id__in=filters["ids"])
+    else:
+        # Matches `upper_username_idx`
+        qs = User.objects.annotate(username_upper=Upper("username")).filter(
+            username_upper__in=[x.upper() for x in filters["usernames"]]
+        )
+
+    users = list(qs.order_by("id"))
+
+    LogEntry.objects.create(
+        user=request.user,
+        action_flag=CHANGE,
+        object_repr="User lookup",
+        change_message=f"Looked up users via API: {[u.id for u in users]}",
+    )
+
+    return Response(UserLookupSerializer(users, many=True).data)
 
 
 @api_view(["POST"])

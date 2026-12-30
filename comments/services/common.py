@@ -30,7 +30,10 @@ from comments.models import (
     KeyFactor,
     KeyFactorVote,
 )
-from comments.services.key_factors.common import create_key_factors
+from comments.services.key_factors.common import (
+    create_key_factors,
+    lock_key_factor_author,
+)
 from comments.services.spam_detection import check_and_handle_comment_spam
 from comments.services.text_archive import ORIGINAL_TEXT
 from posts.models import Post, PostUserSnapshot
@@ -267,6 +270,9 @@ def perform_create_comment(
     )
 
     with transaction.atomic():
+        if key_factors:
+            lock_key_factor_author(user)
+
         new_comment = create_comment(
             user=user,
             on_post=on_post,

@@ -1,3 +1,5 @@
+import { TWEETS_WRAPPER_CLASS } from "@/utils/markdown";
+
 const TWITTER_REGEX =
   /https?:\/\/(?:twitter|vxtwitter|x)\.com\/(?:#!\/)?\w+\/status(?:es)?\/(\d+)/g;
 
@@ -19,6 +21,6 @@ export const transformTwitterLinks = (markdown: string): string => {
   const tweetComponents = Array.from(uniqueTweetIds)
     .map((id) => `<Tweet id="${id}" />`)
     .join("\n");
-  const tweetsWrapper = `<div class="tweets-wrapper">${tweetComponents}</div>`;
+  const tweetsWrapper = `<div class="${TWEETS_WRAPPER_CLASS}">${tweetComponents}</div>`;
   return `${markdown}\n\n${tweetsWrapper}`;
 };

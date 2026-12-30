@@ -102,6 +102,13 @@ def test_validate_username_rejects_reserved_names(username: str) -> None:
         validate_username(username)
 
 
+# The last one is a full-width @, which NFKC-normalizes to a plain one
+@pytest.mark.parametrize("username", ["jane@example.com", "jane@home", "jane＠home"])
+def test_validate_username_rejects_at_signs(username: str) -> None:
+    with pytest.raises(ValidationError, match="Usernames can't contain @"):
+        validate_username(username)
+
+
 @pytest.mark.parametrize(
     "username", ["metacognition_bot", "RadiantSun", "badminton", "SuperPredictor"]
 )
