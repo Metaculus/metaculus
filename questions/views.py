@@ -35,6 +35,7 @@ from questions.services.forecasts import (
     create_forecast_bulk,
     get_aggregated_forecasts_for_questions,
     get_projects_without_forecasts,
+    lock_user_forecasts,
     validate_and_create_forecasts,
     withdraw_forecast_bulk,
 )
@@ -245,8 +246,10 @@ def create_binary_forecast_oldapi_view(request, pk: int):
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
-    if (question.scheduled_close_time < now) or (
-        question.actual_close_time and question.actual_close_time < now
+    if (
+        question.resolution
+        or question.scheduled_close_time < now
+        or (question.actual_close_time and question.actual_close_time < now)
     ):
         return Response(
             {"error": f"Question {question.id} is already closed to forecasting !"},
@@ -300,9 +303,17 @@ def legacy_question_api_view(request, pk: int):
     )
 
 
+# Applies to forecasts and comments separately
+MAX_BULK_ITEMS = 50
+
+
 class BulkForecastAndCommentSerializer(serializers.Serializer):
-    forecasts = ForecastWriteSerializer(many=True, required=False, default=list)
-    comments = CommentWriteSerializer(many=True, required=False, default=list)
+    forecasts = ForecastWriteSerializer(
+        many=True, required=False, default=list, max_length=MAX_BULK_ITEMS
+    )
+    comments = CommentWriteSerializer(
+        many=True, required=False, default=list, max_length=MAX_BULK_ITEMS
+    )
 
 
 @api_view(["POST"])
@@ -359,8 +370,10 @@ def bulk_forecast_and_comment_api_view(request):
             or not question.scheduled_close_time
         ):
             errors.append(f"Question {question.id} is not open for forecasting yet.")
-        elif (question.scheduled_close_time < now) or (
-            question.actual_close_time and question.actual_close_time < now
+        elif (
+            question.resolution
+            or question.scheduled_close_time < now
+            or (question.actual_close_time and question.actual_close_time < now)
         ):
             errors.append(f"Question {question.id} is already closed to forecasting.")
 
@@ -402,6 +415,9 @@ def bulk_forecast_and_comment_api_view(request):
     )
 
     with transaction.atomic():
+        # Requests with only comments take it too, as they update the user's post
+        # snapshots
+        lock_user_forecasts(user)
         create_forecast_bulk(
             user=user,
             forecasts=forecasts_data,

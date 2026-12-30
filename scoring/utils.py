@@ -476,7 +476,7 @@ def assign_exclusions_(
         )
 
     candidates: QuerySet[User] = User.objects.filter(
-        id__in=[x.user_id for x in entries if x.user_id], is_active=True
+        id__in=[x.user_id for x in entries if x.user_id]
     ).only("id", "is_bot", "is_primary_bot")
 
     exclusion_statuses: dict[None | int, ExclusionStatuses] = defaultdict(
@@ -499,8 +499,10 @@ def assign_exclusions_(
             exclusion_statuses[bot.id],
             leaderboard.bot_exclusion_status,
         )
-    # all non-primary bots are unconditionally excluded
-    for user in candidates.filter(is_bot=True, is_primary_bot=False):
+    # all non-primary bots and spam accounts are unconditionally excluded
+    for user in candidates.filter(
+        Q(is_bot=True, is_primary_bot=False) | Q(is_spam=True)
+    ):
         exclusion_statuses[user.id] = ExclusionStatuses.EXCLUDE
 
     for entry in entries:

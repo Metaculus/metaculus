@@ -55,7 +55,18 @@ def test_check_can_edit_post():
 
     assert check_can_edit_post(post_approved, user_admin)
 
-    # Case #2: Pending post
+    # Case #3: Approved post without an open time
+    post_without_open_time = factory_post(
+        author=user_owner,
+        default_project=project,
+        curation_status=Post.CurationStatus.APPROVED,
+        open_time=None,
+    )
+
+    with pytest.raises(PermissionDenied):
+        check_can_edit_post(post_without_open_time, user_curator)
+
+    # Case #4: Pending post
     post_pending = factory_post(
         author=user_owner,
         default_project=project,

@@ -758,18 +758,72 @@ def test_include_cp_scores_false(
     assert _count_queries(ctx, "scoring_archivedscore") == 0
 
 
-def test_delete_post(user1_client, user1, user2_client):
-    post = factory_post(author=user1)
-    url = f"/api/posts/{post.pk}/delete/"
+class TestPostDelete:
+    @pytest.fixture
+    def delete_as(self, create_client_for_user):
+        def f(role: ObjectPermission, **kwargs) -> int:
+            user = factory_user()
+            post = factory_post(
+                author=user if role == ObjectPermission.CREATOR else factory_user(),
+                default_project=factory_project(
+                    type=Project.ProjectTypes.TOURNAMENT,
+                    default_permission=ObjectPermission.FORECASTER,
+                    override_permissions=(
+                        {user.id: role}
+                        if role in (ObjectPermission.CURATOR, ObjectPermission.ADMIN)
+                        else {}
+                    ),
+                ),
+                **kwargs,
+            )
 
-    # Try to delete by user who does not have access
-    response = user2_client.delete(url)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+            response = create_client_for_user(user).delete(
+                f"/api/posts/{post.pk}/delete/"
+            )
 
-    response = user1_client.delete(url)
+            is_deleted = response.status_code == status.HTTP_204_NO_CONTENT
+            post.refresh_from_db()
+            assert is_deleted == (post.curation_status == Post.CurationStatus.DELETED)
+            return response.status_code
 
-    assert response.status_code == status.HTTP_204_NO_CONTENT
-    assert Post.objects.get(pk=post.pk).curation_status == Post.CurationStatus.DELETED
+        return f
+
+    @pytest.mark.parametrize(
+        "role, expected",
+        [
+            (ObjectPermission.FORECASTER, 403),
+            (ObjectPermission.CREATOR, 204),
+            (ObjectPermission.CURATOR, 204),
+            (ObjectPermission.ADMIN, 204),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "curation_status",
+        [
+            Post.CurationStatus.DRAFT,
+            Post.CurationStatus.PENDING,
+            Post.CurationStatus.REJECTED,
+        ],
+    )
+    def test_not_approved(self, delete_as, curation_status, role, expected):
+        # Other users can't see a post that isn't approved, but get the same 403
+        assert delete_as(role, curation_status=curation_status) == expected
+
+    @pytest.mark.parametrize(
+        "role, upcoming, opened, no_open_time",
+        [
+            (ObjectPermission.FORECASTER, 403, 403, 403),
+            (ObjectPermission.CREATOR, 403, 403, 403),
+            (ObjectPermission.CURATOR, 204, 403, 403),
+            (ObjectPermission.ADMIN, 204, 204, 204),
+        ],
+    )
+    def test_approved(self, delete_as, role, upcoming, opened, no_open_time):
+        now = timezone.now()
+
+        assert delete_as(role, open_time=now + timedelta(days=1)) == upcoming
+        assert delete_as(role, open_time=now - timedelta(days=1)) == opened
+        assert delete_as(role, open_time=None) == no_open_time
 
 
 def test_post_view_event_api_view(user1, user1_client):

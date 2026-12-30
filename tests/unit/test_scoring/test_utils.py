@@ -185,6 +185,66 @@ class TestScoringUtilsHelpers:
             assert entry.exclusion_status == expectation["exclusion_status"]
             assert entry.rank == expectation["rank"]
 
+    @pytest.mark.parametrize(
+        "user_props, human_status, bot_status, expected",
+        [
+            (
+                {"is_bot": True, "is_primary_bot": True},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE_AND_SHOW,
+                ExclusionStatuses.EXCLUDE_AND_SHOW,
+            ),
+            (
+                {"is_bot": True, "is_primary_bot": False},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+            ),
+            (
+                {"is_bot": False},
+                ExclusionStatuses.EXCLUDE,
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+            ),
+            # Someone who left keeps their rank
+            (
+                {"is_bot": False},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+                ExclusionStatuses.INCLUDE,
+            ),
+            (
+                {"is_bot": False, "is_spam": True},
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.INCLUDE,
+                ExclusionStatuses.EXCLUDE,
+            ),
+        ],
+        ids=[
+            "bot, bots excluded",
+            "non-primary bot",
+            "human, humans excluded",
+            "human",
+            "spam",
+        ],
+    )
+    def test_assign_exclusions__deactivated_user(
+        self, user_props, human_status, bot_status, expected
+    ):
+        leaderboard = Leaderboard.objects.create(
+            project=factory_project(type=Project.ProjectTypes.TOURNAMENT),
+            score_type=LeaderboardScoreTypes.PEER_TOURNAMENT,
+            human_exclusion_status=human_status,
+            bot_exclusion_status=bot_status,
+        )
+        entry = LeaderboardEntry(
+            user=factory_user(is_active=False, **user_props), score=1
+        )
+
+        assign_exclusions_([entry], leaderboard)
+
+        assert entry.exclusion_status == expected
+
 
 class TestAssignConfidenceIntervals:
     @staticmethod

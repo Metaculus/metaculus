@@ -420,7 +420,7 @@ def hello_world():
           {IFRAME_EMBED_SOURCES.map((source) => (
             <li key={source}>{source}</li>
           ))}
-          <li>metaculus.com</li>
+          <li>www.metaculus.com/questions/embed/</li>
         </ul>
         <p>
           Por exemplo, você pode incorporar uma pergunta do Metaculus via

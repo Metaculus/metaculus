@@ -212,8 +212,11 @@ export const getPostEditLink = (post: Post) => {
   return `/questions/create/${edit_type}?post_id=${post.id}`;
 };
 
+// Paths outside the frontend. Django serves the named ones (app_nginx.template).
+const UNSAFE_REDIRECT_PATH_REGEX = /^\/(?:\/|(?:api2?|admin)(?:\/|$))/;
+
 /**
- * Ensures a safe, normalized relative redirect path.
+ * Ensures a safe, normalized relative redirect path. Throws if it isn't one.
  */
 export function ensureRelativeRedirect(input: string): string {
   if (!input) return "/";
@@ -240,5 +243,13 @@ export function ensureRelativeRedirect(input: string): string {
   }
 
   // Normalize slashes
-  return "/" + url;
+  const path = "/" + url;
+
+  // Check the normalized and decoded path
+  const { pathname } = new URL(path, "https://redirect.invalid");
+  if (UNSAFE_REDIRECT_PATH_REGEX.test(decodeURIComponent(pathname))) {
+    throw new Error("Unsafe redirect URL: this path is not allowed");
+  }
+
+  return path;
 }

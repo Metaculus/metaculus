@@ -63,7 +63,7 @@ export async function StateHead({ state, top, own, locale }: Props) {
 
   return (
     <header className="rounded-md bg-gray-0 px-5 py-6 dark:bg-gray-0-dark sm:px-9 sm:py-8">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
         <div className="flex min-w-0 flex-col justify-between gap-6">
           <div>
             <nav
@@ -106,7 +106,7 @@ export async function StateHead({ state, top, own, locale }: Props) {
                 ),
               })}
             </p>
-            <p className="m-0 mt-4 max-w-xl text-base leading-relaxed text-blue-700 dark:text-blue-700-dark sm:text-lg">
+            <p className="m-0 mt-4 max-w-xl text-base leading-relaxed text-blue-700 dark:text-blue-700-dark sm:text-lg lg:max-w-none">
               {state.intro ??
                 t.rich("laborHubStateIntro", {
                   state: state.name,
@@ -114,7 +114,7 @@ export async function StateHead({ state, top, own, locale }: Props) {
                   about,
                 })}
             </p>
-            <p className="m-0 mt-3 max-w-xl text-sm leading-relaxed text-blue-700 dark:text-blue-700-dark">
+            <p className="m-0 mt-3 max-w-xl text-sm leading-relaxed text-blue-700 dark:text-blue-700-dark lg:max-w-none">
               {t.rich("laborHubStateHowTo", {
                 about,
                 email: (chunks) => (
@@ -175,7 +175,7 @@ export async function StateHead({ state, top, own, locale }: Props) {
 
         {/* Equal rows that fill the column, so a two-line label doesn't
             leave its neighbours short. */}
-        <ul className="m-0 hidden min-w-0 list-none auto-rows-fr grid-cols-2 gap-3 p-0 sm:grid">
+        <ul className="m-0 hidden min-w-0 list-none auto-rows-fr grid-cols-2 gap-3 p-0 sm:grid lg:grid-cols-1">
           {top.map((forecast) => {
             const value = forecast.value;
             const isWeeks = forecast.unit === "weeks";
