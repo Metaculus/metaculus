@@ -24,7 +24,7 @@ def test_admin_users_lookup(
     assert [u["id"] for u in response.data] == [user2.id]
 
     assert user_admin_client.get(URL).status_code == 400
-    assert user_admin_client.get(URL, {"ids": list(range(21))}).status_code == 400
+    assert user_admin_client.get(URL, {"ids": list(range(101))}).status_code == 400
 
     for _ in range(16):
         assert user_admin_client.get(URL, {"ids": user2.id}).status_code == 200

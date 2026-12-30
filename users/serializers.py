@@ -283,10 +283,10 @@ class UserFilterSerializer(serializers.Serializer):
 
 class UserLookupFilterSerializer(serializers.Serializer):
     ids = serializers.ListField(
-        child=serializers.IntegerField(), required=False, max_length=20
+        child=serializers.IntegerField(), required=False, max_length=100
     )
     usernames = serializers.ListField(
-        child=serializers.CharField(), required=False, max_length=20
+        child=serializers.CharField(), required=False, max_length=100
     )
 
     def validate(self, attrs):
