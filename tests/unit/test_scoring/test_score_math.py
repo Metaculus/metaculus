@@ -468,6 +468,16 @@ class TestScoreMath:
                 {"base_forecasts": [F(s=3), F(s=3)]},
                 [S(c=0.7)],
             ),
+            (  # nobody to compare to after the last base forecast is withdrawn
+                [F(v=0.9, e=4), F(v=0.9, s=4)],
+                {"base_forecasts": [F(e=3), F(e=3)]},
+                [S(v=100 * 2 * np.log(0.9 / 0.5) * 0.3, c=0.3), S(c=0)],
+            ),
+            (  # nobody to compare to between base forecasts
+                [F(v=0.9)],
+                {"base_forecasts": [F(e=3), F(e=3), F(s=6), F(s=6)]},
+                [S(v=100 * 2 * np.log(0.9 / 0.5) * 0.7, c=0.7)],
+            ),
         ],
     )
     def test_evaluate_forecasts_peer_accuracy(self, forecasts, args, expected):

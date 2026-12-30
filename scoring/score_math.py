@@ -27,6 +27,7 @@ class AggregationEntry:
     pmf: np.ndarray | list[float]
     num_forecasters: int
     timestamp: float
+    end_timestamp: float = float("inf")
 
 
 @dataclass(frozen=True)
@@ -144,7 +145,10 @@ def get_geometric_means(
         timesteps.add(forecast.start_time.timestamp())
         if forecast.end_time:
             timesteps.add(forecast.end_time.timestamp())
-    for timestep in sorted(timesteps):
+    sorted_timesteps = sorted(timesteps)
+    for timestep, next_timestep in zip(
+        sorted_timesteps, sorted_timesteps[1:] + [float("inf")]
+    ):
         prediction_values = [
             (
                 [resolution_range.probability(f.get_pmf())]
@@ -156,12 +160,15 @@ def get_geometric_means(
             and (f.end_time is None or f.end_time.timestamp() > timestep)
         ]
         if not prediction_values:
-            continue  # TODO: doesn't account for going from 1 active forecast to 0
+            continue  # nobody is active: a gap between entries
         geometric_mean = gmean(prediction_values, axis=0)
         predictors = len(prediction_values)
         geometric_means.append(
             AggregationEntry(
-                geometric_mean, predictors if predictors > 1 else 0, timestep
+                geometric_mean,
+                predictors if predictors > 1 else 0,
+                timestep,
+                next_timestep,
             )
         )
     return geometric_means
@@ -284,12 +291,6 @@ def evaluate_forecasts_peer_accuracy(
     for gm in geometric_mean_forecasts:
         gm.timestamp = max(gm.timestamp, forecast_horizon_start)
     total_duration = forecast_horizon_end - forecast_horizon_start
-    interval_starts = [
-        gm.timestamp
-        for gm in geometric_mean_forecasts
-        if gm.timestamp < actual_close_time
-    ]
-    interval_ends = interval_starts[1:] + [actual_close_time]
     forecast_scores: list[ForecastScore] = []
     for forecast in forecasts:
         forecast_start = max(forecast.start_time.timestamp(), forecast_horizon_start)
@@ -307,13 +308,11 @@ def evaluate_forecasts_peer_accuracy(
         )
         forecast_score: float = 0.0
         forecast_coverage: float = 0.0
-        for gm, interval_start, interval_end in zip(
-            geometric_mean_forecasts, interval_starts, interval_ends
-        ):
+        for gm in geometric_mean_forecasts:
             # A forecast that isn't in base_forecasts (e.g. a bot's) can start or
-            # end partway through an interval
-            duration = min(interval_end, forecast_end) - max(
-                interval_start, forecast_start
+            # end partway through an interval, or stand while no base forecast does
+            duration = min(gm.end_timestamp, forecast_end) - max(
+                gm.timestamp, forecast_start
             )
             if duration <= 0:
                 continue
