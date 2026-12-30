@@ -24,6 +24,28 @@ from users.models import User
 from utils.datetime import timedelta_to_days
 
 
+def _lock_comment(comment_id: int):
+    """
+    Serializes writes that recalculate the vote scores of a comment and its key
+    factors. `no_key` lets inserts that reference the comment, such as replies,
+    go through meanwhile.
+    """
+
+    Comment.objects.select_for_update(no_key=True).values_list("pk").filter(
+        pk=comment_id
+    ).first()
+
+
+def lock_key_factor_author(user: User):
+    """
+    Adds the author's key factors one request at a time, as the limits are per
+    author. Call it before any other write: forecasts lock the same row first, and
+    the opposite order could deadlock.
+    """
+
+    User.objects.select_for_update(no_key=True).values_list("pk").get(pk=user.pk)
+
+
 @transaction.atomic
 def key_factor_vote(
     key_factor: KeyFactor,
@@ -32,6 +54,8 @@ def key_factor_vote(
     vote_type: KeyFactorVote.VoteType = None,
     vote_reason: KeyFactorVote.VoteReason = None,
 ) -> float:
+    _lock_comment(key_factor.comment_id)
+
     # Deleting existing vote for this vote type
     key_factor.votes.filter(user=user, vote_type=vote_type).delete()
 
@@ -73,6 +97,8 @@ def get_votes_for_key_factors(
 
 @transaction.atomic
 def create_key_factors(comment: Comment, key_factors: list[dict]):
+    lock_key_factor_author(comment.author)
+
     # Limit total key-factors for one user per comment
     if comment.key_factors.filter_active().count() + len(key_factors) > 4:
         raise ValidationError(
@@ -258,6 +284,7 @@ def calculate_votes_strength(scores: list[int]):
 @transaction.atomic
 def delete_key_factor(key_factor: KeyFactor):
     comment = key_factor.comment
+    _lock_comment(comment.pk)
     delete_key_factors(KeyFactor.objects.filter(pk=key_factor.pk))
     comment.update_key_factor_votes_score()
 
