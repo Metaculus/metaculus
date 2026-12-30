@@ -13,7 +13,11 @@ def _can_edit_approved_post(post: Post, permission):
     if permission == ObjectPermission.ADMIN:
         return True
 
-    if permission == ObjectPermission.CURATOR and post.open_time > timezone.now():
+    if (
+        permission == ObjectPermission.CURATOR
+        and post.open_time
+        and post.open_time > timezone.now()
+    ):
         return True
 
     return False
@@ -28,6 +32,21 @@ def check_can_edit_post(post: Post, user: User):
         return ObjectPermission.can_edit(permission, raise_exception=True)
 
     raise PermissionDenied("You do not have permission to edit an approved post")
+
+
+def check_can_delete_post(post: Post, user: User):
+    """
+    Deleting an approved post takes the same rights as editing it
+    """
+
+    permission = get_post_permission_for_user(post, user=user)
+
+    if post.curation_status != Post.CurationStatus.APPROVED or _can_edit_approved_post(
+        post, permission
+    ):
+        return ObjectPermission.can_delete(permission, raise_exception=True)
+
+    raise PermissionDenied("You do not have permission to delete an approved post")
 
 
 def build_post_slug(short_title: str | None, title: str | None) -> str:
