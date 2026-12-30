@@ -11,6 +11,7 @@ from posts.models import Post
 from questions.constants import UnsuccessfulResolutionType
 from questions.models import (
     DEFAULT_INBOUND_OUTCOME_COUNT,
+    MAX_INBOUND_OUTCOME_COUNT,
     QUESTION_CONTINUOUS_TYPES,
     AggregateForecast,
     Conditional,
@@ -188,6 +189,9 @@ class QuestionWriteSerializer(serializers.ModelSerializer):
             "fine_print",
             "group_rank",
         )
+        extra_kwargs = {
+            "inbound_outcome_count": {"max_value": MAX_INBOUND_OUTCOME_COUNT}
+        }
 
     def validate(self, data: dict):
         errors = []
