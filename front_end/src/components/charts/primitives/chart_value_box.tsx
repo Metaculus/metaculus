@@ -1,5 +1,5 @@
 import { isNil } from "lodash";
-import { FC, useEffect, useMemo, useRef, useState } from "react";
+import { FC, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   CHART_FONT_FAMILY,
@@ -16,6 +16,7 @@ const TEXT_PADDING = 6;
 const PLACEMENT_OFFSET_VERTICAL = 4;
 const PLACEMENT_OFFSET_HORIZONTAL = -12;
 const CHIP_HEIGHT = 16;
+const INFO_WIDTH = 13;
 const CHIP_FONT_SIZE = CHART_FONT_SIZE.tooltip;
 const RESOLVED_LABEL_FONT_SIZE = 11;
 
@@ -184,6 +185,9 @@ const ChartValueBox: FC<{
   textAlignToSide?: boolean;
   // Optional one-word label rendered above the chip.
   topLabel?: string;
+  // Optional HTML (e.g. an info tooltip) inside the chip, after the text.
+  // Only for the "in" placement.
+  info?: ReactNode;
 }> = (props) => {
   const { getThemeColor } = useAppTheme();
   const {
@@ -200,6 +204,7 @@ const ChartValueBox: FC<{
     questionType,
     textAlignToSide,
     topLabel,
+    info,
   } = props;
   const CHIP_OFFSET = !isNil(resolution) ? 8 : 0;
 
@@ -229,6 +234,8 @@ const ChartValueBox: FC<{
           chartWidth - textWidth / 2 - 2
         );
   const hasResolution = !!resolution && !isCursorActive;
+  const hasInfo = !!info && placement === "in";
+  const chipWidth = textWidth + (hasInfo ? INFO_WIDTH : 0);
 
   const chipFill =
     resolveToCssColor(getThemeColor, colorOverride) ??
@@ -277,9 +284,9 @@ const ChartValueBox: FC<{
 
       {/* Original chip background - unchanged */}
       <rect
-        x={getRectX(placement, adjustedX, textWidth, textAlignToSide)}
+        x={getRectX(placement, adjustedX, chipWidth, textAlignToSide)}
         y={getRectY(placement, y, isDistributionChip, textAlignToSide)}
-        width={textWidth}
+        width={chipWidth}
         height={CHIP_HEIGHT}
         fill={chipFill}
         stroke="transparent"
@@ -290,7 +297,10 @@ const ChartValueBox: FC<{
       {/* Original value text - unchanged */}
       <text
         ref={textRef}
-        x={getTextX(placement, adjustedX, textAlignToSide)}
+        x={
+          getTextX(placement, adjustedX, textAlignToSide) -
+          (hasInfo ? INFO_WIDTH / 2 : 0)
+        }
         y={getTextY(placement, y, isDistributionChip, textAlignToSide)}
         textAnchor={getTextAnchor(placement)}
         fill={getThemeColor(METAC_COLORS.gray["0"])}
@@ -302,6 +312,17 @@ const ChartValueBox: FC<{
       >
         {displayText}
       </text>
+      {hasInfo && (
+        <foreignObject
+          x={adjustedX + chipWidth / 2 - INFO_WIDTH - TEXT_PADDING / 4}
+          y={getRectY(placement, y, isDistributionChip, textAlignToSide)}
+          width={INFO_WIDTH}
+          height={CHIP_HEIGHT}
+          style={{ overflow: "visible", pointerEvents: "auto" }}
+        >
+          <div className="flex h-full items-center justify-center">{info}</div>
+        </foreignObject>
+      )}
     </g>
   );
 };

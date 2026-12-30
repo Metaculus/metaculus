@@ -23,9 +23,9 @@ import type {
   Topology,
 } from "topojson-specification";
 
-import { MIDTERMS_COLORS, STATE_NAMES } from "../constants";
 import MapTooltipPortal from "./map_tooltip_portal";
 import StateTooltipContent from "./state_tooltip";
+import { MIDTERMS_COLORS, STATE_NAMES } from "../constants";
 import { SenateRaceWithQuestion } from "../helpers/post_utils";
 import { getStateColor } from "../helpers/state_color";
 import { useIsDark } from "../helpers/use_is_dark";
@@ -299,7 +299,7 @@ const GeographicMap: FC<Props> = ({ races, tabsSlot, summarySlot }) => {
                 // for stroke, opacity and hover feedback.
                 const isFilled = safeParty != null || race?.demWinPct != null;
 
-                const stateName = abbr ? STATE_NAMES[abbr] ?? abbr : "";
+                const stateName = abbr ? (STATE_NAMES[abbr] ?? abbr) : "";
                 // Mouse enter/leave is wired on every state with a known
                 // abbreviation, so all of them get a hover fill swap. Whether a
                 // tooltip appears is decided by `hoveredRace` below: present for

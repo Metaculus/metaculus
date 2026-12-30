@@ -7,8 +7,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { FC } from "react";
 
-import { LogOut } from "@/app/(main)/accounts/actions";
-import { useAuth } from "@/contexts/auth_context";
+import { logOut, useAuth } from "@/contexts/auth_context";
 import { useModal } from "@/contexts/modal_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 import cn from "@/utils/core/cn";
@@ -111,7 +110,7 @@ const NavUserButton: FC<Props> = ({ btnClassName }) => {
           <a
             className="flex cursor-pointer items-center justify-center whitespace-nowrap px-6 py-1.5 capitalize no-underline hover:bg-blue-400-dark lg:items-end lg:justify-end lg:text-right lg:hover:bg-blue-200-dark"
             onClick={() => {
-              void LogOut();
+              void logOut();
             }}
           >
             {t("logOut")}

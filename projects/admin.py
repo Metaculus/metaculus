@@ -3,16 +3,17 @@ import random
 from admin_auto_filters.filters import AutocompleteFilterFactory
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.widgets import AutocompleteSelectMultiple
 from django.db.models import QuerySet, Q
 from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
-from django_select2.forms import ModelSelect2MultipleWidget
 
 from posts.models import Post
 from projects.services.subscriptions import notify_post_added_to_project
 from projects.models import (
+    PROJECT_DEFAULT_PERMISSIONS,
     Project,
     ProjectUserPermission,
     ProjectIndex,
@@ -147,26 +148,14 @@ class ProjectUserPermissionInline(admin.TabularInline):
         return qs.filter(project_id=project_id)
 
 
-class PostSelect2MultipleWidget(ModelSelect2MultipleWidget):
-    model = Post
-    search_fields = ["title__icontains"]  # Remove 'id__exact'
-
-    def filter_queryset(self, request, term, queryset=None, **kwargs):
-        if queryset is None:
-            queryset = self.get_queryset()
-        qs = queryset.none()
-        if term:
-            qs = queryset.filter(title_original__icontains=term)
-        if term.isdigit():
-            qs = qs | queryset.filter(id=int(term))
-        return qs
-
-
 class AddPostsToProjectForm(forms.Form):
     posts = forms.ModelMultipleChoiceField(
         queryset=Post.objects.all(),
         label="Select Posts to Add (id or title)",
-        widget=PostSelect2MultipleWidget(),
+        # Searches by PostAdmin.search_fields
+        widget=AutocompleteSelectMultiple(
+            Post.projects.through._meta.get_field("post"), admin.site
+        ),
         required=True,
     )
 
@@ -360,6 +349,9 @@ class ProjectAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["default_permission"].choices = [("", "---------")] + [
+            (p.value, p.label) for p in PROJECT_DEFAULT_PERMISSIONS
+        ]
         if self.instance.pk:
             self.fields["primary_leaderboard"].queryset = Leaderboard.objects.filter(
                 project=self.instance

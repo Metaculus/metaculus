@@ -1,8 +1,10 @@
 from typing import Callable
+from unittest.mock import patch
 
 import dramatiq
 import pytest
 from authentication.models import ApiKey
+from dramatiq.rate_limits.backends import StubBackend
 from rest_framework.test import APIClient
 
 from users.constants import ApiForecastingAccess
@@ -14,10 +16,25 @@ def enable_db_access_for_all_tests(db):
     pass
 
 
+@pytest.fixture(autouse=True, scope="session")
+def in_memory_rate_limits():
+    # Parallel workers create rows with the same IDs, so they'd wait on each other's
+    # locks in a shared Redis
+    backend = StubBackend()
+    with patch("utils.dramatiq.get_redis_backend", lambda: backend):
+        yield
+
+
 @pytest.fixture
-def broker():
+def broker(monkeypatch):
     broker = dramatiq.get_broker()
     broker.flush_all()
+
+    # Deliver delayed messages right away, so tests don't sleep through the delay
+    enqueue = broker.enqueue
+    monkeypatch.setattr(
+        broker, "enqueue", lambda message, *, delay=None: enqueue(message)
+    )
     return broker
 
 

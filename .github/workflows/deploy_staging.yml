@@ -13,6 +13,11 @@ on:
           - dev
           - play
 
+# One deploy per environment at a time. A newer one replaces any still waiting.
+concurrency:
+  group: deploy-staging-${{ inputs.environment }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
@@ -37,10 +42,10 @@ jobs:
 
     steps:
       - name: Install Heroku CLI
-        run: curl https://cli-assets.heroku.com/install-ubuntu.sh | sh
+        run: curl -fsSL https://cli-assets.heroku.com/install.sh | sh
 
       - name: Checkout scripts
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts
           sparse-checkout-cone-mode: false
@@ -51,3 +56,30 @@ jobs:
 
       - name: Wait for release to complete
         run: ./scripts/wait_for_heroku_release.sh "${{ env.HEROKU_APP }}" 60
+
+  # Runs alongside the deploy, so it can't delay or block the release
+  upload-sourcemaps:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: ${{ inputs.environment }}_env
+      # Only needed for the secret. The deploy job records the deployment.
+      deployment: false
+
+    steps:
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Sentry: Upload sourcemaps"
+        run: |
+          docker run \
+            -w /app/front_end \
+            -e SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }} \
+            ${{ needs.build.outputs.image_url }} \
+            bun x sentry-cli sourcemaps upload /app/front_end/.next/ \
+              --project metaculus-frontend \
+              --org metaculus

@@ -1,17 +1,16 @@
 from collections import defaultdict
 
+import numpy as np
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
-import numpy as np
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import get_object_or_404
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.serializers import BooleanField, DateTimeField
-
 
 from comments.serializers.common import CommentWriteSerializer
 from comments.services.common import create_comment
@@ -20,28 +19,31 @@ from posts.services.common import get_post_permission_for_user
 from posts.utils import get_post_slug
 from projects.permissions import ObjectPermission
 from projects.services.common import get_projects_qs
-from utils.acting_user import get_acting_user
-from utils.models import get_by_pk_or_slug
-from utils.requests import is_internal_request
-from utils.the_math.aggregations import get_aggregations_at_time
 from questions.constants import QuestionStatus
 from questions.models import AggregateForecast, Forecast, Question
 from questions.serializers.common import (
-    ForecastWriteSerializer,
     ForecastWithdrawSerializer,
+    ForecastWriteSerializer,
     MyForecastSerializer,
     OldForecastWriteSerializer,
     QuestionsCommunityPredictionsSerializer,
     serialize_question,
     validate_question_resolution,
+    validate_question_resolution_bounds,
 )
 from questions.services.forecasts import (
     create_forecast_bulk,
     get_aggregated_forecasts_for_questions,
+    get_projects_without_forecasts,
+    lock_user_forecasts,
     validate_and_create_forecasts,
     withdraw_forecast_bulk,
 )
 from questions.services.lifecycle import resolve_question, unresolve_question
+from utils.acting_user import get_acting_user
+from utils.models import get_by_pk_or_slug
+from utils.requests import is_internal_request
+from utils.the_math.aggregations import get_aggregations_at_time
 
 
 @api_view(["GET"])
@@ -93,6 +95,14 @@ def resolve_api_view(request, pk: int):
         raise ValidationError("This question is already resolved")
 
     resolution = validate_question_resolution(question, request.data.get("resolution"))
+    resolution_lower_bound, resolution_upper_bound = (
+        validate_question_resolution_bounds(
+            question,
+            resolution,
+            request.data.get("resolution_lower_bound"),
+            request.data.get("resolution_upper_bound"),
+        )
+    )
     actual_resolve_time = DateTimeField().run_validation(
         request.data.get("actual_resolve_time")
     )
@@ -103,7 +113,12 @@ def resolve_api_view(request, pk: int):
         request.data.get("score_as_task", False)
     )
     resolve_question(
-        question, resolution, actual_resolve_time, score_as_task=score_as_task
+        question,
+        resolution,
+        actual_resolve_time,
+        score_as_task=score_as_task,
+        resolution_lower_bound=resolution_lower_bound,
+        resolution_upper_bound=resolution_upper_bound,
     )
 
     return Response({"post_id": question.get_post().pk})
@@ -140,11 +155,23 @@ def bulk_create_forecasts_api_view(request):
         else Forecast.SourceChoices.API
     )
 
+    # Must precede the save, which marks the posts as forecasted
+    first_forecast_project_ids = (
+        get_projects_without_forecasts(
+            request.user, [forecast["question"] for forecast in validated_data]
+        )
+        if source == Forecast.SourceChoices.UI
+        else []
+    )
+
     validate_and_create_forecasts(
         user=request.user, validated_data=validated_data, source=source
     )
 
-    return Response({}, status=status.HTTP_201_CREATED)
+    return Response(
+        {"first_forecast_project_ids": first_forecast_project_ids},
+        status=status.HTTP_201_CREATED,
+    )
 
 
 @api_view(["POST"])
@@ -219,8 +246,10 @@ def create_binary_forecast_oldapi_view(request, pk: int):
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
-    if (question.scheduled_close_time < now) or (
-        question.actual_close_time and question.actual_close_time < now
+    if (
+        question.resolution
+        or question.scheduled_close_time < now
+        or (question.actual_close_time and question.actual_close_time < now)
     ):
         return Response(
             {"error": f"Question {question.id} is already closed to forecasting !"},
@@ -274,9 +303,17 @@ def legacy_question_api_view(request, pk: int):
     )
 
 
+# Applies to forecasts and comments separately
+MAX_BULK_ITEMS = 50
+
+
 class BulkForecastAndCommentSerializer(serializers.Serializer):
-    forecasts = ForecastWriteSerializer(many=True, required=False, default=list)
-    comments = CommentWriteSerializer(many=True, required=False, default=list)
+    forecasts = ForecastWriteSerializer(
+        many=True, required=False, default=list, max_length=MAX_BULK_ITEMS
+    )
+    comments = CommentWriteSerializer(
+        many=True, required=False, default=list, max_length=MAX_BULK_ITEMS
+    )
 
 
 @api_view(["POST"])
@@ -333,8 +370,10 @@ def bulk_forecast_and_comment_api_view(request):
             or not question.scheduled_close_time
         ):
             errors.append(f"Question {question.id} is not open for forecasting yet.")
-        elif (question.scheduled_close_time < now) or (
-            question.actual_close_time and question.actual_close_time < now
+        elif (
+            question.resolution
+            or question.scheduled_close_time < now
+            or (question.actual_close_time and question.actual_close_time < now)
         ):
             errors.append(f"Question {question.id} is already closed to forecasting.")
 
@@ -376,6 +415,9 @@ def bulk_forecast_and_comment_api_view(request):
     )
 
     with transaction.atomic():
+        # Requests with only comments take it too, as they update the user's post
+        # snapshots
+        lock_user_forecasts(user)
         create_forecast_bulk(
             user=user,
             forecasts=forecasts_data,

@@ -1,6 +1,7 @@
 import logging
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone as dt_timezone
+from itertools import chain
 from typing import cast, Iterable, Literal
 
 import sentry_sdk
@@ -9,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import (
     BigIntegerField,
     Count,
+    Exists,
     F,
     Func,
     OuterRef,
@@ -27,6 +29,7 @@ from posts.services.subscriptions import (
     create_subscription,
 )
 from posts.tasks import run_on_post_forecast
+from projects.models import Project
 from projects.permissions import ObjectPermission
 from questions.services.exceptions import ForecastUnavailableError
 from questions.services.multiple_choice_handlers import get_all_options_from_history
@@ -87,6 +90,17 @@ def check_forecasting_api_access(user: User) -> None:
     )
 
 
+def lock_user_forecasts(user: User) -> None:
+    """
+    Makes changes to the user's forecasts run one at a time until the transaction
+    ends. One lock covers all questions, so there is no lock order to follow.
+    `no_key` lets inserts that reference the user, such as comments, go through
+    meanwhile.
+    """
+    User.objects.select_for_update(no_key=True).values_list("pk").get(pk=user.pk)
+
+
+@transaction.atomic
 def create_forecast(
     *,
     question: Question,
@@ -99,12 +113,16 @@ def create_forecast(
     source: Forecast.SourceChoices | Literal[""] | None = None,
     **kwargs,
 ):
+    lock_user_forecasts(user)
+    # Read after the lock, so it's later than any forecast saved while waiting
     now = timezone.now()
     post = question.get_post()
     source = source or ""
 
     # delete all future-dated predictions, as this one will override them
-    Forecast.objects.filter(question=question, author=user, start_time__gt=now).delete()
+    Forecast.all_objects.filter(
+        question=question, author=user, start_time__gt=now
+    ).delete()
 
     # if the forecast to be created is for a multiple choice question during a grace
     # period, we need to agument the forecast accordingly (possibly preregister)
@@ -164,7 +182,7 @@ def create_forecast(
     # go backwards through time and make sure end_time isn't none for any forecast other
     # than the last one, and there aren't any invalid end_times
     user_forecasts = list(
-        Forecast.objects.filter(
+        Forecast.all_objects.filter(
             question=question,
             author=user,
         )
@@ -258,11 +276,14 @@ def create_forecast_bulk(
         post = question.get_post()
         posts.add(post)
 
-        forecast = create_forecast(
-            question=question, user=user, source=source, **forecast
-        )
-        update_forecast_notification(forecast=forecast, created=True)
-        after_forecast_actions(question, user)
+        # Keeps the lock from create_forecast until the notification and the
+        # subscription are saved
+        with transaction.atomic():
+            forecast = create_forecast(
+                question=question, user=user, source=source, **forecast
+            )
+            update_forecast_notification(forecast=forecast, created=True)
+            after_forecast_actions(question, user)
 
     # Update counters
     for post in posts:
@@ -279,14 +300,19 @@ def create_forecast_bulk(
         )
 
 
+@transaction.atomic
 def withdraw_forecast_bulk(user: User = None, withdrawals: list[dict] = None):
+    lock_user_forecasts(user)
+    now = timezone.now()
     posts = set()
 
     for withdrawal in withdrawals:
         question = cast(Question, withdrawal["question"])
         post = question.get_post()
 
-        withdraw_at = withdrawal["withdraw_at"]
+        # The newest forecast may have started after the requested time, and it
+        # can't end before it starts
+        withdraw_at = max(withdrawal["withdraw_at"], now)
 
         # withdraw standing prediction at withdraw_at time, and delete any
         # forecasts set after that time (this is to future proof from
@@ -700,6 +726,43 @@ def rebuild_question_aggregations(question: Question):
     )
 
 
+def get_projects_without_forecasts(user: User, question_ids: list[int]) -> list[int]:
+    """
+    IDs of the questions' tournaments, question series, indexes and communities
+    where the user has never forecasted. Always empty for bots.
+    """
+    if user.is_bot:
+        return []
+
+    project_ids = set(
+        chain.from_iterable(
+            Question.objects.filter(pk__in=question_ids).values_list(
+                "post__default_project_id", "post__projects"
+            )
+        )
+    )
+    forecasted = PostUserSnapshot.objects.filter(
+        user=user, last_forecast_date__isnull=False
+    )
+
+    return list(
+        Project.objects.filter_permission(user=user)
+        .filter(
+            # An OR here would scan every post the user has forecasted
+            ~Exists(forecasted.filter(post__default_project=OuterRef("pk"))),
+            ~Exists(forecasted.filter(post__projects=OuterRef("pk"))),
+            pk__in=project_ids,
+            type__in=(
+                Project.ProjectTypes.COMMUNITY,
+                Project.ProjectTypes.TOURNAMENT,
+                Project.ProjectTypes.QUESTION_SERIES,
+                Project.ProjectTypes.INDEX,
+            ),
+        )
+        .values_list("pk", flat=True)
+    )
+
+
 def validate_and_create_forecasts(
     *,
     user: User,
@@ -739,8 +802,11 @@ def validate_and_create_forecasts(
                 f"Question {question.id} is not scheduled for forecasting yet !"
             )
 
-        if (question.scheduled_close_time < now) or (
-            question.actual_close_time and question.actual_close_time < now
+        # A resolved question is closed, whatever its close time
+        if (
+            question.resolution
+            or question.scheduled_close_time < now
+            or (question.actual_close_time and question.actual_close_time < now)
         ):
             raise ForecastUnavailableError(
                 f"Question {question.id} is already closed to forecasting !"

@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
-from projects.models import Project
+from projects.models import PROJECT_DEFAULT_PERMISSIONS, Project
 from projects.permissions import ObjectPermission
 from users.models import User
 from users.serializers import BaseUserSerializer
@@ -17,6 +17,9 @@ class CommunityFilterSerializer(serializers.Serializer):
 
 class CommunityUpdateSerializer(serializers.ModelSerializer):
     slug = serializers.SlugField(min_length=3, max_length=30)
+    default_permission = serializers.ChoiceField(
+        choices=PROJECT_DEFAULT_PERMISSIONS, allow_null=True, required=False
+    )
 
     class Meta:
         model = Project

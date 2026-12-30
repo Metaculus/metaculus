@@ -39,7 +39,7 @@ def associate_by_email(backend, details, user=None, *args, **kwargs):
         existing.set_unusable_password()
         existing.save(update_fields=["is_active", "password"])
 
-    return {"user": existing, "is_new": False}
+    return {"user": existing, "is_new": existing.last_login is None}
 
 
 def create_user(strategy, details, backend, user=None, *args, **kwargs):
@@ -53,7 +53,7 @@ def create_user(strategy, details, backend, user=None, *args, **kwargs):
     default it to now.
     """
     if user:
-        return {"is_new": False}
+        return None
 
     if not settings.PUBLIC_ALLOW_SIGNUP:
         raise ValidationError("Signup is disabled")
@@ -67,6 +67,7 @@ def create_user(strategy, details, backend, user=None, *args, **kwargs):
         username=generate_username(),
         email=kwargs.get("email", details.get("email")),
         username_set_at=None,
+        metadata={"signup_details": {"method": backend.name}},
         interface_type=(
             User.InterfaceType.CONSUMER_VIEW
             if from_capture

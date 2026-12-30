@@ -9,7 +9,7 @@ import {
   SectionHeader,
 } from "../components/section";
 
-function MethodologyToggleBody({
+export function MethodologyToggleBody({
   children,
   id,
 }: {
@@ -23,7 +23,7 @@ function MethodologyToggleBody({
   );
 }
 
-function FAQItem({
+export function FAQItem({
   question,
   children,
   id,

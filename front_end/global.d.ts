@@ -19,9 +19,8 @@ declare module "@tanstack/table-core" {
 }
 
 declare module "bun:test" {
-  interface Matchers<T>
-    extends TestingLibraryMatchers<
-      ReturnType<typeof expect.stringContaining>,
-      T
-    > {}
+  interface Matchers<T> extends TestingLibraryMatchers<
+    ReturnType<typeof expect.stringContaining>,
+    T
+  > {}
 }

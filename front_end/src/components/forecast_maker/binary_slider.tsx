@@ -14,6 +14,7 @@ import React, {
 
 import { Rectangle } from "@/components/icons/rectangle";
 import Slider from "@/components/sliders/slider";
+import useMounted from "@/hooks/use_mounted";
 import cn from "@/utils/core/cn";
 
 const DEFAULT_SLIDER_VALUE = 50;
@@ -41,13 +42,15 @@ const BinarySlider: FC<Props> = ({
   forecast,
   communityForecast,
   onBecomeDirty,
-  disabled = false,
+  disabled: isDisabled = false,
   helperDisplay = false,
   className,
   styles,
   withArrowStep = true,
 }) => {
   const t = useTranslations();
+  const mounted = useMounted();
+  const disabled = isDisabled || !mounted;
   const [markShiftX, setMarkShiftX] = useState(0);
   const [sliderValue, setSliderValue] = useState(
     forecast ?? DEFAULT_SLIDER_VALUE

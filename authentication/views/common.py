@@ -117,6 +117,7 @@ def signup_api_view(request):
             language=language,
             app_theme=app_theme,
             newsletter_optin=newsletter_optin,
+            metadata={"signup_details": {"method": "password"}},
         )
 
         is_active = user.is_active
@@ -155,7 +156,7 @@ def signup_simplified_api_view(request):
         raise ValidationError("Simplified signup flow is not available")
 
     username = serializers.CharField().run_validation(request.data.get("username"))
-    validate_username(username)
+    username = validate_username(username)
 
     user = User.objects.create_user(
         username=username,

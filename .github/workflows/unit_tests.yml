@@ -24,50 +24,57 @@ jobs:
     environment: testing_env
     env:
       TEST_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/test_metaculus"
-    services:
-      db:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: test_metaculus
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-      redis:
-        image: "redis:8.2.1-alpine"
-        env:
-          ALLOW_EMPTY_PASSWORD: yes
-        ports:
-          - 6379:6379
     steps:
+      # Started here because `services:` holds back every step until they are healthy
+      - name: Start Postgres and Redis
+        id: services
+        background: true
+        run: |
+          docker run -d -p 6379:6379 redis:8.2.1-alpine
+          docker run -d -p 5432:5432 --name postgres \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=test_metaculus pgvector/pgvector:pg16
+          # Check over TCP. During setup the image runs a temporary server without it.
+          timeout 60 sh -c 'until docker exec postgres pg_isready -q -h localhost; do sleep 0.2; done'
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.11.x"
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: true
       - name: Install dependencies
         run: uv sync --frozen
+      - name: Check migrations
+        id: check-migrations
+        if: ${{ !cancelled() }}
+        background: true
+        run: uv run python manage.py makemigrations --dry-run --check
       - name: Check Ruff formatting
         if: ${{ !cancelled() }}
         run: uv run ruff format --check .
       - name: Run Ruff Linter
         if: ${{ !cancelled() }}
         run: uv run ruff check .
-      - name: Check migrations
+      - name: Wait for Postgres and Redis
+        wait: services
+      # Migrating takes far longer than copying, so do it once. These are the names
+      # pytest-django looks for, and --reuse-db makes it keep them.
+      - name: Create a test database for each worker
         if: ${{ !cancelled() }}
-        run: uv run python manage.py makemigrations --dry-run --check
+        env:
+          DJANGO_SETTINGS_MODULE: metaculus_web.test_settings
+        run: |
+          uv run python manage.py migrate
+          for ((i = 0; i < $(nproc); i++)); do
+            docker exec postgres createdb -U postgres -T test_metaculus "test_test_metaculus_gw$i"
+          done
       - name: "Run the backend unit tests"
         if: ${{ !cancelled() }}
-        run: uv run pytest ./tests/unit
+        run: uv run pytest ./tests/unit -n "$(nproc)" --dist worksteal
+      - name: Wait for the migrations check
+        wait: check-migrations
 
   email-templates:
     name: "Email Template Checks"
@@ -76,28 +83,30 @@ jobs:
       contents: read
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          version: "0.11.x"
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-      - name: Install dependencies
-        run: uv sync --frozen
-
-      # node runs the mjml binary; .nvmrc is the repo-wide node version.
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: front_end/.nvmrc
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: front_end/package.json
-      # Keep this version in sync with ARG MJML_VERSION in the Dockerfile.
-      - name: Install mjml
-        run: bun add -g mjml@5.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - parallel:
+          - name: Install uv
+            uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+            with:
+              version: "0.11.x"
+              enable-cache: true
+              cache-dependency-glob: "uv.lock"
+              prune-cache: true
+          # node runs the mjml binary; .nvmrc is the repo-wide node version.
+          - name: Setup Node.js
+            uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            with:
+              node-version-file: front_end/.nvmrc
+          - name: Setup Bun
+            uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+            with:
+              bun-version-file: front_end/package.json
+      - parallel:
+          - name: Install dependencies
+            run: uv sync --frozen
+          # Keep this version in sync with ARG MJML_VERSION in the Dockerfile.
+          - name: Install mjml
+            run: bun add -g mjml@5.4.0
 
       # Fails on MJML syntax errors, unresolved <mj-include> paths, and on
       # compiled HTML that is no longer a valid Django template.
@@ -109,42 +118,39 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: front_end
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: front_end/.nvmrc
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: front_end/package.json
-      - name: Cache node_modules
-        id: cache-node-modules
-        uses: actions/cache@v5
-        with:
-          path: front_end/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('front_end/bun.lock', 'front_end/.nvmrc', 'front_end/package.json') }}
+      - parallel:
+          - name: Setup Node.js
+            uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            with:
+              node-version-file: front_end/.nvmrc
+          - name: Setup Bun
+            uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+            with:
+              bun-version-file: front_end/package.json
+          # Saved on main by integration_tests.yml
+          - name: Restore node_modules
+            id: cache-node-modules
+            uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            with:
+              path: front_end/node_modules
+              key: node-modules-${{ runner.os }}-${{ hashFiles('front_end/bun.lock', 'front_end/.nvmrc', 'front_end/package.json') }}
 
       - name: Install dependencies
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: bun ci
-        working-directory: front_end
 
-      - name: prettier version
-        run: bun x prettier -v
-        working-directory: front_end
-
-      - name: check formatting
-        run: bun run format:check
-        working-directory: front_end
-
-      - name: check linters
-        run: bun run lint
-        working-directory: front_end
-
-      - name: Run unit tests
-        run: bun run test
-        working-directory: front_end
+      - parallel:
+          - name: check formatting
+            run: bun run format:check
+          # tsc needs the route types that Next.js generates
+          - name: check linters
+            run: bun x next typegen && bun run lint
+          - name: Run unit tests
+            run: bun run test

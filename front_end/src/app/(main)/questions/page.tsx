@@ -1,4 +1,6 @@
 import { isNil } from "lodash";
+import { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import FeedSidebar from "@/app/(main)/questions/components/sidebar";
@@ -28,11 +30,20 @@ import StickyFilterBar from "./components/sticky_filter_bar";
 import { generateFiltersFromSearchParams } from "./helpers/filters";
 import { FeedQueryProvider } from "./hooks/use_feed_query";
 
-export const metadata = {
-  title: "Question Feed | Metaculus",
-  description:
-    "Explore a diverse range of forecasting questions on Metaculus, covering global issues, scientific breakthroughs, and future events.",
-};
+export async function generateMetadata(props: {
+  searchParams: Promise<SearchParams>;
+}): Promise<Metadata> {
+  const searchParams = await props.searchParams;
+  const t = await getTranslations();
+
+  return {
+    title: searchParams[POST_COMMENTS_FEED_FILTER]
+      ? `${t("commentsFeedTitle")} | Metaculus`
+      : "Question Feed | Metaculus",
+    description:
+      "Explore a diverse range of forecasting questions on Metaculus, covering global issues, scientific breakthroughs, and future events.",
+  };
+}
 
 export default async function Questions(props: {
   searchParams: Promise<SearchParams>;

@@ -18,13 +18,11 @@ import {
   POST_ORDER_BY_FILTER,
   POST_TEXT_SEARCH_FILTER,
 } from "@/constants/posts_feed";
-import { useAuth } from "@/contexts/auth_context";
+import { logOut, useAuth } from "@/contexts/auth_context";
 import { useModal } from "@/contexts/modal_context";
 import { QuestionOrder } from "@/types/question";
 import cn from "@/utils/core/cn";
 import { encodeQueryParams } from "@/utils/navigation";
-
-import { LogOut } from "../../(main)/accounts/actions";
 
 type NavLink = {
   href: string;
@@ -297,7 +295,7 @@ const StorefrontNavbar: FC = () => {
                 </p>
                 <button
                   type="button"
-                  onClick={() => void LogOut()}
+                  onClick={() => void logOut()}
                   className="text-right text-sm font-medium text-[#753e3e] transition-colors hover:text-[#753e3e]/50"
                 >
                   {t("logOut")}

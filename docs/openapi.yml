@@ -2518,7 +2518,7 @@ paths:
     post:
       summary: Submit forecasts and private comments in one request
       description: |
-        Submits forecasts and private comments in a single atomic transaction: if any forecast or comment is invalid, nothing is saved and every error is returned.
+        Submits forecasts and private comments in a single atomic transaction: if any forecast or comment is invalid, nothing is saved and every error is returned. A request can have up to 50 forecasts and 50 comments.
 
         Set `acting_user` to submit as one of your bots without switching tokens. Forecasting and commenting permissions are checked for the acting account, and questions, posts and parent comments it can't view are reported exactly like ones that don't exist.
       tags:
@@ -2536,10 +2536,12 @@ paths:
                   description: "Id or username of the account to act as; all-digit values are treated as ids. Defaults to the authenticated account. You may act as yourself or any bot you own. Accounts granted access may also act as active Metaculus-run bots, and superusers as any account. Acting as an account you aren't allowed to, or one that doesn't exist, returns 403."
                 forecasts:
                   type: array
+                  maxItems: 50
                   items:
                     $ref: '#/components/schemas/Forecast'
                 comments:
                   type: array
+                  maxItems: 50
                   items:
                     type: object
                     required:

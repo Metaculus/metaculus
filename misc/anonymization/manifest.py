@@ -19,7 +19,7 @@ SCRUB = "scrub"
 WIPED_TABLES = frozenset(
     {
         "authentication_apikey",
-        "comments_commentdiff",
+        "comments_commentversion",
         "django_admin_log",
         "django_dramatiq_task",
         "django_session",
@@ -197,6 +197,8 @@ COLUMNS: dict[str, dict[str, str]] = {
         "options_order": KEEP,
         "possibilities": KEEP,
         "resolution": KEEP,
+        "resolution_lower_bound": KEEP,
+        "resolution_upper_bound": KEEP,
         "resolution_criteria": KEEP,
         "title": KEEP,
         "type": KEEP,

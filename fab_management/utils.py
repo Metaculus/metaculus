@@ -4,10 +4,9 @@ import logging
 import re
 import time
 from collections.abc import Generator
-from datetime import datetime
+from datetime import UTC, datetime
 
 import gspread
-import pytz
 from django.conf import settings
 from django.db import transaction
 
@@ -28,18 +27,6 @@ scopes = [
 
 MAX_COLUMN = "U"
 HEADER_ROW = 2
-
-
-def convert_to_timestamp(date, hour, minute):
-    est_tz = pytz.timezone("US/Eastern")
-    utc_tz = pytz.UTC
-
-    # Parse the date, set the time, and localize to EST
-    aware_date_est = est_tz.localize(
-        datetime.strptime(date, "%m/%d/%y").replace(hour=hour, minute=minute)
-    )
-
-    return aware_date_est.astimezone(utc_tz)
 
 
 def get_number_or_none(row_values, field_name):
@@ -75,9 +62,7 @@ def get_timestamp(row_values, field_name, default_time="00:00:00"):
     if not naive_datetime:
         raise ValueError(f"Invalid date format for field '{field_name}': {value_str}")
 
-    timezone = pytz.timezone("UTC")
-    aware_datetime = timezone.localize(naive_datetime)
-    return aware_datetime
+    return naive_datetime.replace(tzinfo=UTC)
 
 
 def get_type(row_values):

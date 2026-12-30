@@ -17,6 +17,7 @@ from projects.permissions import ObjectPermission
 from projects.services.common import get_site_main_project
 from questions.models import AggregateForecast, Question
 from scoring.constants import ScoreTypes
+from tests.feed_questions import create_feed_questions
 from tests.unit.test_coherence.factories import factory_aggregate_coherence_link
 from tests.unit.test_comments.factories import factory_comment
 from tests.unit.test_posts.factories import factory_post
@@ -28,6 +29,7 @@ from tests.unit.test_questions.factories import (
     create_question,
     factory_group_of_questions,
 )
+from tests.unit.test_users.factories import factory_user
 from users.models import User
 
 
@@ -75,6 +77,8 @@ class TestPostCreate:
             == response.data["question"]["scheduled_resolve_time"]
         )
         assert response.data["scheduled_close_time"] == "2024-05-01T00:00:00Z"
+        # Resolving goes through the dedicated endpoint only
+        assert response.data["question"]["resolution"] is None
         assert (
             response.data["question"]["scheduled_close_time"] == "2024-05-01T00:00:00Z"
         )
@@ -406,6 +410,93 @@ class TestPostUpdate:
         # Ensure default project
         assert post.default_project == get_site_main_project()
 
+    def test_approved_post_cannot_move_to_project_user_only_views(
+        self, user1, user1_client
+    ):
+        own_project = factory_project(
+            type=Project.ProjectTypes.COMMUNITY,
+            override_permissions={user1.id: ObjectPermission.ADMIN},
+        )
+        tournament = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+        post = factory_post(
+            author=user1,
+            default_project=own_project,
+            curation_status=Post.CurationStatus.APPROVED,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": tournament.pk},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        post.refresh_from_db()
+        assert post.default_project == own_project
+
+    def test_approved_post_moves_to_project_user_curates(self, user1, user1_client):
+        own_project = factory_project(
+            type=Project.ProjectTypes.COMMUNITY,
+            override_permissions={user1.id: ObjectPermission.ADMIN},
+        )
+        tournament = factory_project(
+            type=Project.ProjectTypes.TOURNAMENT,
+            override_permissions={user1.id: ObjectPermission.CURATOR},
+        )
+        post = factory_post(
+            author=user1,
+            default_project=own_project,
+            curation_status=Post.CurationStatus.APPROVED,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": tournament.pk},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        post.refresh_from_db()
+        assert post.default_project == tournament
+
+    def test_draft_moves_to_project_user_only_views(self, user1, user1_client):
+        tournament = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+        post = factory_post(
+            author=user1,
+            default_project=get_site_main_project(),
+            curation_status=Post.CurationStatus.DRAFT,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": tournament.pk},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        post.refresh_from_db()
+        assert post.default_project == tournament
+        assert post.curation_status == Post.CurationStatus.DRAFT
+
+    def test_approved_post_keeps_its_project_on_edit(self, user1, user1_client):
+        own_project = factory_project(
+            type=Project.ProjectTypes.COMMUNITY,
+            override_permissions={user1.id: ObjectPermission.ADMIN},
+        )
+        post = factory_post(
+            author=user1,
+            default_project=own_project,
+            curation_status=Post.CurationStatus.APPROVED,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"default_project": own_project.pk, "title": "Edited"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
     def test_approved_subquestion_without_dates(self, user_admin_client):
         now = timezone.now()
         dates = {
@@ -438,12 +529,45 @@ class TestPostUpdate:
         ]
         assert post.group_of_questions.questions.count() == 1
 
+    def test_update_does_not_set_resolution(self, user1, user1_client):
+        question = create_question(question_type=Question.QuestionType.BINARY)
+        post = factory_post(
+            author=user1,
+            question=question,
+            curation_status=Post.CurationStatus.DRAFT,
+        )
+
+        response = user1_client.put(
+            reverse("post-update", kwargs={"pk": post.pk}),
+            {"question": {"title": "Edited", "resolution": "yes"}},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        question.refresh_from_db()
+        assert question.title == "Edited"
+        assert question.resolution is None
+
 
 def test_posts_list(anon_client):
     response = anon_client.get("/api/posts/")
 
     assert response.status_code == status.HTTP_200_OK
     assert response.data
+
+
+def test_posts_list__open_binary(user1, user1_client):
+    questions = create_feed_questions(user1)
+    response = user1_client.get(
+        reverse("post-list"),
+        {"for_main_feed": "true", "forecast_type": "binary", "statuses": "open"},
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    results = response.data["results"]
+    assert [post["id"] for post in results] == [questions.open_binary.pk]
+    assert results[0]["status"] == "open"
+    assert results[0]["question"]["type"] == "binary"
 
 
 def test_posts_list__filters(user1, user1_client):
@@ -634,18 +758,72 @@ def test_include_cp_scores_false(
     assert _count_queries(ctx, "scoring_archivedscore") == 0
 
 
-def test_delete_post(user1_client, user1, user2_client):
-    post = factory_post(author=user1)
-    url = f"/api/posts/{post.pk}/delete/"
+class TestPostDelete:
+    @pytest.fixture
+    def delete_as(self, create_client_for_user):
+        def f(role: ObjectPermission, **kwargs) -> int:
+            user = factory_user()
+            post = factory_post(
+                author=user if role == ObjectPermission.CREATOR else factory_user(),
+                default_project=factory_project(
+                    type=Project.ProjectTypes.TOURNAMENT,
+                    default_permission=ObjectPermission.FORECASTER,
+                    override_permissions=(
+                        {user.id: role}
+                        if role in (ObjectPermission.CURATOR, ObjectPermission.ADMIN)
+                        else {}
+                    ),
+                ),
+                **kwargs,
+            )
 
-    # Try to delete by user who does not have access
-    response = user2_client.delete(url)
-    assert response.status_code == status.HTTP_403_FORBIDDEN
+            response = create_client_for_user(user).delete(
+                f"/api/posts/{post.pk}/delete/"
+            )
 
-    response = user1_client.delete(url)
+            is_deleted = response.status_code == status.HTTP_204_NO_CONTENT
+            post.refresh_from_db()
+            assert is_deleted == (post.curation_status == Post.CurationStatus.DELETED)
+            return response.status_code
 
-    assert response.status_code == status.HTTP_204_NO_CONTENT
-    assert Post.objects.get(pk=post.pk).curation_status == Post.CurationStatus.DELETED
+        return f
+
+    @pytest.mark.parametrize(
+        "role, expected",
+        [
+            (ObjectPermission.FORECASTER, 403),
+            (ObjectPermission.CREATOR, 204),
+            (ObjectPermission.CURATOR, 204),
+            (ObjectPermission.ADMIN, 204),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "curation_status",
+        [
+            Post.CurationStatus.DRAFT,
+            Post.CurationStatus.PENDING,
+            Post.CurationStatus.REJECTED,
+        ],
+    )
+    def test_not_approved(self, delete_as, curation_status, role, expected):
+        # Other users can't see a post that isn't approved, but get the same 403
+        assert delete_as(role, curation_status=curation_status) == expected
+
+    @pytest.mark.parametrize(
+        "role, upcoming, opened, no_open_time",
+        [
+            (ObjectPermission.FORECASTER, 403, 403, 403),
+            (ObjectPermission.CREATOR, 403, 403, 403),
+            (ObjectPermission.CURATOR, 204, 403, 403),
+            (ObjectPermission.ADMIN, 204, 204, 204),
+        ],
+    )
+    def test_approved(self, delete_as, role, upcoming, opened, no_open_time):
+        now = timezone.now()
+
+        assert delete_as(role, open_time=now + timedelta(days=1)) == upcoming
+        assert delete_as(role, open_time=now - timedelta(days=1)) == opened
+        assert delete_as(role, open_time=None) == no_open_time
 
 
 def test_post_view_event_api_view(user1, user1_client):
@@ -968,6 +1146,79 @@ def test_repost(user1, user1_client, user2, user2_client, question_binary):
     assert target_tournament in post.projects.all()
 
 
+class TestRemoveFromProject:
+    @pytest.fixture()
+    def other_project(self):
+        return factory_project(type=Project.ProjectTypes.TOURNAMENT)
+
+    @pytest.fixture()
+    def post(self, user1, question_binary, other_project):
+        return factory_post(
+            author=user1,
+            curation_status=Post.CurationStatus.APPROVED,
+            default_project=factory_project(
+                type=Project.ProjectTypes.TOURNAMENT,
+                override_permissions={user1.pk: ObjectPermission.ADMIN},
+            ),
+            projects=[other_project],
+            question=question_binary,
+        )
+
+    def remove(self, client, post, data):
+        url = reverse("remove-post-from-project", kwargs={"pk": post.pk})
+        return client.post(url, data, format="json")
+
+    @pytest.mark.parametrize("target_permission", [None, ObjectPermission.FORECASTER])
+    def test_requires_permission_on_target_project(
+        self, user1, user1_client, post, other_project, target_permission
+    ):
+        if target_permission:
+            other_project.override_permissions.through.objects.create(
+                project=other_project, user=user1, permission=target_permission
+            )
+
+        response = self.remove(user1_client, post, {"project_id": other_project.pk})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert other_project in post.projects.all()
+
+    def test_requires_edit_permission_on_post(
+        self, user2, user2_client, post, other_project
+    ):
+        other_project.override_permissions.through.objects.create(
+            project=other_project, user=user2, permission=ObjectPermission.CURATOR
+        )
+
+        response = self.remove(user2_client, post, {"project_id": other_project.pk})
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert other_project in post.projects.all()
+
+    @pytest.mark.parametrize(
+        "target_permission", [ObjectPermission.CURATOR, ObjectPermission.ADMIN]
+    )
+    def test_removes_only_the_target_project(
+        self, user1, user1_client, post, other_project, target_permission
+    ):
+        kept_project = factory_project(type=Project.ProjectTypes.TOURNAMENT)
+        post.projects.add(kept_project)
+        other_project.override_permissions.through.objects.create(
+            project=other_project, user=user1, permission=target_permission
+        )
+
+        response = self.remove(user1_client, post, {"project_id": other_project.pk})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert list(post.projects.all()) == [kept_project]
+
+    @pytest.mark.parametrize("data", [{}, {"project_id": "abc"}])
+    def test_rejects_invalid_project_id(self, user1_client, post, other_project, data):
+        response = self.remove(user1_client, post, data)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert other_project in post.projects.all()
+
+
 def test_post_vote(user1, user1_client, user2_client, post_binary_public):
     url = reverse("post-vote", kwargs={"pk": post_binary_public.pk})
 
@@ -983,6 +1234,22 @@ def test_post_vote(user1, user1_client, user2_client, post_binary_public):
     assert make_vote(user1_client, -1) == -1
     assert make_vote(user2_client, -1) == -2
     assert make_vote(user2_client, 1) == 0
+
+
+@pytest.mark.parametrize("owned_by_author", [True, False])
+def test_post_vote__bot(
+    user1, post_binary_public, create_client_for_user, owned_by_author
+):
+    owner = post_binary_public.author if owned_by_author else factory_user()
+    bot = factory_user(is_bot=True, bot_owner=owner)
+    url = reverse("post-vote", kwargs={"pk": post_binary_public.pk})
+
+    response = create_client_for_user(bot).post(url, {"direction": 1}, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert not post_binary_public.votes.exists()
+    post_binary_public.refresh_from_db()
+    assert post_binary_public.vote_score == 0
 
 
 def test_post_vote__private(user1, user1_client, user2_client):

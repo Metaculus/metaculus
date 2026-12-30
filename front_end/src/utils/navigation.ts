@@ -80,7 +80,7 @@ export const getPostLink = (
 
   if (defaultProject?.type === TournamentType.Community) {
     url = `/c/${defaultProject.slug}/${idPath}/`;
-  } else if (!!post.notebook) {
+  } else if (post.notebook) {
     url = `/notebooks/${idPath}/`;
   }
 

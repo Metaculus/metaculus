@@ -69,7 +69,7 @@ export function parseUserMentions(
       const mentionedUser = mentionedUsers?.find(
         (user) => user.username.toLowerCase() === cleanedUsername?.toLowerCase()
       );
-      if (!!mentionedUser) {
+      if (mentionedUser) {
         return `[@${cleanedUsername}](/accounts/profile/${mentionedUser.id})`;
       }
       return match;

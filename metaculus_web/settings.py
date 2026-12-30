@@ -82,7 +82,6 @@ INSTALLED_APPS = [
     "comments",
     "notifications",
     "fab_management",
-    "django_select2",
     "coherence",
 ]
 
@@ -409,7 +408,7 @@ CACHES = {
 # https://github.com/jschneier/django-storages
 STORAGES = {
     "default": {
-        "BACKEND": "storages.backends.s3.S3Storage",
+        "BACKEND": "utils.storage.MediaStorage",
         "OPTIONS": {},
     },
     "staticfiles": {

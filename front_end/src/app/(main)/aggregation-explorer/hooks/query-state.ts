@@ -10,8 +10,8 @@ import {
 
 import { ContinuousAreaGraphType } from "@/types/charts";
 
-import { AggregationMethod } from "../types";
 import { SelectedAggregationConfig, buildConfigId } from "./aggregation-data";
+import { AggregationMethod } from "../types";
 
 export function useAggregationExplorerQueryState() {
   const [searchParams, setSearchParams] = useQueryStates({

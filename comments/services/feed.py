@@ -126,7 +126,8 @@ def get_comments_feed(
     # Full-text search using stored search vector
     if search:
         query = SearchQuery(search, search_type="websearch", config="english")
-        qs = qs.filter(text_original_search_vector=query)
+        # Deleted comments keep their text in the row, so they must not match
+        qs = qs.filter(text_original_search_vector=query, is_soft_deleted=False)
         if sort == "relevance":
             qs = qs.annotate(
                 search_rank=SearchRank(F("text_original_search_vector"), query)

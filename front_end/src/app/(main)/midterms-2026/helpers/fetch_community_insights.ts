@@ -7,8 +7,8 @@ import { CommentType } from "@/types/comment";
 import { PostWithForecasts } from "@/types/post";
 import { stripMarkdown } from "@/utils/markdown";
 
-import { MIDTERMS_PROJECT_ID } from "../data";
 import { fetchChamberData, fetchSenateRaces } from "./fetch_dashboard_data";
+import { MIDTERMS_PROJECT_ID } from "../data";
 
 export type TopCommentInsight = {
   type: "top-comment";

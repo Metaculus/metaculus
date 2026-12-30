@@ -1,6 +1,7 @@
 import datetime
 import re
 
+import pytest
 from django.contrib.auth.tokens import default_token_generator
 from django.utils import timezone
 from rest_framework.reverse import reverse
@@ -13,7 +14,10 @@ from authentication.services.gated_actions import (
     pop_pending_action,
     set_pending_action,
 )
+from comments.models import Comment
 from posts.models import Vote
+from tests.unit.test_auth.factories import open_tournament_post
+from tests.unit.test_comments.factories import factory_comment
 from tests.unit.test_posts.factories import factory_post
 from users.models import User
 
@@ -132,6 +136,33 @@ class TestEmailLinkRequest:
         assert response.status_code == 400
         assert not User.objects.filter(email="fresh@example.com").exists()
 
+    def test_no_user_created_when_signup_is_disabled(
+        self, anon_client, mocker, settings
+    ):
+        settings.PUBLIC_ALLOW_SIGNUP = False
+        mock_send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+
+        response = self._post(anon_client)
+
+        assert response.status_code == 204
+        assert not User.objects.filter(email="fresh@example.com").exists()
+        mock_send.assert_not_called()
+
+    def test_existing_user_signs_in_when_signup_is_disabled(
+        self, anon_client, user1, mocker, settings
+    ):
+        settings.PUBLIC_ALLOW_SIGNUP = False
+        mock_send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+
+        response = self._post(anon_client, email=user1.email)
+
+        assert response.status_code == 204
+        mock_send.assert_called_once()
+
 
 class TestSendEmailLinkAuthEmail:
     def test_builds_link_and_sends(self, user1, mocker):
@@ -184,13 +215,57 @@ class TestEmailLinkVerify:
         assert response.data["tokens"]["access"]
         assert response.data["tokens"]["refresh"]
         assert response.data["user"]["id"] == user.id
-        assert "action_result" not in response.data
+        assert response.data["is_new_account"] is True
+        assert response.data["action_result"] is None
         user.refresh_from_db()
         assert user.is_active
         assert user.last_login
         assert Vote.objects.filter(user=user, post=post, direction=1).exists()
 
+    def test_public_reply_applied_after_sign_in(
+        self, anon_client, user1, user2, mocker
+    ):
+        mocker.patch("authentication.views.email_link.send_email_link_auth_email")
+        post = factory_post(author=user1)
+        parent = factory_comment(author=user1, on_post=post, is_private=False)
+        payload = {"on_post": post.pk, "parent": parent.pk, "text": "Reply"}
+
+        response = self._request_link(
+            anon_client, user2.email, {"type": "create_comment", "payload": payload}
+        )
+        assert response.status_code == 204
+
+        token = email_link_token_generator.make_token(user2)
+        response = anon_client.post(
+            self.url, {"user_id": user2.id, "token": token}, format="json"
+        )
+        assert response.status_code == 200
+        assert Comment.objects.filter(
+            author=user2, parent=parent, text="Reply"
+        ).exists()
+
+    @pytest.mark.parametrize("flags", [{"is_private": True}, {"is_soft_deleted": True}])
+    def test_signed_out_reply_requires_visible_parent(
+        self, flags, anon_client, user1, mocker
+    ):
+        send = mocker.patch(
+            "authentication.views.email_link.send_email_link_auth_email"
+        )
+        post = factory_post(author=user1)
+        parent = factory_comment(author=user1, on_post=post, **flags)
+        payload = {"on_post": post.pk, "parent": parent.pk, "text": "Reply"}
+
+        response = self._request_link(
+            anon_client, user1.email, {"type": "create_comment", "payload": payload}
+        )
+
+        assert response.status_code == 400
+        assert "parent" in response.data
+        send.assert_not_called()
+
     def test_existing_active_user_signs_in(self, anon_client, user1, mocker):
+        user1.last_login = timezone.now() - datetime.timedelta(days=1)
+        user1.save(update_fields=["last_login"])
         mocker.patch("authentication.views.email_link.send_email_link_auth_email")
         self._request_link(anon_client, user1.email, None)
         token = email_link_token_generator.make_token(user1)
@@ -200,6 +275,7 @@ class TestEmailLinkVerify:
         )
 
         assert response.status_code == 200
+        assert response.data["is_new_account"] is False
         user1.refresh_from_db()
         assert user1.last_login
 
@@ -215,6 +291,23 @@ class TestEmailLinkVerify:
 
         assert first.status_code == 200
         assert second.status_code == 400  # last_login change invalidated it
+
+    def test_reports_first_project_forecast(self, anon_client, user1):
+        post = open_tournament_post()
+        set_pending_action(
+            user1.id,
+            "forecast",
+            [{"question": post.question_id, "probability_yes": 0.6}],
+        )
+        token = email_link_token_generator.make_token(user1)
+
+        response = anon_client.post(
+            self.url, {"user_id": user1.id, "token": token}, format="json"
+        )
+
+        assert response.data["action_result"] == {
+            "first_forecast_project_ids": [post.default_project_id]
+        }
 
     def test_action_failure_still_signs_in(self, anon_client, user1):
         set_pending_action(user1.id, "post_vote", {"post": 999999, "direction": 1})
@@ -260,3 +353,41 @@ class TestEmailLinkVerify:
         )
 
         assert response.status_code == 400
+
+    def test_activation_drops_password_set_before_verification(self, anon_client):
+        limbo = User.objects.create_user(
+            username="pending_user",
+            email="pending@example.com",
+            password="initial-password",
+            is_active=False,
+        )
+        token = email_link_token_generator.make_token(limbo)
+
+        response = anon_client.post(
+            self.url, {"user_id": limbo.id, "token": token}, format="json"
+        )
+
+        assert response.status_code == 200
+        limbo.refresh_from_db()
+        assert limbo.is_active
+        assert not limbo.has_usable_password()
+
+        login = anon_client.post(
+            "/api/auth/login/token/",
+            {"login": "pending@example.com", "password": "initial-password"},
+            format="json",
+        )
+        assert login.status_code == 400
+
+    def test_sign_in_keeps_password_of_active_user(self, anon_client, user1):
+        user1.set_password("my-password")
+        user1.save()
+        token = email_link_token_generator.make_token(user1)
+
+        response = anon_client.post(
+            self.url, {"user_id": user1.id, "token": token}, format="json"
+        )
+
+        assert response.status_code == 200
+        user1.refresh_from_db()
+        assert user1.check_password("my-password")

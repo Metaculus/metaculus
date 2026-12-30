@@ -16,9 +16,9 @@ import {
 import { ThemeColor } from "@/types/theme";
 import { getPostLink } from "@/utils/navigation";
 
+import TimelineRangeToggle from "./timeline_range_toggle";
 import { MIDTERMS_COLORS } from "../constants";
 import { CONGRESS_OUTCOME_LABELS } from "../data";
-import TimelineRangeToggle from "./timeline_range_toggle";
 import {
   buildControlTimeline,
   ControlTimeline,

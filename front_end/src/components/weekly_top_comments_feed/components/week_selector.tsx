@@ -117,7 +117,7 @@ const DateSelect: FC<Props> = ({
               {/* Current Week Option */}
               {user?.is_staff && (
                 <MenuItem as={Fragment} key={currentWeekItem.id}>
-                  {({}) => (
+                  {() => (
                     <button
                       onClick={() =>
                         handleWeekSelect(currentWeekItem.weekStart)
@@ -136,7 +136,7 @@ const DateSelect: FC<Props> = ({
               {/* Historical Weeks */}
               {pastWeeksMenuItems.map((item) => (
                 <MenuItem as={Fragment} key={item.id}>
-                  {({}) => (
+                  {() => (
                     <button
                       onClick={() => handleWeekSelect(item.weekStart)}
                       className={cn(

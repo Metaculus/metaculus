@@ -6,110 +6,48 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { getAnalyticsCookieConsentGiven } from "@/app/(main)/components/cookies_banner";
 import { MetaculusMark } from "@/components/logos";
-import { usePublicSettings } from "@/contexts/public_settings_context";
-import { trackTournamentRegistration } from "@/utils/analytics";
 
-import {
-  confirmEmailRegistration,
-  type ConfirmationResult,
-} from "../../actions";
+import { confirmEmailRegistration } from "../../actions";
 
 type ConfirmationState = "loading" | "success" | "error" | "invalid";
-type ConfirmationReceipt = {
-  id: string;
-  status: "pending" | "confirmed";
-};
 
-const CONFIRMATION_HISTORY_KEY = "rand-registration-confirmation";
-const handledConfirmations = new Set<string>();
+const CONFIRMED_HISTORY_KEY = "rand-registration-confirmed";
 
-function readConfirmation(): ConfirmationReceipt | undefined {
-  const receipt = window.history.state?.[CONFIRMATION_HISTORY_KEY];
+function clearConfirmedUrl(confirmationPath: string) {
+  // The user may have left the page while the request was pending
+  if (window.location.pathname !== confirmationPath) return;
 
-  if (
-    typeof receipt?.id === "string" &&
-    (receipt.status === "pending" || receipt.status === "confirmed")
-  ) {
-    return receipt;
-  }
-}
-
-function storeConfirmation(confirmation: ConfirmationReceipt): boolean {
   try {
     window.history.replaceState(
-      { ...window.history.state, [CONFIRMATION_HISTORY_KEY]: confirmation },
+      { [CONFIRMED_HISTORY_KEY]: true },
       "",
-      window.location.pathname
+      confirmationPath
     );
-    return true;
   } catch {
-    return false;
-  }
-}
-
-function trackConfirmationWhenPixelIsReady(confirmation: ConfirmationReceipt) {
-  const observer = new MutationObserver(trackWhenReady);
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-  });
-  trackWhenReady();
-  return () => observer.disconnect();
-
-  function trackWhenReady() {
-    // The base tag defines twq after the container starts processing events.
-    if (typeof Reflect.get(window, "twq") !== "function") return;
-
-    observer.disconnect();
-    const current = readConfirmation();
-    if (
-      window.location.search ||
-      current?.id !== confirmation.id ||
-      current.status !== "pending" ||
-      handledConfirmations.has(confirmation.id)
-    ) {
-      return;
-    }
-
-    handledConfirmations.add(confirmation.id);
-    storeConfirmation({ ...confirmation, status: "confirmed" });
-    trackTournamentRegistration("rand");
+    // The registration is confirmed even if the URL can't be updated
   }
 }
 
 export function ConfirmationHandler() {
-  const { PUBLIC_GTM_ID } = usePublicSettings();
   const searchParams = useSearchParams();
-  const token = searchParams.get("token");
-  const email = searchParams.get("email");
   const [state, setState] = useState<ConfirmationState>("loading");
   const [errorMessage, setErrorMessage] = useState<string>("");
-  const submittedConfirmation = useRef<{
-    token: string;
-    email: string;
-    result: Promise<ConfirmationResult>;
-  } | null>(null);
-  const confirmedInDocument = useRef(false);
+  const isHandled = useRef(false);
 
   useEffect(() => {
-    if (!window.location.search) {
-      if (confirmedInDocument.current) return;
+    // Clearing the URL after a confirmation changes searchParams
+    if (isHandled.current) return;
+    isHandled.current = true;
 
-      const confirmation = readConfirmation();
-      if (confirmation) {
-        setState("success");
-        if (confirmation.status === "pending") {
-          if (PUBLIC_GTM_ID && getAnalyticsCookieConsentGiven() === "yes") {
-            return trackConfirmationWhenPixelIsReady(confirmation);
-          }
-          handledConfirmations.add(confirmation.id);
-          storeConfirmation({ ...confirmation, status: "confirmed" });
-        }
-        return;
-      }
+    // After a refresh the cleared URL has nothing left to confirm
+    if (window.history.state?.[CONFIRMED_HISTORY_KEY]) {
+      setState("success");
+      return;
     }
+
+    const token = searchParams.get("token");
+    const email = searchParams.get("email");
 
     if (!token || !email) {
       setState("invalid");
@@ -119,41 +57,12 @@ export function ConfirmationHandler() {
       return;
     }
 
-    let submission = submittedConfirmation.current;
-    if (submission?.token !== token || submission.email !== email) {
-      submission = {
-        token,
-        email,
-        result: confirmEmailRegistration(token, email),
-      };
-      submittedConfirmation.current = submission;
-    }
-
-    const confirmationResult = submission.result;
-    let active = true;
+    const confirmationPath = window.location.pathname;
     const handleConfirmation = async () => {
       try {
-        const result = await confirmationResult;
-        if (!active) return;
-
+        const result = await confirmEmailRegistration(token, email);
         if (result.success) {
-          confirmedInDocument.current = true;
-          const confirmation: ConfirmationReceipt = {
-            id: crypto.randomUUID(),
-            status:
-              getAnalyticsCookieConsentGiven() === "yes"
-                ? "pending"
-                : "confirmed",
-          };
-          if (storeConfirmation(confirmation)) {
-            window.location.reload();
-            return;
-          }
-          try {
-            window.history.replaceState(null, "", window.location.pathname);
-          } catch {
-            // A blocked history update must not turn confirmation into an error.
-          }
+          clearConfirmedUrl(confirmationPath);
           setState("success");
         } else {
           setState("error");
@@ -162,18 +71,13 @@ export function ConfirmationHandler() {
           );
         }
       } catch {
-        if (!active) return;
-
         setState("error");
         setErrorMessage("An unexpected error occurred. Please try again.");
       }
     };
 
     handleConfirmation();
-    return () => {
-      active = false;
-    };
-  }, [token, email, PUBLIC_GTM_ID]);
+  }, [searchParams]);
 
   return (
     <div className="flex w-full max-w-2xl flex-col items-center justify-center rounded-lg bg-white p-8 dark:bg-blue-100-dark md:p-12">

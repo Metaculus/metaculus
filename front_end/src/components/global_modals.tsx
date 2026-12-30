@@ -2,17 +2,24 @@
 import dynamic from "next/dynamic";
 import React, { FC, useEffect } from "react";
 
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
 import { useAuth } from "@/contexts/auth_context";
 import { useModal } from "@/contexts/modal_context";
 import type { CurrentModal, ModalType } from "@/contexts/modal_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 
-const SignInModal = dynamic(() => import("@/components/auth/signin"), {
-  ssr: false,
-});
+const SignInModal = dynamic(
+  () => import("@/components/auth/signin").catch(keepPageOnMissingChunk),
+  {
+    ssr: false,
+  }
+);
 
 const SignUpModal = dynamic(
-  () => import("@/components/auth/signup").then((mod) => mod.SignUpModal),
+  () =>
+    import("@/components/auth/signup")
+      .then((mod) => mod.SignUpModal)
+      .catch(keepPageOnMissingChunk),
   {
     ssr: false,
   }
@@ -20,21 +27,27 @@ const SignUpModal = dynamic(
 
 const SignUpModalSuccess = dynamic(
   () =>
-    import("@/components/auth/signup").then((mod) => mod.SignUpModalSuccess),
+    import("@/components/auth/signup")
+      .then((mod) => mod.SignUpModalSuccess)
+      .catch(keepPageOnMissingChunk),
   {
     ssr: false,
   }
 );
 
 const AccountInactive = dynamic(
-  () => import("@/components/auth/signup").then((mod) => mod.AccountInactive),
+  () =>
+    import("@/components/auth/signup")
+      .then((mod) => mod.AccountInactive)
+      .catch(keepPageOnMissingChunk),
   {
     ssr: false,
   }
 );
 
 const ResetPasswordModal = dynamic(
-  () => import("@/components/auth/password_reset"),
+  () =>
+    import("@/components/auth/password_reset").catch(keepPageOnMissingChunk),
   {
     ssr: false,
   }
@@ -42,41 +55,59 @@ const ResetPasswordModal = dynamic(
 
 const ResetPasswordConfirmModal = dynamic(
   () =>
-    import("@/components/auth/password_reset").then(
-      (mod) => mod.ResetPasswordConfirmModal
+    import("@/components/auth/password_reset")
+      .then((mod) => mod.ResetPasswordConfirmModal)
+      .catch(keepPageOnMissingChunk),
+  {
+    ssr: false,
+  }
+);
+
+const ContactUsModal = dynamic(
+  () => import("@/components/contact_us_modal").catch(keepPageOnMissingChunk),
+  {
+    ssr: false,
+  }
+);
+
+const OnboardingModal = dynamic(
+  () =>
+    import("@/components/onboarding/onboarding_modal").catch(
+      keepPageOnMissingChunk
     ),
   {
     ssr: false,
   }
 );
 
-const ContactUsModal = dynamic(() => import("@/components/contact_us_modal"), {
-  ssr: false,
-});
-
-const OnboardingModal = dynamic(
-  () => import("@/components/onboarding/onboarding_modal"),
+const ConfirmModal = dynamic(
+  () => import("@/components/confirm_modal").catch(keepPageOnMissingChunk),
   {
     ssr: false,
   }
 );
 
-const ConfirmModal = dynamic(() => import("@/components/confirm_modal"), {
-  ssr: false,
-});
-
 const CopyQuestionLinkModal = dynamic(
-  () => import("@/components/copy_question_link_modal"),
+  () =>
+    import("@/components/copy_question_link_modal").catch(
+      keepPageOnMissingChunk
+    ),
   { ssr: false }
 );
 
 const DisputeKeyFactorModal = dynamic(
-  () => import("@/components/dispute_key_factor_modal"),
+  () =>
+    import("@/components/dispute_key_factor_modal").catch(
+      keepPageOnMissingChunk
+    ),
   { ssr: false }
 );
 
 const EmailCaptureDrawer = dynamic(
-  () => import("@/components/email_capture/email_capture_drawer"),
+  () =>
+    import("@/components/email_capture/email_capture_drawer").catch(
+      keepPageOnMissingChunk
+    ),
   { ssr: false }
 );
 

@@ -31,7 +31,7 @@ import {
 } from "@/types/coherence";
 import { ErrorResponse } from "@/types/fetch";
 import { NotebookPost, PostSubscription } from "@/types/post";
-import { Question } from "@/types/question";
+import { Question, ResolutionBounds } from "@/types/question";
 import { DataParams, DeepPartial } from "@/types/utils";
 import { VoteDirection } from "@/types/votes";
 import { ApiError } from "@/utils/core/errors";
@@ -85,12 +85,17 @@ export async function createForecasts(
   postId: number,
   forecasts: ForecastPayload[],
   revalidate = true
-) {
+): Promise<
+  { firstForecastProjectIds: number[] } | { errors: ErrorResponse | undefined }
+> {
   try {
-    await ServerQuestionsApi.createForecasts(forecasts);
+    const response = await ServerQuestionsApi.createForecasts(forecasts);
     if (revalidate) {
       revalidatePath(`/questions/${postId}`);
     }
+    return {
+      firstForecastProjectIds: response.first_forecast_project_ids ?? [],
+    };
   } catch (err) {
     return {
       errors: ApiError.isApiError(err) ? err.data : undefined,
@@ -169,14 +174,16 @@ export async function resolveQuestion(
   questionId: number,
   resolution: string,
   actualResolveTime: string,
-  scoreAsTask: boolean
+  scoreAsTask: boolean,
+  resolutionBounds: ResolutionBounds | null = null
 ) {
   try {
     const { post_id } = await ServerQuestionsApi.resolve(
       questionId,
       resolution,
       actualResolveTime,
-      scoreAsTask
+      scoreAsTask,
+      resolutionBounds
     );
 
     revalidatePath(`/questions/${post_id}`);

@@ -16,13 +16,12 @@ import { InterfaceType } from "@/types/users";
 import cn from "@/utils/core/cn";
 import { isGroupOfQuestionsPost } from "@/utils/questions/helpers";
 
+import { cachedGetPost } from "./utils/get_post";
 import NotebookRedirect from "../components/notebook_redirect";
 import QuestionEmbedModal from "../components/question_embed_modal";
 import QuestionPageShell from "../components/question_page_shell";
 import Sidebar from "../components/sidebar";
 import { SLUG_POST_SUB_QUESTION_ID } from "../search_params";
-import { cachedGetPost } from "./utils/get_post";
-
 import "../components/key_factors/key-factors.css";
 
 const CommunityDisclaimer = dynamic(

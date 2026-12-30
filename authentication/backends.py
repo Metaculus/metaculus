@@ -1,6 +1,5 @@
 from django.contrib.auth import user_logged_in
 from django.contrib.auth.backends import ModelBackend
-from django.db.models import Q
 
 from users.models import User
 
@@ -12,9 +11,11 @@ class AuthLoginBackend(ModelBackend):
 
     @classmethod
     def find_user(cls, login=None):
-        return User.objects.filter(
-            Q(username__iexact=login) | Q(email__iexact=login)
-        ).first()
+        # An email match takes priority over a username match
+        return (
+            User.objects.filter(email__iexact=login).first()
+            or User.objects.filter(username__iexact=login).first()
+        )
 
     def authenticate(self, request, login=None, password=None, **kwargs):
         if not login:

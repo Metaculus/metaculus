@@ -4,7 +4,7 @@ import { getPublicSetting } from "@/components/public_settings_script";
 import { buildSentryOptions } from "@/sentry/options";
 
 const sentryDsn = getPublicSetting("PUBLIC_FRONTEND_SENTRY_DSN");
-if (!!sentryDsn) {
+if (sentryDsn) {
   Sentry.init({
     ...buildSentryOptions<Sentry.BrowserOptions>(sentryDsn),
     // Queue events the browser fails to deliver (offline, flaky network) in
