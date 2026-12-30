@@ -1,6 +1,14 @@
 name: Run Integration Tests (Playwright)
 
 on:
+  # Caches saved by PRs aren't available to other PRs. Seed them on main.
+  push:
+    branches: [main]
+    paths:
+      - "front_end/**"
+      - "uv.lock"
+      - "*/migrations/**"
+      - ".github/workflows/integration_tests.yml"
   pull_request:
     types:
       - opened
@@ -16,8 +24,8 @@ concurrency:
 
 jobs:
   integration-tests:
-    # Pinned: `playwright install --with-deps` doesn't support Ubuntu 26.04 yet,
-    # which is what ubuntu-latest resolves to now.
+    name: ${{ github.event_name == 'push' && 'Warm integration caches' || 'integration-tests' }}
+    # Playwright's install-deps fallback requires a supported Ubuntu release.
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -29,95 +37,155 @@ jobs:
       PUBLIC_APP_URL: http://localhost:3000/
       NODE_ENV: "production"
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright
-    services:
-      db:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: test_metaculus
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-      redis:
-        image: "redis:8.2.1-alpine"
-        env:
-          ALLOW_EMPTY_PASSWORD: yes
-        ports:
-          - 6379:6379
+      MIGRATED_DUMP: ${{ github.workspace }}/.migrated.dump
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v6
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          version: "0.11.x"
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-      - name: Install dependencies
-        run: uv sync --frozen
-      - name: Cache Playwright browsers
-        id: cache-playwright
-        uses: actions/cache@v5
-        with:
-          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
-          key: playwright-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: |
-            playwright-${{ runner.os }}
-      - name: Install Playwright deps
-        if: steps.cache-playwright.outputs.cache-hit != 'true'
-        run: uv run python -m playwright install chromium --with-deps
-      - name: Restore the min DB for testing
+      # Started here because `services:` holds back every step until they are healthy
+      - name: Start Postgres and Redis
+        id: services
+        background: true
         run: |
-          wget https://github.com/Metaculus/metaculus/releases/download/v0.0.1-alpha/test_metaculus.sql.zip
-          unzip test_metaculus.sql.zip
-          psql $DATABASE_URL -c "CREATE EXTENSION vector;"
-          pg_restore --dbname=$DATABASE_URL \
-            --clean \
-            --no-privileges \
-            --no-owner \
-            --if-exists \
-            --schema=public \
-            test_metaculus.sql
-      - name: "Install Node"
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: front_end/.nvmrc
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: front_end/package.json
-      - name: Cache node_modules
-        id: cache-node-modules
-        uses: actions/cache@v5
-        with:
-          path: front_end/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('front_end/bun.lock', 'front_end/.nvmrc', 'front_end/package.json') }}
+          docker run -d -p 6379:6379 redis:8.2.1-alpine
+          docker run -d -p 5432:5432 --name postgres \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=test_metaculus pgvector/pgvector:pg16
+          # Check over TCP. During setup the image runs a temporary server without it.
+          timeout 60 sh -c 'until docker exec postgres pg_isready -q -h localhost; do sleep 0.2; done'
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get Playwright version and frontend tree for cache keys
+        id: versions
+        run: |
+          echo "playwright=$(grep -A1 '^name = "playwright"$' uv.lock | sed -n 's/^version = "\(.*\)"$/\1/p')" >> "$GITHUB_OUTPUT"
+          echo "frontend=$(git rev-parse HEAD:front_end)" >> "$GITHUB_OUTPUT"
+      # Only main saves caches. Other PRs can't read a PR's copy, and it takes space
+      # from the caches every PR uses.
+      - parallel:
+          - name: Install uv
+            uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+            with:
+              version: "0.11.x"
+              enable-cache: true
+              cache-dependency-glob: "uv.lock"
+              prune-cache: true
+          - name: "Install Node"
+            uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+            with:
+              node-version-file: front_end/.nvmrc
+          - name: Setup Bun
+            uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+            with:
+              bun-version-file: front_end/package.json
+          - name: Restore Chromium headless shell
+            id: cache-chromium
+            uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            with:
+              path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+              key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.playwright }}
+          - name: Restore node_modules
+            id: cache-node-modules
+            uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            with:
+              path: front_end/node_modules
+              key: node-modules-${{ runner.os }}-${{ hashFiles('front_end/bun.lock', 'front_end/.nvmrc', 'front_end/package.json') }}
+          # A PR that changes migrations misses this and runs them on the original dump.
+          # Backend Checks runs every migration each time.
+          - name: Restore migrated database dump
+            id: cache-database
+            uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            with:
+              path: ${{ env.MIGRATED_DUMP }}
+              key: migrated-database-${{ hashFiles('*/migrations/*.py', 'uv.lock', '.github/workflows/integration_tests.yml') }}
+          - name: Restore Next.js build cache
+            id: next-cache
+            uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            with:
+              path: front_end/.next/cache
+              key: next-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('front_end/bun.lock', 'front_end/.nvmrc', 'front_end/next.config.mjs') }}-${{ steps.versions.outputs.frontend }}
+              restore-keys: |
+                next-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('front_end/bun.lock', 'front_end/.nvmrc', 'front_end/next.config.mjs') }}-
       - name: Install node_modules
         if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: cd front_end && bun ci
-      # Email templates are compiled from .mjml and not committed, so a checkout
-      # has none until this runs.
-      # Keep this version in sync with ARG MJML_VERSION in the Dockerfile.
-      - name: Compose MJML email templates
-        run: |
-          bun add -g mjml@5.4.0
-          uv run ./manage.py mjml_compose
-      - name: Build the frontend
-        run: cd front_end && NODE_OPTIONS=--max-old-space-size=8192 bun run build
+      - name: Build frontend
+        id: frontend
+        # A cache hit only restores intermediates. PRs still need a fresh build.
+        if: github.event_name == 'pull_request' || steps.next-cache.outputs.cache-hit != 'true'
+        background: true
+        run: cd front_end && PLAYWRIGHT_BUILD=1 NODE_OPTIONS=--max-old-space-size=8192 bun run build
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Wait for Postgres and Redis
+        wait: services
+      - parallel:
+          - name: Install Chromium headless shell
+            run: |
+              uv run --frozen playwright install --only-shell chromium
+              # Hosted runners normally have the system libraries already, even on a cache miss.
+              if ! uv run --frozen playwright screenshot about:blank "$RUNNER_TEMP/probe.png"; then
+                uv run --frozen playwright install-deps chromium
+                uv run --frozen playwright screenshot about:blank "$RUNNER_TEMP/probe.png"
+              fi
+          - name: Prepare the database
+            if: github.event_name == 'pull_request' || steps.cache-database.outputs.cache-hit != 'true'
+            shell: bash
+            run: |
+              if [[ -f "$MIGRATED_DUMP" ]]; then
+                pg_restore --dbname="$DATABASE_URL" --exit-on-error --jobs="$(nproc)" "$MIGRATED_DUMP"
+                exit
+              fi
+
+              curl -fsSL --retry 3 -o "$RUNNER_TEMP/test_metaculus.sql.zip" \
+                https://github.com/Metaculus/metaculus/releases/download/v0.0.1-alpha/test_metaculus.sql.zip
+              unzip -p "$RUNNER_TEMP/test_metaculus.sql.zip" test_metaculus.sql > "$RUNNER_TEMP/test_metaculus.sql"
+              psql "$DATABASE_URL" -c "CREATE EXTENSION vector;"
+              pg_restore --dbname="$DATABASE_URL" --clean --no-privileges --no-owner --if-exists \
+                --schema=public "$RUNNER_TEMP/test_metaculus.sql"
+              uv run ./manage.py migrate
+
+              # Repair imported IDs once, while this job owns the fresh database.
+              uv run ./manage.py sqlsequencereset posts questions comments | psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL"
+
+              if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+                pg_dump --format=custom --file="$MIGRATED_DUMP" "$DATABASE_URL"
+              fi
+          - name: Compose MJML email templates
+            if: github.event_name == 'pull_request'
+            run: |
+              # Keep this version in sync with ARG MJML_VERSION in the Dockerfile.
+              bun add -g mjml@5.4.0
+              uv run ./manage.py mjml_compose
+          - name: Collect static files
+            if: github.event_name == 'pull_request'
+            run: uv run ./manage.py collectstatic --noinput
+      - name: Wait for the frontend build
+        wait: frontend
+      - name: Save Chromium headless shell for future PRs
+        if: github.event_name == 'push' && steps.cache-chromium.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: ${{ steps.cache-chromium.outputs.cache-primary-key }}
+      - name: Save node_modules for future PRs
+        if: github.event_name == 'push' && steps.cache-node-modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: front_end/node_modules
+          key: ${{ steps.cache-node-modules.outputs.cache-primary-key }}
+      - name: Save migrated database dump for future PRs
+        if: github.event_name == 'push' && steps.cache-database.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.MIGRATED_DUMP }}
+          key: ${{ steps.cache-database.outputs.cache-primary-key }}
+      - name: Save Next.js build cache for future PRs
+        if: github.event_name == 'push' && steps.next-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: front_end/.next/cache
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
       - name: Run the integration tests
-        run: |
-          uv run ./manage.py migrate
-          PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH} scripts/tests/run_integration_tests.sh
-      - name: Create trace.zip
-        if: ${{ !cancelled() }}
-        run: |
-          mkdir -p trace && cd trace && unzip ../trace.zip && rm ../trace.zip
+        id: integration
+        if: github.event_name == 'pull_request'
+        run: scripts/tests/run_integration_tests.sh
       # Uncomment this to stop the job at this spot, and get a remote shell into the VM
       # - name: Get tty-share
       #   if: always()
@@ -126,11 +194,12 @@ jobs:
       #     chmod u+x ./tty-share
       #     export TERM=xterm-256color
       #     ./tty-share -A --public --headless --headless-cols 255 --headless-rows 50 --no-wait --listen :8001
-      - name: "Upload trace.zip"
-        uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+      - name: Upload Playwright traces
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.integration.outcome != 'skipped' }}
         with:
           if-no-files-found: error
           retention-days: 90
           name: playwright-trace
-          path: trace/
+          compression-level: 0
+          path: traces/*.zip

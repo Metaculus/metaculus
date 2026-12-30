@@ -1,12 +1,13 @@
 from typing import Iterable
 
+from django.db.models import Q
 from django.db.models.query import QuerySet
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from authentication.auth import FallbackTokenAuthentication
-from comments.constants import TimeWindow
+from comments.constants import COMMENT_TEXT_MAX_LENGTH, TimeWindow
 from comments.models import Comment, KeyFactor, CommentsOfTheWeekEntry
 from comments.utils import comments_extract_user_mentions_mapping
 from posts.models import Post
@@ -174,22 +175,17 @@ class CommentSerializer(serializers.ModelSerializer):
         return ForecastSerializer(value.included_forecast).data
 
 
-class OldAPICommentWriteSerializer(serializers.Serializer):
-    comment_text = serializers.CharField(required=True)
-    question = serializers.PrimaryKeyRelatedField(required=True, queryset=Post.objects)
-    submit_type = serializers.ChoiceField(required=True, choices=["N", "S"])
-    include_latest_prediction = serializers.BooleanField(required=False)
-
-    def validated_question(self, value):
-        return Post.objects.get(pk=value)
-
-
 class CommentWriteSerializer(serializers.ModelSerializer):
     on_post = serializers.IntegerField(required=True)
     parent = serializers.IntegerField(required=False, allow_null=True)
     is_private = serializers.BooleanField(required=False, default=False)
     included_forecast = serializers.BooleanField(required=False, default=False)
-    text = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    text = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        max_length=COMMENT_TEXT_MAX_LENGTH,
+    )
     key_factors = KeyFactorWriteSerializer(many=True, allow_null=True, required=False)
 
     class Meta:
@@ -226,8 +222,17 @@ class CommentWriteSerializer(serializers.ModelSerializer):
         if not value:
             return value
 
+        # Gated replies are first validated while signed out.
+        visible = Q(is_private=False)
+        user = self.context.get("user")
+        if user:
+            visible |= Q(author_id=user.id)
+
         parent = Comment.objects.filter(
-            pk=value, on_post__in=self.get_visible_posts()
+            visible,
+            pk=value,
+            on_post__in=self.get_visible_posts(),
+            is_soft_deleted=False,
         ).first()
 
         if not parent:

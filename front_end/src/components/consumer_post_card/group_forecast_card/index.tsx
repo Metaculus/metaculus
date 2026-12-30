@@ -11,10 +11,10 @@ import {
   isMultipleChoicePost,
 } from "@/utils/questions/helpers";
 
-import TimeSeriesChart from "../time_series_chart";
 import DateForecastCard from "./date_forecast_card";
 import NumericForecastCard from "./numeric_forecast_card";
 import PercentageForecastCard from "./percentage_forecast_card";
+import TimeSeriesChart from "../time_series_chart";
 
 type Props = {
   post: PostWithForecasts;

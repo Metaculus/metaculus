@@ -1,3 +1,4 @@
+import pytest
 from rest_framework.reverse import reverse
 
 from projects.models import ProjectUserPermission
@@ -63,3 +64,33 @@ def test_communities_update(user1, user1_client, community_public):
     response = user1_client.put(url, data={"name": "Updated"})
     assert response.status_code == 200
     assert response.data["name"] == "Updated"
+
+
+@pytest.mark.parametrize("permission", ["admin", "curator", ""])
+def test_community_rejects_unsupported_defaults(
+    user1, user1_client, community_public, permission
+):
+    ProjectUserPermission.objects.create(
+        user=user1, project=community_public, permission=ObjectPermission.ADMIN
+    )
+    url = reverse("community-update", kwargs={"pk": community_public.pk})
+    response = user1_client.put(url, {"default_permission": permission}, format="json")
+
+    assert response.status_code == 400
+    assert "default_permission" in response.data
+    community_public.refresh_from_db()
+    assert community_public.default_permission == ObjectPermission.FORECASTER
+
+
+def test_community_can_set_safe_defaults(user1, user1_client, community_public):
+    ProjectUserPermission.objects.create(
+        user=user1, project=community_public, permission=ObjectPermission.ADMIN
+    )
+    url = reverse("community-update", kwargs={"pk": community_public.pk})
+    for permission in (None, ObjectPermission.VIEWER, ObjectPermission.FORECASTER):
+        response = user1_client.put(
+            url, {"default_permission": permission}, format="json"
+        )
+        assert response.status_code == 200, response.data
+        community_public.refresh_from_db()
+        assert community_public.default_permission == permission

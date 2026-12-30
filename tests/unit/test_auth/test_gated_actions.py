@@ -98,6 +98,14 @@ class TestValidateGatedAction:
 
 
 class TestApplyPendingAction:
+    def test_swallows_cache_failure(self, user1, mocker):
+        mocker.patch(
+            "authentication.services.gated_actions.pop_pending_action",
+            side_effect=ConnectionError,
+        )
+
+        assert apply_pending_action(user1) is None
+
     def test_applies_vote(self, user1, user2, public_post):
         set_pending_action(
             user2.id, "post_vote", {"post": public_post.pk, "direction": 1}
@@ -173,6 +181,20 @@ class TestPostSubscribeAction:
                 {
                     "type": "post_subscribe",
                     "payload": {"post": 1, "subscriptions": [{"type": "nope"}]},
+                }
+            )
+
+    def test_validate_recurrence_interval(self):
+        subscription = {
+            "type": "specific_time",
+            "next_trigger_datetime": "2024-10-13T00:00:00Z",
+            "recurrence_interval": "00:30:00",
+        }
+        with pytest.raises(ValidationError):
+            validate_gated_action(
+                {
+                    "type": "post_subscribe",
+                    "payload": {"post": 1, "subscriptions": [subscription]},
                 }
             )
 

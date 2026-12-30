@@ -63,7 +63,7 @@ function parseAggregationData({
         highlighted: false,
         active: true,
         resolution: question.resolution,
-        displayedResolution: !!question.resolution
+        displayedResolution: question.resolution
           ? formatResolution({
               resolution: question.resolution,
               questionType: question.type,
@@ -172,7 +172,7 @@ function parseAggregationData({
       highlighted: false,
       active: true,
       resolution: question.resolution,
-      displayedResolution: !!question.resolution
+      displayedResolution: question.resolution
         ? formatResolution({
             resolution: question.resolution,
             questionType: question.type,

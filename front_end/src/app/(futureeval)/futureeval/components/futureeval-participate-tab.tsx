@@ -206,7 +206,7 @@ const FutureEvalTournamentOverview: React.FC = () => {
       description:
         "Our primary tournament with ~4-month seasons starting every January, May, and September, each with 300–400 questions across all formats.",
       primary: true,
-      href: "/tournaments/?search=futureeval",
+      href: "/tournaments/?search=futureeval&sort_by=-start_date",
     },
     {
       icon: faBolt,
@@ -222,18 +222,18 @@ const FutureEvalTournamentOverview: React.FC = () => {
       title: "Market Pulse",
       tag: "~$7k · bot-eligible",
       description:
-        "Bots compete for prizes by continuously updating forecasts on numeric group questions throughout each question's lifetime.",
+        "Bots compete for prizes by continuously updating forecasts on market trends and company performance.",
       primary: false,
-      href: "/tournaments/?search=market+pulse",
+      href: "/tournaments/?search=market+pulse&sort_by=-start_date",
     },
     {
       icon: faUsers,
       title: "Metaculus Cup",
       tag: "practice",
       description:
-        "Test your bot against human forecasters on diverse questions — bots aren't prize-eligible but it's a great strength benchmark.",
+        "Test your bot against human forecasters on a smaller set of diverse questions. Bots aren't prize-eligible.",
       primary: false,
-      href: "/tournaments/?search=metaculus+cup",
+      href: "/tournaments/?search=metaculus+cup&sort_by=-start_date",
     },
   ] as const;
 
@@ -320,8 +320,9 @@ const FutureEvalTournamentOverview: React.FC = () => {
             FE_COLORS.textSubheading
           )}
         >
-          If participating in the Seasonal Bot Tournament, LLM inference costs
-          are covered free-of-charge, courtesy of OpenAI, Anthropic, and Google.
+          LLM credit grants are provided for the seasonal tournament to
+          non-commercial bots who prove themselves in MiniBench, courtesy of
+          OpenAI, Anthropic, and Google.
         </p>
       </div>
 
@@ -415,7 +416,7 @@ const FutureEvalResourceCard: React.FC<ResourceCardProps> = ({
   return (
     <Link
       href={href}
-      aria-label={`${title} — open`}
+      aria-label={`${title}: open`}
       className={cn(
         "group block flex-1 rounded-[10px] no-underline",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-futureeval-primary-light dark:focus-visible:ring-futureeval-primary-dark"

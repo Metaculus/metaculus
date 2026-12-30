@@ -4,12 +4,12 @@ import { getTranslations } from "next-intl/server";
 import { PostWithForecasts } from "@/types/post";
 import cn from "@/utils/core/cn";
 
+import CvBar, { GradientColorStop, ThemedColor } from "./cv_bar";
 import { MIDTERMS_COLORS } from "../constants";
 import {
   CONGRESS_OUTCOME_LABELS,
   CongressOutcomeKey as OutcomeKey,
 } from "../data";
-import CvBar, { GradientColorStop, ThemedColor } from "./cv_bar";
 import { getMultipleChoiceOptionProbability } from "../helpers/post_utils";
 
 // Themed color tokens for the bars.

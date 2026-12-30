@@ -226,7 +226,7 @@ const ContributionsTable: FC<Props> = ({
             </td>
             {leaderboardType === "peer_global" && (
               <td className="w-20 py-1.5 text-sm font-medium leading-4">
-                {!!contribution.coverage
+                {contribution.coverage
                   ? (contribution.coverage * 100).toFixed(1) + "%"
                   : "0%"}
               </td>

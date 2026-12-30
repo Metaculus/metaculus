@@ -104,7 +104,7 @@ const ProjectLeaderboardTable: FC<Props> = ({
     if (withRankCI) count += 1;
     if (isAdvanced) count += 2;
     if (isAdvanced && withScoreCI) count += 1;
-    if (!!leaderboardDetails.prize_pool) {
+    if (leaderboardDetails.prize_pool) {
       count += isAdvanced ? 3 : 1;
     }
     return count;

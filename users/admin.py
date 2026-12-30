@@ -17,13 +17,14 @@ from questions.models import Forecast
 from users.models import User, UserCampaignRegistration, UserSpamActivity
 from users.services.common import (
     clean_user_data_delete,
+    handle_profile_spam,
     mark_user_as_spam,
     soft_delete_user,
 )
 from users.services.spam_detection import (
     CONFIDENCE_THRESHOLD,
+    PROFILE_SPAM_REPORT_THRESHOLD,
     check_profile_data_for_spam,
-    send_deactivation_email,
 )
 
 
@@ -255,7 +256,13 @@ class UserAdmin(admin.ModelAdmin):
         BotFilter,
         AutocompleteFilterFactory("Bot Owner", "bot_owner"),
     ]
-    readonly_fields = ["old_usernames", "auth_revoked_at", "email_changed_at"]
+    readonly_fields = [
+        "view_comments",
+        "view_forecasts",
+        "old_usernames",
+        "auth_revoked_at",
+        "email_changed_at",
+    ]
     autocomplete_fields = ["bot_owner"]
     inlines = [BotInline, ProjectUserPermissionInline]
 
@@ -324,6 +331,17 @@ class UserAdmin(admin.ModelAdmin):
 
     authored_comments.short_description = "Comments"
 
+    def view_comments(self, obj):
+        url = reverse("admin:comments_comment_changelist") + f"?author={obj.id}"
+        return format_html('<a href="{}">View Comments</a>', url)
+
+    def view_forecasts(self, obj):
+        url = (
+            reverse("admin:questions_forecast_changelist")
+            + f"?author={obj.id}&spam_authors=include"
+        )
+        return format_html('<a href="{}">View Forecasts</a>', url)
+
     def bio_length(self, obj):
         return len(obj.bio) if obj.bio else 0
 
@@ -344,16 +362,29 @@ class UserAdmin(admin.ModelAdmin):
     )
 
     def run_profile_spam_detection_on_selected(self, request, queryset: QuerySet[User]):
+        flagged = deactivated = 0
         for user in queryset:
-            is_spam, _ = check_profile_data_for_spam(
+            spam_confidence, reason = check_profile_data_for_spam(
                 user=user,
                 bio=user.bio,
                 website=user.website,
             )
-
-            if is_spam:
-                mark_user_as_spam(user)
-                send_deactivation_email(user.email)
+            if spam_confidence >= PROFILE_SPAM_REPORT_THRESHOLD:
+                flagged += 1
+            # same bands as a profile update, minus the staff email
+            if handle_profile_spam(
+                user,
+                {"bio": user.bio, "website": user.website},
+                spam_confidence,
+                reason,
+                notify_admins=False,
+            ):
+                deactivated += 1
+        self.message_user(
+            request,
+            f"{flagged} flagged as suspected spam (see User spam activities), "
+            f"{deactivated} of them deactivated.",
+        )
 
     def revoke_all_sessions(self, request, queryset: QuerySet[User]):
         for user in queryset:
@@ -434,6 +465,11 @@ class UserAdmin(admin.ModelAdmin):
             if field in fields:
                 fields.remove(field)
             fields.append(field)
+        for field in ["view_forecasts", "view_comments"]:
+            if field in fields:
+                fields.remove(field)
+            if obj:
+                fields.insert(0, field)
         return fields
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
@@ -498,6 +534,8 @@ class UserSpamActivityAdmin(admin.ModelAdmin):
                 url = f"/admin/posts/post/{obj.content_id}/change/"
             case UserSpamActivity.SpamContentType.NOTEBOOK:
                 url = f"/admin/posts/notebook/{obj.content_id}/change/"
+            case UserSpamActivity.SpamContentType.PROFILE:
+                url = f"/admin/users/user/{obj.content_id}/change/"
             case _:
                 url = None
 

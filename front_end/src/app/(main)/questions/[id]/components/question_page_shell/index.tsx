@@ -37,6 +37,7 @@ import {
   QuestionWithForecasts,
   QuestionWithNumericForecasts,
 } from "@/types/question";
+import { trackDeferredFirstTournamentForecasts } from "@/utils/analytics";
 import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvailability";
 import { sortGroupPredictionOptions } from "@/utils/questions/groupOrdering";
 import {
@@ -472,6 +473,12 @@ const QuestionPageShell: FC<Props> = ({
   mobileSidebar,
 }) => {
   const { post, toggle } = useReputationWeightedToggle(postData);
+
+  useEffect(
+    () => trackDeferredFirstTournamentForecasts(postData.projects),
+    [postData.projects]
+  );
+
   return (
     <QuestionLayoutProvider>
       <QuestionVariantComposer

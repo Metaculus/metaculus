@@ -47,6 +47,8 @@ def social_providers_api_view(request):
 class SocialCodeAuth(SocialTokenOnlyAuthView):
     class TokenSerializer(serializers.Serializer):
         tokens = serializers.SerializerMethodField()
+        is_new_account = serializers.BooleanField(source="is_new", default=False)
+        action_result = serializers.JSONField(default=None)
 
         def get_tokens(self, obj: User):
             return get_tokens_for_user(obj)
@@ -63,4 +65,6 @@ class SocialCodeAuth(SocialTokenOnlyAuthView):
         super().do_login(backend, user)
         # Same request that mints the JWT carries the gated action, so apply it
         # inline (best-effort, never blocks sign-in) - no Redis bridge needed.
-        validate_and_apply_gated_action(user, self.request.data.get("gated_action"))
+        user.action_result = validate_and_apply_gated_action(
+            user, self.request.data.get("gated_action")
+        )

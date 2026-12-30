@@ -25,6 +25,7 @@ import {
   VictoryThemeDefinition,
 } from "victory";
 
+import { ResolutionRangeInfo } from "@/components/forecast_maker/resolution/resolution_range_note";
 import { CHART_DASH } from "@/constants/chart_dash";
 import { CHART_STROKE_WIDTH } from "@/constants/chart_stroke";
 import { darkTheme, lightTheme } from "@/constants/chart_theme";
@@ -71,6 +72,7 @@ import OobBreakMarker, {
   OobBreakMarkerDatum,
 } from "./primitives/oob_break_marker";
 import ResolutionDiamond from "./primitives/resolution_diamond";
+import ResolutionRangeBar from "./primitives/resolution_range_bar";
 
 type ContinuousAreaColor = "orange" | "green" | "gray" | "purple";
 const CHART_COLOR_MAP: Record<ContinuousAreaType, ContinuousAreaColor> = {
@@ -115,6 +117,8 @@ type Props = {
   forceTickCount?: number; // is used on feed page
   variant?: "feed" | "question";
   withResolutionChip?: boolean;
+  // draw a resolution scored as a range (see resolution_lower_bound) as a bar
+  withResolutionRange?: boolean;
   withTodayLine?: boolean;
   globalScaling?: Scaling;
   colorOverride?: string;
@@ -143,6 +147,7 @@ const ContinuousAreaChart: FC<Props> = ({
   forceTickCount,
   variant = "question",
   withResolutionChip = true,
+  withResolutionRange = false,
   withTodayLine = true,
   globalScaling,
   colorOverride,
@@ -515,6 +520,31 @@ const ContinuousAreaChart: FC<Props> = ({
     if (resX > baseMax + EPS) return "right";
     return "in";
   }, [resX, forcedOobSide]);
+
+  // unscaled [lower, upper] of a range resolution, if it's drawn
+  const resolutionRange = useMemo<[number, number] | null>(() => {
+    const lower = question.resolution_lower_bound;
+    const upper = question.resolution_upper_bound;
+    if (!withResolutionRange || !lower || !upper || resPlacement !== "in") {
+      return null;
+    }
+    const toUnscaled = (bound: string) =>
+      unscaleNominalLocation(
+        question.type === QuestionType.Date
+          ? new Date(bound).getTime() / 1000
+          : Number(bound),
+        question.scaling
+      );
+    const range: [number, number] = [toUnscaled(lower), toUnscaled(upper)];
+    return range.every(Number.isFinite) ? range : null;
+  }, [
+    withResolutionRange,
+    question.resolution_lower_bound,
+    question.resolution_upper_bound,
+    question.type,
+    question.scaling,
+    resPlacement,
+  ]);
 
   const formattedResolution = formatResolution({
     resolution: question.resolution,
@@ -1194,6 +1224,15 @@ const ContinuousAreaChart: FC<Props> = ({
               </VictoryPortal>
             )}
 
+          {/* Resolution range, under the resolution point */}
+          {resolutionRange && (
+            <VictoryScatter
+              data={[
+                { x: resolutionRange[0], xUpper: resolutionRange[1], y: 0 },
+              ]}
+              dataComponent={<ResolutionRangeBar />}
+            />
+          )}
           {/* Resolution point */}
           {resX != null && resPlacement === "in" && (
             <VictoryScatter
@@ -1241,6 +1280,11 @@ const ContinuousAreaChart: FC<Props> = ({
                       isDistributionChip
                       colorOverride={METAC_COLORS.purple["800"]}
                       resolution={formattedResolution}
+                      info={
+                        resolutionRange ? (
+                          <ResolutionRangeInfo iconClassName="block size-2.5 text-gray-0 dark:text-gray-0-dark" />
+                        ) : undefined
+                      }
                     />
                   </VictoryPortal>
                 }

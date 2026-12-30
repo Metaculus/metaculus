@@ -4,8 +4,8 @@ import { ReactNode } from "react";
 import { PostWithForecasts } from "@/types/post";
 
 import ChamberRowTooltip from "./chamber_row_tooltip";
-import { MIDTERMS_COLORS } from "../constants";
 import CvBar, { ThemedColor } from "./cv_bar";
+import { MIDTERMS_COLORS } from "../constants";
 import {
   CONGRESS_OUTCOME_LABELS,
   CURRENT_HOUSE,

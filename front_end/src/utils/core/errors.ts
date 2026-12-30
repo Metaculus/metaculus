@@ -73,6 +73,35 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A server action got a response that didn't come from the app, e.g. a
+ * Cloudflare page. Keeps Next's message and the default name, because error
+ * pages show the name and Sentry groups by it.
+ */
+export class UnexpectedActionResponseError extends Error {
+  public actionResponse: {
+    status: number;
+    contentType: string | null;
+    cfMitigated: string | null;
+    cfRay: string | null;
+  };
+
+  constructor({ status, headers }: Response) {
+    super("An unexpected response was received from the server.");
+    this.actionResponse = {
+      status,
+      contentType: headers.get("content-type"),
+      cfMitigated: headers.get("cf-mitigated"),
+      cfRay: headers.get("cf-ray"),
+    };
+  }
+
+  // Not instanceof: Sentry's entry point may hold its own copy of this class
+  static is(err: unknown): err is UnexpectedActionResponseError {
+    return err instanceof Error && "actionResponse" in err;
+  }
+}
+
 export function isCloudflareChallenge(err: unknown): boolean {
   return (
     ApiError.isApiError(err) &&
@@ -182,6 +211,21 @@ export const SENTRY_DENY_URLS: (string | RegExp)[] = [
 
 export function beforeSentryAlertSend(event: ErrorEvent, hint: EventHint) {
   const error = hint.originalException;
+
+  if (UnexpectedActionResponseError.is(error)) {
+    const { status, cfMitigated } = error.actionResponse;
+    event.contexts = {
+      ...event.contexts,
+      server_action_response: error.actionResponse,
+    };
+    event.tags = {
+      ...event.tags,
+      "server_action.status": status,
+      "server_action.cf_mitigated": cfMitigated ?? "none",
+    };
+
+    return event;
+  }
 
   if (
     !ApiError.isApiError(error) &&

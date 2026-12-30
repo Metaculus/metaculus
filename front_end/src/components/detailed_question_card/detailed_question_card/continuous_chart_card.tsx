@@ -18,6 +18,7 @@ import QuestionHeaderCPStatus from "@/app/(main)/questions/[id]/components/quest
 import NumericTimeline from "@/components/charts/numeric_timeline";
 import QuestionPredictionTooltip from "@/components/charts/primitives/question_prediction_tooltip";
 import ContinuousPredictionChart from "@/components/forecast_maker/continuous_input/continuous_prediction_chart";
+import { keepPageOnMissingChunk } from "@/components/outdated_page_notice";
 import Button from "@/components/ui/button";
 import { GroupButton } from "@/components/ui/button_group";
 import { useAuth } from "@/contexts/auth_context";
@@ -46,9 +47,12 @@ import {
 
 import { useFullAggregation } from "./hooks/use_full_aggregation";
 
-const Histogram = dynamic(() => import("@/components/charts/histogram"), {
-  ssr: false,
-});
+const Histogram = dynamic(
+  () => import("@/components/charts/histogram").catch(keepPageOnMissingChunk),
+  {
+    ssr: false,
+  }
+);
 
 type Props = {
   question: QuestionWithNumericForecasts;

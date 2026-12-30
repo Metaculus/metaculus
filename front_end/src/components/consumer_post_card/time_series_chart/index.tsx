@@ -1,7 +1,6 @@
 "use client";
 
 import "./styles.scss";
-
 import { parse, isValid } from "date-fns";
 import { isNil, round } from "lodash";
 import { useLocale } from "next-intl";
@@ -36,8 +35,8 @@ import { getQuestionForecastAvailability } from "@/utils/questions/forecastAvail
 import { getContinuousGroupScaling } from "@/utils/questions/helpers";
 import { isUnsuccessfullyResolved } from "@/utils/questions/resolution";
 
-import UpcomingCP from "../upcoming_cp";
 import TimeSeriesLabel from "./time_series_label";
+import UpcomingCP from "../upcoming_cp";
 
 type Props = {
   questions: QuestionWithNumericForecasts[];
@@ -588,22 +587,20 @@ function adjustLabelsForDisplay(
   const labelMargin = 5;
   const charWidth = calculateCharWidth(isBarLabel ? 14 : 14);
 
-  const labels = [
-    ...datum.map((item) => {
-      let adjustedLabel = isBarLabel ? item.label : item.x;
-      if (isBarLabel) {
-        if (item.isEmpty) {
-          adjustedLabel = "?";
-        } else if (item.isClosed) {
-          adjustedLabel = "closed";
-        } else if (item.resolution) {
-          adjustedLabel = "resolved";
-        }
+  const labels = datum.map((item) => {
+    let adjustedLabel = isBarLabel ? item.label : item.x;
+    if (isBarLabel) {
+      if (item.isEmpty) {
+        adjustedLabel = "?";
+      } else if (item.isClosed) {
+        adjustedLabel = "closed";
+      } else if (item.resolution) {
+        adjustedLabel = "resolved";
       }
+    }
 
-      return truncateLabel(adjustedLabel, 25);
-    }),
-  ];
+    return truncateLabel(adjustedLabel, 25);
+  });
 
   if (!charWidth) {
     return { labelVisibilityMap: labels.map(() => true), widthPerLabel: 0 };

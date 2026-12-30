@@ -50,7 +50,7 @@ from posts.services.notes import update_private_note, get_private_notes_feed
 from posts.services.onboarding import get_onboarding_feed
 from posts.services.spam_detection import check_and_handle_post_spam
 from posts.services.subscriptions import update_post_subscriptions
-from posts.utils import check_can_edit_post, get_post_slug
+from posts.utils import check_can_delete_post, check_can_edit_post, get_post_slug
 from projects.models import Project
 from projects.permissions import ObjectPermission
 from projects.services.common import get_project_permission_for_user
@@ -336,8 +336,17 @@ def remove_from_project(request, pk):
     post = get_object_or_404(Post, pk=pk)
     check_can_edit_post(post, request.user)
 
-    project_id = request.data["project_id"]
-    post.projects.set([x for x in post.projects.all() if x.id != project_id])
+    project_id = serializers.IntegerField().run_validation(
+        request.data.get("project_id")
+    )
+    project = get_object_or_404(Project, pk=project_id)
+
+    # Editing the post is not enough: the target project's own curators decide
+    # what it lists, the same as for reposts
+    permission = get_project_permission_for_user(project, user=request.user)
+    ObjectPermission.can_remove_post_from_project(permission, raise_exception=True)
+
+    post.projects.remove(project)
     post.save()
     return Response({}, status=status.HTTP_200_OK)
 
@@ -441,10 +450,7 @@ def post_send_back_to_review_api_view(request, pk):
 @api_view(["DELETE"])
 def post_delete_api_view(request, pk):
     post = get_object_or_404(Post, pk=pk)
-
-    # Check permissions
-    permission = get_post_permission_for_user(post, user=request.user)
-    ObjectPermission.can_delete(permission, raise_exception=True)
+    check_can_delete_post(post, request.user)
 
     soft_delete_post(post)
 
@@ -488,7 +494,7 @@ def post_view_event_api_view(request: Request, pk: int):
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def upload_image_api_view(request):
-    image = request.data["image"]
+    image = request.data.get("image")
 
     file_url = validate_and_upload_image(image)
 

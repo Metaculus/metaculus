@@ -10,9 +10,9 @@ import { ProjectPermissions } from "@/types/post";
 import { QuestionType } from "@/types/question";
 import { getPublicSettings } from "@/utils/public_settings.server";
 
+import QuestionDraftCleanup from "./components/question_draft_cleanup";
 import { EXPRESSION_OF_INTEREST_FORM_URL } from "../../services/pro-forecasters/constants/expression_of_interest_form";
 import QuestionTypePicker from "../components/question_type_picker";
-import QuestionDraftCleanup from "./components/question_draft_cleanup";
 
 const linkClassName =
   "text-blue-800 hover:text-blue-900 dark:text-blue-800-dark dark:hover:text-blue-900-dark";

@@ -21,6 +21,10 @@ from users.models import User
 from utils.models import TimeStampedModel, TranslatedModel, validate_alpha_slug
 
 
+# A default applies to everyone, including anonymous visitors.
+PROJECT_DEFAULT_PERMISSIONS = (ObjectPermission.VIEWER, ObjectPermission.FORECASTER)
+
+
 class ProjectsQuerySet(models.QuerySet):
     def filter_topic(self):
         return self.filter(type=Project.ProjectTypes.TOPIC)
@@ -481,7 +485,11 @@ class Project(TimeStampedModel, TranslatedModel):  # type: ignore
 
         qs = User.objects.all()
 
-        if self.default_permission in permissions:
+        # A misconfigured default must never expand a privileged group to everyone.
+        if (
+            self.default_permission in PROJECT_DEFAULT_PERMISSIONS
+            and self.default_permission in permissions
+        ):
             return qs
 
         return qs.filter(

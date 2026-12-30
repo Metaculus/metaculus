@@ -4,8 +4,7 @@ import { isNil } from "lodash";
 import { useTranslations } from "next-intl";
 import { ReactNode, useMemo } from "react";
 
-import { LogOut } from "@/app/(main)/accounts/actions";
-import { useAuth } from "@/contexts/auth_context";
+import { logOut, useAuth } from "@/contexts/auth_context";
 import { useModal } from "@/contexts/modal_context";
 import { usePublicSettings } from "@/contexts/public_settings_context";
 import { useBreakpoint } from "@/hooks/tailwind";
@@ -225,40 +224,38 @@ const useNavbarLinks = ({
   ]);
 
   const mobileMenuLinks = useMemo(() => {
-    const mainLinks: MobileMenuItemDefinition[] = [
-      ...(!isNil(community)
-        ? [
-            { href: null, label: t("community"), isTitle: true },
-            { href: `/c/${community.slug}`, label: t("questions") },
-          ]
-        : [
-            {
-              ...LINKS.tournaments,
-              className: cn("hidden", {
-                "max-[374px]:flex": !isNil(user),
-                "max-[511px]:flex": isNil(user),
-              }),
-            },
-            ...(PUBLIC_MINIMAL_UI
-              ? [LINKS.leaderboards]
-              : [
-                  LINKS.discover,
-                  LINKS.services,
-                  LINKS.leaderboards,
-                  LINKS.commentsFeed,
-                ]),
-            { href: null, label: t("about"), isTitle: true },
-            ...(PUBLIC_MINIMAL_UI
-              ? [LINKS.trackRecord]
-              : [
-                  LINKS.about,
-                  LINKS.press,
-                  LINKS.news,
-                  LINKS.trackRecord,
-                  LINKS.faq,
-                ]),
-          ]),
-    ];
+    const mainLinks: MobileMenuItemDefinition[] = !isNil(community)
+      ? [
+          { href: null, label: t("community"), isTitle: true },
+          { href: `/c/${community.slug}`, label: t("questions") },
+        ]
+      : [
+          {
+            ...LINKS.tournaments,
+            className: cn("hidden", {
+              "max-[374px]:flex": !isNil(user),
+              "max-[511px]:flex": isNil(user),
+            }),
+          },
+          ...(PUBLIC_MINIMAL_UI
+            ? [LINKS.leaderboards]
+            : [
+                LINKS.discover,
+                LINKS.services,
+                LINKS.leaderboards,
+                LINKS.commentsFeed,
+              ]),
+          { href: null, label: t("about"), isTitle: true },
+          ...(PUBLIC_MINIMAL_UI
+            ? [LINKS.trackRecord]
+            : [
+                LINKS.about,
+                LINKS.press,
+                LINKS.news,
+                LINKS.trackRecord,
+                LINKS.faq,
+              ]),
+        ];
 
     let accountLinks: MobileMenuItemDefinition[] = [];
 
@@ -292,7 +289,7 @@ const useNavbarLinks = ({
               },
             ]
           : []),
-        { href: null, label: t("logout"), onClick: () => void LogOut() },
+        { href: null, label: t("logout"), onClick: () => void logOut() },
       ];
     } else {
       // For logged out users, add account links to main links (they're conditionally hidden)

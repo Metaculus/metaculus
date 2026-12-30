@@ -118,7 +118,7 @@ export default function DistributionCard({
       );
       if ("error" in result) throw new Error(result.error);
       const safeName = `${questionTitle}-${method.id}`
-        .replace(/[^A-Za-z0-9_.\-]/g, "_")
+        .replace(/[^A-Za-z0-9_.-]/g, "_")
         .replace(/_+/g, "_");
       saveAs(base64ToBlob(result.dataUrl), `${safeName}.zip`);
     } catch (error) {

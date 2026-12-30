@@ -1,5 +1,4 @@
 import "@fortawesome/fontawesome-svg-core/styles.css";
-
 import { redirect } from "next/navigation";
 
 import ServerProfileApi from "@/services/api/profile/profile.server";

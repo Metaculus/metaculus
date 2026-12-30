@@ -16,10 +16,10 @@ import { AddKeyFactorsButton } from "./add_button";
 import KeyFactorsAddModal from "./add_modal/key_factors_add_modal";
 import { getKeyFactorsLimits } from "./hooks";
 import { KeyFactorItem } from "./item_view";
-import KeyFactorsGridPlaceholder from "./key_factors_grid_placeholder";
-import { useQuestionLayoutSafe } from "../question_layout/question_layout_context";
 import QuestionLinkKeyFactorItem from "./item_view/question_link/question_link_key_factor_item";
 import KeyFactorDetailOverlay from "./key_factor_detail_overlay";
+import KeyFactorsGridPlaceholder from "./key_factors_grid_placeholder";
+import { useQuestionLayoutSafe } from "../question_layout/question_layout_context";
 
 const GRID_PLACEHOLDER_SLOTS = 3;
 
@@ -132,9 +132,9 @@ const KeyFactorsFeed: FC<Props> = ({ post, truncateText, hideOverlay }) => {
   const preloadedComment = useMemo(
     () =>
       selectedKeyFactor
-        ? comments
+        ? (comments
             .flatMap((c) => [c, ...(c.children ?? [])])
-            .find((c) => c.id === selectedKeyFactor.comment_id) ?? null
+            .find((c) => c.id === selectedKeyFactor.comment_id) ?? null)
         : null,
     [comments, selectedKeyFactor]
   );

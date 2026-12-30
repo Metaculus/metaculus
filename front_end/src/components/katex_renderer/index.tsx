@@ -31,7 +31,7 @@ const KatexRenderer: FC<Props> = ({ equation, inline, onClick }) => {
 
   return (
     <span
-      role={!!onClick ? "button" : "math"}
+      role={onClick ? "button" : "math"}
       tabIndex={-1}
       onClick={onClick}
       ref={katexElementRef}

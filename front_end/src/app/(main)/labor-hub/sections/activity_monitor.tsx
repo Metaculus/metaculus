@@ -4,13 +4,13 @@ import { GroupTimelineMarker } from "@/components/charts/primitives/timeline_mar
 import cn from "@/utils/core/cn";
 
 import {
-  RAW_ACTIVITY_MONITOR_DATA,
-  RawActivityMonitorEntry,
-} from "../activity_data";
-import {
   ActivityMonitorEntry,
   ActivityMonitorInteractive,
 } from "./activity_monitor_interactive";
+import {
+  RAW_ACTIVITY_MONITOR_DATA,
+  RawActivityMonitorEntry,
+} from "../activity_data";
 import { QuestionLoader } from "../components/question_cards/question";
 import { SectionHeader } from "../components/section";
 import { LABOR_HUB_POST_IDS } from "../data";

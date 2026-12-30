@@ -7,9 +7,9 @@ import ReusableGradientCarousel from "@/components/gradient-carousel";
 import Button from "@/components/ui/button";
 import cn from "@/utils/core/cn";
 
+import FutureEvalModelBar from "./futureeval-model-bar";
 import { FE_COLORS, FE_TYPOGRAPHY } from "../../theme";
 import FutureEvalComingSoonBanner from "../futureeval-coming-soon-banner";
-import FutureEvalModelBar from "./futureeval-model-bar";
 import { useFutureEvalLeaderboard } from "../leaderboard/futureeval-leaderboard-provider";
 import { entryIconPair, entryLabel, isAggregate } from "../leaderboard/utils";
 
