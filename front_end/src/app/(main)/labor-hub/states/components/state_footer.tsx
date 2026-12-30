@@ -1,61 +1,118 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { type ReactNode } from "react";
 
 import SectionToggle from "@/components/ui/section_toggle";
 import cn from "@/utils/core/cn";
 
 import { SectionCard, SectionHeader } from "../../components/section";
 import { FAQItem, MethodologyToggleBody } from "../../sections/methodology";
+import { AWF_CONTACT_EMAIL, CENTER_FOR_CIVIC_FUTURES_URL } from "../constants";
 import { STATE_SHAPES } from "../data/state_shapes";
 import { STATES, type StateConfig } from "../data/states";
 
-export async function StateMethodology() {
+const PRO_FORECASTERS_PATH = "/services/pro-forecasters/";
+const TRACK_RECORD_PATH = "/questions/track-record/";
+
+const internal = (href: string) => (chunks: ReactNode) => (
+  <Link href={href}>{chunks}</Link>
+);
+
+const external = (href: string) => (chunks: ReactNode) => (
+  <a href={href} target="_blank" rel="noopener noreferrer">
+    {chunks}
+  </a>
+);
+
+/** The page's "About these forecasts" section: what the page is, how to read it and where to learn more. */
+export async function StateMethodology({ state }: { state: StateConfig }) {
   const t = await getTranslations();
+  const ccf = external(CENTER_FOR_CIVIC_FUTURES_URL);
+  const metaculus = internal("/about/");
   const toggles = [
     {
-      title: t("laborHubStateWhyTrust"),
+      title: t("laborHubStateAboutPage"),
       items: [
         {
-          question: t("laborHubStateTrustWhoQuestion"),
-          answer: t.rich("laborHubStateTrustWhoAnswer", {
-            link: (chunks) => (
-              <Link href="/services/pro-forecasters/">{chunks}</Link>
-            ),
+          question: t("laborHubStateWhatQuestion"),
+          answer: t.rich("laborHubStateWhatAnswer", {
+            state: state.name,
+            ccf,
+            metaculus,
           }),
         },
         {
-          question: t("laborHubStateTrustScoredQuestion"),
-          answer: t("laborHubStateTrustScoredAnswer"),
+          question: t("laborHubStateUseQuestion"),
+          answer: t("laborHubStateUseAnswer"),
         },
         {
-          question: t("laborHubStateTrustLimitsQuestion"),
-          answer: t("laborHubStateTrustLimitsAnswer"),
-        },
-      ],
-    },
-    {
-      title: t("laborHubStateMethods"),
-      items: [
-        {
-          question: t("laborHubStateMethodsNumberQuestion"),
-          answer: t("laborHubStateMethodsNumberAnswer"),
+          question: t("laborHubStateAiQuestion"),
+          answer: t("laborHubStateAiAnswer"),
         },
         {
-          question: t("laborHubStateMethodsSourcesQuestion"),
-          answer: t("laborHubStateMethodsSourcesAnswer"),
-        },
-      ],
-    },
-    {
-      title: t("laborHubStateTrackRecord"),
-      items: [
-        {
-          question: t("laborHubStateTrackRecordQuestion"),
-          answer: t.rich("laborHubStateTrackRecordAnswer", {
-            link: (chunks) => (
-              <Link href="/questions/track-record/">{chunks}</Link>
+          question: t("laborHubStateContactQuestion"),
+          answer: t.rich("laborHubStateContactAnswer", {
+            email: (chunks) => (
+              <a href={`mailto:${AWF_CONTACT_EMAIL}`}>{chunks}</a>
             ),
+          }),
+        },
+      ],
+    },
+    {
+      title: t("laborHubStateAboutForecasts"),
+      items: [
+        {
+          question: t("laborHubStateMetaculusQuestion"),
+          answer: t.rich("laborHubStateMetaculusAnswer", { metaculus }),
+        },
+        {
+          question: t("laborHubStateWhoQuestion"),
+          answer: t.rich("laborHubStateWhoAnswer", {
+            link: internal(PRO_FORECASTERS_PATH),
+          }),
+        },
+        {
+          question: t("laborHubStateReadQuestion"),
+          answer: t("laborHubStateReadAnswer"),
+        },
+        {
+          question: t("laborHubStateFactorsQuestion"),
+          answer: t("laborHubStateFactorsAnswer"),
+        },
+        {
+          question: t("laborHubStateCountsQuestion"),
+          answer: t("laborHubStateCountsAnswer"),
+        },
+        {
+          question: t("laborHubStateProjectionQuestion"),
+          answer: t("laborHubStateProjectionAnswer"),
+        },
+      ],
+    },
+    {
+      title: t("laborHubStateAboutScoring"),
+      items: [
+        {
+          question: t("laborHubStateScoredQuestion"),
+          answer: t("laborHubStateScoredAnswer"),
+        },
+        {
+          question: t("laborHubStateAccuracyQuestion"),
+          answer: t.rich("laborHubStateAccuracyAnswer", {
+            link: internal(TRACK_RECORD_PATH),
+          }),
+        },
+        {
+          question: t("laborHubStateLearnQuestion"),
+          answer: t.rich("laborHubStateLearnAnswer", {
+            about: metaculus,
+            pros: internal(PRO_FORECASTERS_PATH),
+            track: internal(TRACK_RECORD_PATH),
+            faq: internal("/faq/"),
+            hub: internal("/labor-hub/"),
+            ccf,
           }),
         },
       ],
@@ -63,7 +120,7 @@ export async function StateMethodology() {
   ];
 
   return (
-    <SectionCard>
+    <SectionCard id="about">
       <SectionHeader className="hidden sm:block">
         {t("laborHubStateMethodology")}
       </SectionHeader>
@@ -149,14 +206,20 @@ export async function StateCredits() {
   const t = await getTranslations();
   return (
     <footer className="grid items-center gap-4 border-t border-blue-400 pt-5 dark:border-blue-400-dark sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-7 sm:pt-7">
-      <Image
-        src="/partners/center-for-civic-futures.svg"
-        alt={t("laborHubStateCcfLogoAlt")}
-        width={157}
-        height={50}
-        unoptimized
-        className="h-[50px] w-auto dark:brightness-0 dark:invert"
-      />
+      <a
+        href={CENTER_FOR_CIVIC_FUTURES_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <Image
+          src="/partners/center-for-civic-futures.svg"
+          alt={t("laborHubStateCcfLogoAlt")}
+          width={157}
+          height={50}
+          unoptimized
+          className="h-[50px] w-auto dark:brightness-0 dark:invert"
+        />
+      </a>
       <p className="m-0 max-w-[46rem] text-sm text-blue-700 dark:text-blue-700-dark">
         {t("laborHubStateFunders")}
       </p>

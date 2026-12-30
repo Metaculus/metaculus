@@ -58,21 +58,10 @@ export default async function StatePage({
     getLocale(),
     fetchStatePageData(state),
   ]);
-  const updated =
-    data.updatedAt != null
-      ? new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(
-          new Date(data.updatedAt * 1000)
-        )
-      : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-3 pb-16 pt-4 sm:gap-6 sm:px-8 md:pt-8 xl:px-16">
-      <StateHead
-        state={state}
-        top={data.top}
-        updated={updated}
-        locale={locale}
-      />
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-3 pb-16 pt-4 sm:gap-6 sm:px-8 md:pt-8 xl:px-16 [&_[id]]:scroll-mt-24">
+      <StateHead state={state} top={data.top} own={data.own} locale={locale} />
 
       {data.top.map((forecast) => (
         <ForecastCard
@@ -103,7 +92,7 @@ export default async function StatePage({
         </section>
       )}
 
-      <StateMethodology />
+      <StateMethodology state={state} />
 
       <OtherStates current={state} />
       <HubCtaCard quiet />

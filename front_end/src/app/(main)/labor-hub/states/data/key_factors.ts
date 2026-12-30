@@ -28,117 +28,113 @@ export const KEY_FACTORS: Partial<
   maine: {
     "young-worker-hires": [
       {
-        text: "Hiring of this age group fell about 14% in Maine from 2022 to 2025.",
+        text: "Stable hiring fell 14% in Maine from 2022 to 2025.",
         direction: "down",
       },
       {
-        text: "Maine’s decline has been steady year to year, so Pros expect it to continue.",
+        text: "Hiring fell three years running, though each decline was smaller.",
         direction: "down",
       },
       {
-        text: "AI is already reducing entry-level hiring, and Pros expect that to continue.",
+        text: "One forecaster expects AI to reduce hiring for entry-level jobs.",
         direction: "down",
       },
       {
-        text: "One Pro thinks 2027 is too soon for AI to change overall hiring much.",
+        text: "Another expects little effect on overall hiring by 2027.",
         direction: "up",
       },
     ],
     "nonfarm-employment": [
       {
-        text: "Maine’s working-age population is shrinking, which limits job growth.",
+        text: "Maine’s shrinking working-age population limits job growth.",
         direction: "down",
       },
       {
-        text: "Maine’s job count was flat in 2026 through October.",
+        text: "Maine’s forecasting commission expects little change in employment through 2031.",
         direction: "down",
       },
       {
-        text: "Fewer of Maine’s jobs are in the industries most exposed to AI.",
+        text: "Maine’s mix of industries could limit job losses from automation.",
         direction: "up",
       },
       {
-        text: "Pros expect AI to lower the share of people with jobs through 2030.",
-        direction: "down",
-      },
-      {
-        text: "A recession could cut jobs sharply; a surprise jobs boom is much less likely.",
+        text: "A recession could cut jobs across many industries.",
         direction: "uncertain",
       },
     ],
     "office-admin-employment": [
       {
-        text: "These jobs were shrinking before AI, and the decline has sped up since 2019.",
+        text: "Maine lost 9% of office support jobs between May 2019 and May 2025.",
         direction: "down",
       },
       {
-        text: "Office work is about 1.7 times as exposed to AI as the average job.",
+        text: "Automating routine office work could leave employers needing fewer clerks.",
         direction: "down",
       },
       {
-        text: "Maine’s total job count is expected to be flat or lower, which removes a cushion.",
+        text: "One forecaster expects weak overall job growth to limit office hiring.",
         direction: "down",
       },
       {
-        text: "The official count blends three years of surveys, so late changes show up only in part.",
+        text: "Another expects fewer losses from automation because Maine relies less on call centers.",
         direction: "up",
       },
     ],
     "unemployment-insurance-weeks": [
       {
-        text: "Only about 20% of Maine workers are in jobs at high risk from AI.",
-        direction: "down",
-      },
-      {
-        text: "Tourism is more than a sixth of Maine’s jobs and would suffer if incomes fall elsewhere.",
+        text: "A drop in out-of-state tourism could lead to layoffs in Maine.",
         direction: "up",
       },
       {
-        text: "Claims are so low now that even a mild shock would move the number a lot.",
-        direction: "uncertain",
+        text: "One forecaster puts Maine among the states least exposed to automation.",
+        direction: "down",
       },
       {
-        text: "People who are never hired can’t claim benefits, so some AI harm won’t show up here.",
+        text: "First-time job seekers usually lack the work history to qualify for benefits.",
         direction: "down",
+      },
+      {
+        text: "How many workers still receive benefits in 2029 depends on when layoffs occur.",
+        direction: "uncertain",
       },
     ],
     "registered-nurses": [
       {
-        text: "Maine’s Department of Labor projects about 3.3% growth over five years.",
+        text: "Maine’s projected rate implies about 3.3% growth in registered nurse jobs over five years.",
         direction: "up",
       },
       {
-        text: "Maine’s population is aging, which raises demand for nursing care.",
+        text: "Maine’s aging population raises demand for nursing care.",
         direction: "up",
       },
       {
-        text: "Few nursing tasks are exposed to AI; the work is hands-on.",
+        text: "Much of nurses’ hands-on care is hard to automate.",
         direction: "up",
       },
       {
-        text: "About 90% of openings replace nurses who retire or leave, and training capacity is limited.",
+        text: "About nine in ten projected openings replace nurses who leave.",
         direction: "down",
       },
       {
-        text: "Maine’s health care payrolls grew only about 0.4% in the year to May 2026.",
+        text: "One forecaster expects limited training capacity to slow growth in nursing jobs.",
         direction: "down",
       },
     ],
     "customer-service-representatives": [
       {
-        text: "These jobs are among the easiest for AI to take over.",
+        text: "Maine lost about 36% of these jobs from May 2019 to May 2024.",
         direction: "down",
       },
       {
-        text: "Maine lost many of these jobs from 2019 to 2024, before recent AI advances.",
+        text: "Two forecasters see the state’s projected 11.5% drop through 2034 as too optimistic.",
         direction: "down",
       },
       {
-        text: "Official projections have underestimated recent losses, so Pros forecast a steeper drop.",
-        direction: "down",
+        text: "One forecaster sees much of Maine’s earlier decline as a one-time drop.",
+        direction: "up",
       },
       {
-        text: "Some remaining jobs may last because US-based service is a selling point.",
+        text: "Some companies attract customers by offering service from people in the United States.",
         direction: "up",
       },
     ],
@@ -146,178 +142,170 @@ export const KEY_FACTORS: Partial<
   "new-york": {
     "young-worker-hires": [
       {
-        text: "New York is the only state here where this hiring rose in the last two years.",
-        direction: "up",
+        text: "One forecaster cautions that home care payroll transfers may have inflated 2025 hiring.",
+        direction: "uncertain",
       },
       {
-        text: "Hiring is still about 13% below its 2022 peak.",
+        text: "Stable hiring in 2025 was 13% below its 2022 peak.",
         direction: "down",
       },
       {
-        text: "AI is already reducing entry-level hiring, and Pros expect that to continue.",
+        text: "One forecaster expects AI to reduce hiring for entry-level jobs.",
         direction: "down",
       },
       {
-        text: "New York’s numbers swing more from year to year than other states’.",
+        text: "Hiring has varied more in New York than in Maine or Vermont.",
         direction: "uncertain",
       },
     ],
     "nonfarm-employment": [
       {
-        text: "New York’s job market is less tied to national recessions than the other states’.",
+        text: "Growth in some industries could offset job losses elsewhere.",
         direction: "up",
       },
       {
-        text: "It gets the biggest lift from fast-growing industries.",
-        direction: "up",
-      },
-      {
-        text: "The share of New Yorkers with jobs hasn’t started falling, unlike in the other states.",
-        direction: "up",
-      },
-      {
-        text: "Pros expect AI to start lowering that share by 2030.",
+        text: "New York’s flat population could limit job growth.",
         direction: "down",
       },
       {
-        text: "Jobs grew only about 0.2% in 2026 through October.",
+        text: "One model rates New York jobs as more exposed to AI than jobs nationwide.",
+        direction: "down",
+      },
+      {
+        text: "One forecaster expects New York to weather national recessions better than other states.",
+        direction: "up",
+      },
+      {
+        text: "Another expects finance-led downturns to hit New York a little harder than the US.",
         direction: "down",
       },
     ],
     "office-admin-employment": [
       {
-        text: "New York was already losing these jobs faster than other states, for reasons unrelated to AI.",
+        text: "Office support jobs fell 15% from May 2019 to May 2025, versus 9% nationally.",
         direction: "down",
       },
       {
-        text: "Office work is about 1.7 times as exposed to AI as the average job.",
+        text: "Automating routine office work could leave employers needing fewer clerks.",
         direction: "down",
       },
       {
-        text: "New York’s stronger outlook for total jobs softens the decline.",
+        text: "One forecaster expects stronger statewide job growth to cushion office job losses.",
         direction: "up",
       },
       {
-        text: "The official count blends three years of surveys, so late changes show up only in part.",
-        direction: "up",
+        text: "Another expects medical secretary jobs to fall after a sharp rise in 2025.",
+        direction: "down",
       },
     ],
     "unemployment-insurance-weeks": [
       {
-        text: "Finance and corporate headquarters make New York sensitive to economy-wide shocks.",
+        text: "New York’s concentration of financial firms makes it vulnerable to economic shocks.",
         direction: "up",
       },
       {
-        text: "Unemployment has been below 5% for over four years, which rarely lasts.",
+        text: "One forecaster expects a relatively high share of unemployed workers to claim benefits.",
         direction: "up",
       },
       {
-        text: "In past downturns, New York’s claims peaked lower than other states’.",
+        text: "First-time job seekers usually lack the work history to qualify for benefits.",
         direction: "down",
       },
       {
-        text: "People who are never hired can’t claim benefits, so some AI harm won’t show up here.",
-        direction: "down",
+        text: "How many workers still receive benefits in 2029 depends on when layoffs occur.",
+        direction: "uncertain",
       },
     ],
     "finance-insurance-employment": [
       {
-        text: "These jobs have grown about 1% a year since 2010.",
+        text: "Finance and insurance jobs grew about 0.8% annually from 2010 to 2025.",
         direction: "up",
       },
       {
-        text: "The count has risen every year since 2021, including 2026 through October.",
+        text: "Employers added jobs every year from 2022 through 2025.",
         direction: "up",
       },
       {
-        text: "AI can do more of the market analysis and investment work, which slows growth.",
+        text: "AI can take over some market analysis and investment decisions.",
         direction: "down",
       },
       {
-        text: "Past five-year stretches saw big swings, and a market crash would cut jobs.",
+        text: "Two forecasters expect growth and two expect declines of roughly 1% and 12%.",
         direction: "uncertain",
-      },
-      {
-        text: "Pros leave a small chance of a drop of more than 20% if AI advances fast.",
-        direction: "down",
       },
     ],
   },
   massachusetts: {
     "young-worker-hires": [
       {
-        text: "Hiring fell about 22% from 2022 to 2025, the steepest drop of the six states.",
+        text: "Hiring fell 22% from 2022 to 2025, the largest decline among these states.",
         direction: "down",
       },
       {
-        text: "AI is already reducing entry-level hiring, and Pros expect that to continue.",
+        text: "One forecaster cites a national report of slower turnover among early- and mid-career workers.",
         direction: "down",
       },
       {
-        text: "Workers are staying in their jobs longer, which slows new hiring.",
+        text: "One forecaster expects AI to reduce hiring for entry-level jobs.",
         direction: "down",
       },
       {
-        text: "One Pro thinks 2027 is too soon for AI to change overall hiring much.",
+        text: "Another expects little effect on overall hiring by 2027.",
         direction: "up",
       },
     ],
     "nonfarm-employment": [
       {
-        text: "The share of Massachusetts residents with jobs has fallen two years in a row.",
+        text: "One forecaster sees more potential for automation in Massachusetts than nationally.",
         direction: "down",
       },
       {
-        text: "Pros see Massachusetts as highly exposed to AI because of its white-collar job mix.",
-        direction: "down",
-      },
-      {
-        text: "Jobs barely grew in 2026 through October, up about 0.1%.",
-        direction: "down",
-      },
-      {
-        text: "Population growth can add jobs even while the share of people working falls.",
+        text: "Population growth could help employers fill more jobs.",
         direction: "up",
       },
       {
-        text: "A recession could cut jobs sharply; a surprise jobs boom is much less likely.",
+        text: "Payroll growth lagged the national rate from 2023 to 2025.",
+        direction: "down",
+      },
+      {
+        text: "A recession could hit Massachusetts slightly harder than the country overall.",
         direction: "uncertain",
       },
     ],
     "office-admin-employment": [
       {
-        text: "These jobs were shrinking before AI, and the decline has sped up since 2019.",
+        text: "Office support jobs fell 19% from May 2019 to May 2025, versus 9% nationally.",
         direction: "down",
       },
       {
-        text: "Massachusetts has a large share of white-collar work that AI can reach.",
+        text: "Automating routine office work could leave employers needing fewer clerks.",
         direction: "down",
       },
       {
-        text: "Office work is about 1.7 times as exposed to AI as the average job.",
+        text: "One forecaster expects weak overall employment to limit demand for office staff.",
         direction: "down",
       },
       {
-        text: "The official count blends three years of surveys, so late changes show up only in part.",
+        text: "Another thinks public pressure could persuade employers to retain office staff.",
         direction: "up",
       },
     ],
     "unemployment-insurance-weeks": [
       {
-        text: "Massachusetts has the highest benefit take-up of the six states and pays up to 30 weeks.",
+        text: "One forecaster expects a relatively high share of unemployed workers to claim benefits.",
         direction: "up",
       },
       {
-        text: "Much of its workforce does remote professional and tech work that AI can reach.",
+        text: "Automation could lead to layoffs in professional and technical services.",
         direction: "up",
       },
       {
-        text: "Its colleges employ a larger share of workers than any state’s, and enrollment could fall.",
-        direction: "up",
-      },
-      {
-        text: "People who are never hired can’t claim benefits, so some AI harm won’t show up here.",
+        text: "First-time job seekers usually lack the work history to qualify for benefits.",
         direction: "down",
+      },
+      {
+        text: "How many workers still receive benefits in 2029 depends on when layoffs occur.",
+        direction: "uncertain",
       },
     ],
     "community-college-enrollment": [
@@ -326,31 +314,37 @@ export const KEY_FACTORS: Partial<
         direction: "up",
       },
       {
-        text: "Growth has slowed since then, a sign that most interested students have enrolled.",
+        text: "Enrollment growth slowed from 14% in fall 2024 to 11% in fall 2025.",
         direction: "down",
       },
-      { text: "The college-age population is shrinking.", direction: "down" },
       {
-        text: "If AI costs jobs, more adults may enroll to retrain.",
+        text: "One forecaster expects the initial boost from free tuition to fade.",
+        direction: "down",
+      },
+      {
+        text: "The college-age population is shrinking.",
+        direction: "down",
+      },
+      {
+        text: "One forecaster thinks adults facing job losses may return to college.",
         direction: "up",
       },
     ],
     "business-ai-use": [
       {
-        text: "Nationally, the share rose from 17.3% to 24.6% in a year, at a steady pace.",
-        direction: "up",
-      },
-      {
         text: "Massachusetts has run slightly above the national rate.",
         direction: "up",
       },
-      { text: "Businesses that start using AI rarely stop.", direction: "up" },
       {
-        text: "Many small businesses see no reason to change how they work.",
+        text: "One forecaster expects most businesses using AI to keep using it.",
+        direction: "up",
+      },
+      {
+        text: "Some small businesses may see little reason to change how they work.",
         direction: "down",
       },
       {
-        text: "Massachusetts readings jump around from one survey to the next.",
+        text: "Massachusetts results vary considerably from one survey to the next.",
         direction: "uncertain",
       },
     ],
@@ -358,106 +352,101 @@ export const KEY_FACTORS: Partial<
   virginia: {
     "young-worker-hires": [
       {
-        text: "Hiring of this age group fell about 16% in Virginia from 2022 to 2025.",
+        text: "Stable hiring in Virginia fell 16% from 2022 to 2025.",
         direction: "down",
       },
       {
-        text: "AI is already reducing entry-level hiring, and Pros expect that to continue.",
+        text: "One forecaster expects AI to reduce hiring for entry-level jobs.",
         direction: "down",
       },
       {
-        text: "Workers are staying in their jobs longer, which slows new hiring.",
+        text: "One forecaster cites a national report of slower turnover among early- and mid-career workers.",
         direction: "down",
       },
       {
-        text: "A national survey points to more hiring of new graduates, a small part of this group.",
+        text: "A national survey suggests employers plan to hire more new graduates in 2027.",
         direction: "up",
       },
     ],
     "nonfarm-employment": [
       {
-        text: "Virginia’s job count fell about 0.9% in 2026 through October, the weakest of the six states.",
+        text: "Virginia has the highest share of federal jobs among these six states.",
         direction: "down",
       },
       {
-        text: "Virginia has the highest share of federal jobs of the six states.",
+        text: "One forecaster sees Virginia’s workforce as particularly exposed to automation.",
         direction: "down",
       },
       {
-        text: "Its workforce is among the most exposed to AI.",
-        direction: "down",
-      },
-      {
-        text: "Population growth can add jobs even while the share of people working falls.",
+        text: "Population growth could help employers fill more jobs.",
         direction: "up",
       },
       {
-        text: "Virginia’s job market tracks national booms and recessions closely.",
+        text: "One model ties Virginia’s job growth closely to national economic swings.",
         direction: "uncertain",
       },
     ],
     "office-admin-employment": [
       {
-        text: "These jobs were shrinking before AI, and the decline has sped up since 2019.",
+        text: "Virginia lost 12% of office support jobs between May 2019 and May 2025.",
         direction: "down",
       },
       {
-        text: "Federal job cuts weigh on Virginia’s office jobs, and Pros expect that to persist for now.",
+        text: "Federal staffing cuts could eliminate more office jobs in Virginia.",
         direction: "down",
       },
       {
-        text: "Office work is about 1.7 times as exposed to AI as the average job.",
+        text: "Automating routine office work could leave employers needing fewer clerks.",
         direction: "down",
       },
       {
-        text: "The official count blends three years of surveys, so late changes show up only in part.",
+        text: "Virginia’s office jobs have weathered past downturns better than office jobs nationally.",
         direction: "up",
       },
     ],
     "unemployment-insurance-weeks": [
       {
-        text: "About 27% of Virginia workers hold jobs at high risk from AI, the most of the six.",
+        text: "One forecaster thinks dependence on federal contracts makes Virginia vulnerable to layoffs.",
         direction: "up",
       },
       {
-        text: "Federal contracting makes Virginia’s claims the most sensitive to economic shocks.",
-        direction: "up",
-      },
-      {
-        text: "Virginia has the lowest benefit take-up and the shortest benefit period of the six states.",
+        text: "One forecast assumes relatively few unemployed Virginians will apply for benefits.",
         direction: "down",
       },
       {
-        text: "Unemployment is still below 4% despite federal layoffs.",
+        text: "First-time job seekers usually lack the work history to qualify for benefits.",
         direction: "down",
+      },
+      {
+        text: "How many workers still receive benefits in 2029 depends on when layoffs occur.",
+        direction: "uncertain",
       },
     ],
     "federal-employment": [
       {
-        text: "After the 2025 cuts, federal jobs held near 170,000 through 2026, about 9% below 2025.",
+        text: "Federal employment held near 170,000 from January through October 2026, versus 187,100 in 2025.",
         direction: "down",
       },
       {
-        text: "The easy cuts and resignations came in 2025, so further cuts look harder.",
-        direction: "up",
-      },
-      { text: "Some of the lost positions may be refilled.", direction: "up" },
-      {
-        text: "Pros see deep new cuts as unlikely under the Congress seated in 2027.",
+        text: "One forecaster expects further cuts to be harder after the 2025 staffing reductions.",
         direction: "up",
       },
       {
-        text: "Pros expect little growth in federal jobs before 2029.",
+        text: "Agencies may refill some positions they eliminated.",
+        direction: "up",
+      },
+      {
+        text: "Hiring restrictions could leave vacancies open through 2027.",
         direction: "down",
       },
     ],
     "information-security-analysts": [
       {
-        text: "BLS projects about 21% national growth for this job over ten years.",
+        text: "The national projection implies about 10% growth over five years.",
         direction: "up",
       },
       {
-        text: "Growth in Virginia slowed sharply from 2023 to 2025 after years of fast gains.",
+        text: "Job growth in Virginia slowed sharply between 2023 and 2025.",
         direction: "down",
       },
       {
@@ -465,89 +454,81 @@ export const KEY_FACTORS: Partial<
         direction: "up",
       },
       {
-        text: "AI makes each analyst more productive, so fewer may be needed.",
+        text: "AI could help each analyst handle more work, limiting hiring.",
         direction: "down",
-      },
-      {
-        text: "Pros leave a small chance of AI-driven job losses, smaller here than in other fields.",
-        direction: "uncertain",
       },
     ],
   },
   minnesota: {
     "young-worker-hires": [
       {
-        text: "Hiring of this age group fell about 18% in Minnesota from 2022 to 2025.",
+        text: "Stable hiring in Minnesota fell 18% from 2022 to 2025.",
         direction: "down",
       },
       {
-        text: "AI is already reducing entry-level hiring, and Pros expect that to continue.",
+        text: "One forecaster expects AI to reduce hiring for entry-level jobs.",
         direction: "down",
       },
       {
-        text: "Workers are staying in their jobs longer, which slows new hiring.",
-        direction: "down",
+        text: "Hiring outside health care picked up in the six months through March 2026.",
+        direction: "up",
       },
       {
-        text: "One Pro thinks 2027 is too soon for AI to change overall hiring much.",
+        text: "Another forecaster expects AI to have little effect on overall hiring by 2027.",
         direction: "up",
       },
     ],
     "nonfarm-employment": [
       {
-        text: "Minnesota added almost 1% more jobs in 2026, the strongest start of the six states.",
+        text: "Federal cuts affect relatively few Minnesota payroll jobs directly.",
         direction: "up",
       },
       {
-        text: "Few Minnesota jobs depend on the federal government.",
-        direction: "up",
-      },
-      {
-        text: "Pros expect AI to lower the share of people with jobs through 2030.",
+        text: "One forecaster expects Minnesota’s job growth to lag national growth through 2030.",
         direction: "down",
       },
       {
-        text: "The share of Minnesota residents with jobs fell from 2024 to 2025.",
-        direction: "down",
-      },
-      {
-        text: "Minnesota’s job market tracks national booms and recessions closely.",
+        text: "One model ties Minnesota’s job growth closely to national economic swings.",
         direction: "uncertain",
+      },
+      {
+        text: "Minnesota’s payrolls have held up better than national payrolls in past downturns.",
+        direction: "up",
       },
     ],
     "office-admin-employment": [
       {
-        text: "These jobs were shrinking before AI, and the decline has sped up since 2019.",
+        text: "Minnesota lost 10% of office support jobs between May 2019 and May 2025.",
         direction: "down",
       },
       {
-        text: "Office work is about 1.7 times as exposed to AI as the average job.",
+        text: "Automating routine office work could leave employers needing fewer clerks.",
         direction: "down",
       },
       {
-        text: "Minnesota’s stronger outlook for total jobs softens the decline.",
+        text: "One forecaster expects overall job growth to cushion losses in office support.",
         direction: "up",
       },
       {
-        text: "The official count blends three years of surveys, so late changes show up only in part.",
+        text: "Minnesota’s office jobs have weathered past downturns better than office jobs nationally.",
         direction: "up",
       },
     ],
     "unemployment-insurance-weeks": [
       {
-        text: "Only about 22% of Minnesota workers are in jobs at high risk from AI.",
+        text: "A recession could trigger layoffs across Minnesota industries.",
+        direction: "up",
+      },
+      {
+        text: "One forecaster expects a relatively high share of unemployed workers to claim benefits.",
+        direction: "up",
+      },
+      {
+        text: "First-time job seekers usually lack the work history to qualify for benefits.",
         direction: "down",
       },
       {
-        text: "Minnesota’s claims rise sharply in downturns, and benefit take-up is high.",
-        direction: "up",
-      },
-      {
-        text: "Claims have been climbing back to normal after an unusually low 2022.",
-        direction: "up",
-      },
-      {
-        text: "People who are never hired can’t claim benefits, so some AI harm won’t show up here.",
+        text: "One model puts relatively few Minnesota workers at high risk of automation.",
         direction: "down",
       },
     ],
@@ -555,81 +536,73 @@ export const KEY_FACTORS: Partial<
   vermont: {
     "young-worker-hires": [
       {
-        text: "Hiring of this age group fell more than 17% in Vermont from 2022 to 2025.",
+        text: "Stable hiring in Vermont fell about 17.5% from 2022 to 2025.",
         direction: "down",
       },
       {
-        text: "Vermont’s decline has been steady year to year, so Pros expect it to continue.",
+        text: "Hiring fell three years running, though each decline was smaller.",
         direction: "down",
       },
       {
-        text: "AI is already reducing entry-level hiring, and Pros expect that to continue.",
+        text: "One forecaster expects AI to reduce hiring for entry-level jobs.",
         direction: "down",
       },
       {
-        text: "One Pro thinks 2027 is too soon for AI to change overall hiring much.",
+        text: "Another expects little effect on overall hiring by 2027.",
         direction: "up",
       },
     ],
     "nonfarm-employment": [
       {
-        text: "Vermont’s working-age population is shrinking, leaving little room to recover from a slowdown.",
+        text: "Vermont’s shrinking working-age population limits job growth.",
         direction: "down",
       },
       {
-        text: "Vermont’s job count slipped in 2026 through October.",
-        direction: "down",
-      },
-      {
-        text: "Fewer of Vermont’s jobs are in the industries most exposed to AI.",
+        text: "Vermont’s mix of industries could limit job losses from automation.",
         direction: "up",
       },
       {
-        text: "Pros expect AI to lower the share of people with jobs through 2030.",
-        direction: "down",
+        text: "Vermont’s payrolls have held up better than national payrolls during past recessions.",
+        direction: "up",
       },
       {
-        text: "A recession could cut jobs sharply; a surprise jobs boom is much less likely.",
+        text: "A recession could still cut jobs across many industries.",
         direction: "uncertain",
       },
     ],
     "office-admin-employment": [
       {
-        text: "These jobs were shrinking before AI, and the decline has sped up since 2019.",
+        text: "Vermont lost 16% of office support jobs between May 2019 and May 2025.",
         direction: "down",
       },
       {
-        text: "Vermont’s limited labor supply adds to the decline.",
+        text: "One forecaster expects Vermont’s limited supply of workers to hold down office jobs.",
         direction: "down",
       },
       {
-        text: "Office work is about 1.7 times as exposed to AI as the average job.",
+        text: "Automating routine office work could leave employers needing fewer clerks.",
         direction: "down",
       },
       {
-        text: "The official count blends three years of surveys, so late changes show up only in part.",
+        text: "One forecaster expects fewer automation losses because Vermont relies less on call centers.",
         direction: "up",
       },
     ],
     "unemployment-insurance-weeks": [
       {
-        text: "Only about 19% of Vermont workers hold jobs at high risk from AI, the fewest of the six.",
+        text: "One forecaster expects slow labor force growth to limit increases in weeks paid.",
         direction: "down",
       },
       {
-        text: "Vermont’s labor force is smaller than it was 25 years ago, which keeps claims low.",
-        direction: "down",
-      },
-      {
-        text: "About 10% of Vermont jobs rely on tourism, which would suffer if incomes fall elsewhere.",
+        text: "Fewer visitors from other states could lead to layoffs in tourism.",
         direction: "up",
       },
       {
-        text: "Generous weekly benefits mean more people who lose jobs file claims.",
+        text: "One forecaster thinks Vermont’s relatively high weekly benefits encourage eligible workers to apply.",
         direction: "up",
       },
       {
-        text: "Claims are so low now that a small change in count is a large change in percent.",
+        text: "How many workers still receive benefits in 2029 depends on when layoffs occur.",
         direction: "uncertain",
       },
     ],
