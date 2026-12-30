@@ -7,6 +7,7 @@ from rest_framework.reverse import reverse
 from comments.models import Comment
 from projects.models import Project
 from questions.models import Forecast, Question
+from questions.views import MAX_BULK_ITEMS
 from tests.unit.test_posts.conftest import *  # noqa
 from tests.unit.test_posts.factories import factory_post
 from tests.unit.test_projects.factories import factory_project
@@ -373,6 +374,28 @@ class TestBulkForecastAndComment:
             content_type="application/json",
         )
         assert response.status_code == 403
+
+    @pytest.mark.parametrize("field", ["forecasts", "comments"])
+    @pytest.mark.parametrize("extra_items, status_code", [(0, 201), (1, 400)])
+    def test_item_limit(
+        self, user1, user1_client, open_question, field, extra_items, status_code
+    ):
+        item = {
+            "forecasts": forecast_payload(open_question),
+            "comments": {
+                "on_post": open_question.get_post().id,
+                "text": "test comment",
+                "is_private": True,
+            },
+        }[field]
+        count = MAX_BULK_ITEMS + extra_items
+
+        response = user1_client.post(URL, {field: [item] * count}, format="json")
+
+        assert response.status_code == status_code
+        model = Forecast if field == "forecasts" else Comment
+        saved = count if status_code == 201 else 0
+        assert model.objects.filter(author=user1).count() == saved
 
     def test_key_factors_in_bulk_comment_returns_400(
         self, user1, user1_client, open_question

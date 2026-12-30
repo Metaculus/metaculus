@@ -90,6 +90,17 @@ def check_forecasting_api_access(user: User) -> None:
     )
 
 
+def lock_user_forecasts(user: User) -> None:
+    """
+    Makes changes to the user's forecasts run one at a time until the transaction
+    ends. One lock covers all questions, so there is no lock order to follow.
+    `no_key` lets inserts that reference the user, such as comments, go through
+    meanwhile.
+    """
+    User.objects.select_for_update(no_key=True).values_list("pk").get(pk=user.pk)
+
+
+@transaction.atomic
 def create_forecast(
     *,
     question: Question,
@@ -102,12 +113,16 @@ def create_forecast(
     source: Forecast.SourceChoices | Literal[""] | None = None,
     **kwargs,
 ):
+    lock_user_forecasts(user)
+    # Read after the lock, so it's later than any forecast saved while waiting
     now = timezone.now()
     post = question.get_post()
     source = source or ""
 
     # delete all future-dated predictions, as this one will override them
-    Forecast.objects.filter(question=question, author=user, start_time__gt=now).delete()
+    Forecast.all_objects.filter(
+        question=question, author=user, start_time__gt=now
+    ).delete()
 
     # if the forecast to be created is for a multiple choice question during a grace
     # period, we need to agument the forecast accordingly (possibly preregister)
@@ -167,7 +182,7 @@ def create_forecast(
     # go backwards through time and make sure end_time isn't none for any forecast other
     # than the last one, and there aren't any invalid end_times
     user_forecasts = list(
-        Forecast.objects.filter(
+        Forecast.all_objects.filter(
             question=question,
             author=user,
         )
@@ -261,11 +276,14 @@ def create_forecast_bulk(
         post = question.get_post()
         posts.add(post)
 
-        forecast = create_forecast(
-            question=question, user=user, source=source, **forecast
-        )
-        update_forecast_notification(forecast=forecast, created=True)
-        after_forecast_actions(question, user)
+        # Keeps the lock from create_forecast until the notification and the
+        # subscription are saved
+        with transaction.atomic():
+            forecast = create_forecast(
+                question=question, user=user, source=source, **forecast
+            )
+            update_forecast_notification(forecast=forecast, created=True)
+            after_forecast_actions(question, user)
 
     # Update counters
     for post in posts:
@@ -282,14 +300,19 @@ def create_forecast_bulk(
         )
 
 
+@transaction.atomic
 def withdraw_forecast_bulk(user: User = None, withdrawals: list[dict] = None):
+    lock_user_forecasts(user)
+    now = timezone.now()
     posts = set()
 
     for withdrawal in withdrawals:
         question = cast(Question, withdrawal["question"])
         post = question.get_post()
 
-        withdraw_at = withdrawal["withdraw_at"]
+        # The newest forecast may have started after the requested time, and it
+        # can't end before it starts
+        withdraw_at = max(withdrawal["withdraw_at"], now)
 
         # withdraw standing prediction at withdraw_at time, and delete any
         # forecasts set after that time (this is to future proof from
