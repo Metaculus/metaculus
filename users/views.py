@@ -9,7 +9,7 @@ from rest_framework.decorators import (
     permission_classes,
     throttle_classes,
 )
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.request import Request
@@ -52,6 +52,7 @@ from users.services.email_change import (
     confirm_email_change,
     request_email_change,
 )
+from utils.permissions import IsSuperUser
 from utils.tasks import email_user_their_data_task
 
 from .services.bots_management import create_bot, get_user_bots
@@ -145,11 +146,9 @@ class UserLookupThrottle(UserRateThrottle):
 
 
 @api_view(["GET"])
+@permission_classes([IsSuperUser])
 @throttle_classes([UserLookupThrottle])
 def admin_users_lookup_api_view(request: Request):
-    if not request.user.is_superuser:
-        raise PermissionDenied("You do not have permission to perform this action")
-
     filters_serializer = UserLookupFilterSerializer(data=request.query_params)
     filters_serializer.is_valid(raise_exception=True)
     filters = filters_serializer.validated_data
