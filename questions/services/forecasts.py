@@ -802,8 +802,11 @@ def validate_and_create_forecasts(
                 f"Question {question.id} is not scheduled for forecasting yet !"
             )
 
-        if (question.scheduled_close_time < now) or (
-            question.actual_close_time and question.actual_close_time < now
+        # A resolved question is closed, whatever its close time
+        if (
+            question.resolution
+            or question.scheduled_close_time < now
+            or (question.actual_close_time and question.actual_close_time < now)
         ):
             raise ForecastUnavailableError(
                 f"Question {question.id} is already closed to forecasting !"
