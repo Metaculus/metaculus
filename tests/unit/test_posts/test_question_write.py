@@ -3,6 +3,8 @@ from rest_framework import status
 from rest_framework.reverse import reverse
 
 from posts.models import Post
+from projects.models import ProjectUserPermission
+from projects.permissions import ObjectPermission
 from projects.services.common import get_site_main_project
 from questions.models import Question
 from tests.unit.test_posts.factories import factory_post
@@ -196,3 +198,83 @@ class TestInboundOutcomeCount:
         assert (response.status_code == status.HTTP_200_OK) == is_accepted
         draft_question.refresh_from_db()
         assert draft_question.inbound_outcome_count == (count if is_accepted else 200)
+
+
+class TestQuestionWeight:
+    invalid = pytest.mark.parametrize("weight", [-1, -0.01, 1.01, 2])
+
+    @pytest.fixture
+    def set_role(self, user1):
+        def f(permission: ObjectPermission):
+            ProjectUserPermission.objects.create(
+                user=user1, project=get_site_main_project(), permission=permission
+            )
+
+        return f
+
+    @pytest.mark.parametrize("weight", [0, 0.5, 1])
+    def test_admin(
+        self, create_post_with, draft_question, update_question, set_role, weight
+    ):
+        set_role(ObjectPermission.ADMIN)
+
+        response = create_post_with(question_weight=weight)
+        assert response.status_code == status.HTTP_201_CREATED
+        created = Question.objects.exclude(pk=draft_question.pk).get()
+        assert created.question_weight == weight
+
+        response = update_question(question_weight=weight)
+        assert response.status_code == status.HTTP_200_OK
+        draft_question.refresh_from_db()
+        assert draft_question.question_weight == weight
+
+    # The author of the post in both cases
+    @pytest.mark.parametrize(
+        "role", [ObjectPermission.FORECASTER, ObjectPermission.CURATOR]
+    )
+    def test_ignored_for_others(
+        self, create_post_with, draft_question, update_question, set_role, role
+    ):
+        set_role(role)
+
+        response = create_post_with(question_weight=0.5)
+        assert response.status_code == status.HTTP_201_CREATED
+        created = Question.objects.exclude(pk=draft_question.pk).get()
+        assert created.question_weight == 1
+
+        response = update_question(question_weight=0.5)
+        assert response.status_code == status.HTTP_200_OK
+        draft_question.refresh_from_db()
+        assert draft_question.title == "Edited"
+        assert draft_question.question_weight == 1
+
+    @invalid
+    def test_create__invalid(self, create_post_with, set_role, weight):
+        set_role(ObjectPermission.ADMIN)
+
+        response = create_post_with(question_weight=weight)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "question_weight" in str(response.data)
+        assert not Question.objects.exists()
+
+    @invalid
+    def test_update__invalid(self, draft_question, update_question, set_role, weight):
+        set_role(ObjectPermission.ADMIN)
+
+        response = update_question(question_weight=weight)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "question_weight" in str(response.data)
+        draft_question.refresh_from_db()
+        assert draft_question.question_weight == 1
+
+    def test_update__keeps_stored_weight(self, draft_question, update_question):
+        Question.objects.filter(pk=draft_question.pk).update(question_weight=2)
+
+        response = update_question()
+
+        assert response.status_code == status.HTTP_200_OK
+        draft_question.refresh_from_db()
+        assert draft_question.title == "Edited"
+        assert draft_question.question_weight == 2

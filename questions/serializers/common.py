@@ -190,7 +190,8 @@ class QuestionWriteSerializer(serializers.ModelSerializer):
             "group_rank",
         )
         extra_kwargs = {
-            "inbound_outcome_count": {"max_value": MAX_INBOUND_OUTCOME_COUNT}
+            "inbound_outcome_count": {"max_value": MAX_INBOUND_OUTCOME_COUNT},
+            "question_weight": {"min_value": 0, "max_value": 1},
         }
 
     def validate(self, data: dict):

@@ -22,7 +22,10 @@ from projects.serializers.common import (
     validate_tournaments,
     serialize_projects,
 )
-from projects.services.common import get_projects_for_posts
+from projects.services.common import (
+    get_project_permission_for_user,
+    get_projects_for_posts,
+)
 from questions.models import Question, AggregateForecast
 from questions.serializers.common import (
     QuestionWriteSerializer,
@@ -170,6 +173,23 @@ class PostWriteSerializer(serializers.ModelSerializer):
 
     def validate_categories(self, values: list[int]) -> list[Project]:
         return validate_categories(lookup_field="id", lookup_values=values)
+
+    def validate(self, data: dict) -> dict:
+        questions = [
+            data.get("question", {}),
+            *data.get("group_of_questions", {}).get("questions", []),
+        ]
+
+        # Read-only for everyone but the project's admins
+        if any("question_weight" in question for question in questions):
+            project = data.get("default_project") or self.instance.default_project
+            permission = get_project_permission_for_user(project, user=self.get_user())
+
+            if permission != ObjectPermission.ADMIN:
+                for question in questions:
+                    question.pop("question_weight", None)
+
+        return data
 
 
 class PostUpdateSerializer(PostWriteSerializer):
