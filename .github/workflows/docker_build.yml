@@ -129,6 +129,15 @@ jobs:
       heroku_targets: ${{ inputs.heroku_targets }}
 
     steps:
+      # Takes several seconds, so it runs alongside the steps up to the build
+      - name: Set up Docker Buildx
+        id: buildx
+        background: true
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # The runner is thrown away anyway, and cleaning up can take over a minute
+          cleanup: false
+
       # Take scripts from the commit this workflow file came from, not the one
       # being built: a PR branch can predate a script. The code checkout below
       # turns sparse mode off and replaces these files.
@@ -173,12 +182,6 @@ jobs:
       - name: Compute frontend deployment ID
         id: frontend
         run: echo "deployment_id=$(git rev-parse HEAD:front_end)" >> $GITHUB_OUTPUT
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          # The runner is thrown away anyway, and cleaning up can take over a minute
-          cleanup: false
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -233,6 +236,9 @@ jobs:
           fi
 
           echo "cache_scope=${BRANCH_SLUG}" >> $GITHUB_OUTPUT
+
+      - name: Wait for Docker Buildx
+        wait: buildx
 
       - name: Build and push Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

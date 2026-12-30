@@ -4,9 +4,9 @@
 #
 # This workflow creates ephemeral preview environments for pull requests:
 # 1. Builds Docker image and pushes to GitHub Container Registry (ghcr.io)
-# 2. Creates a NeonDB database branch for isolated PostgreSQL
+# 2. Meanwhile, creates a NeonDB database branch for isolated PostgreSQL
 # 3. Creates a Redis database via Fly.io CLI (managed Upstash) for isolated caching
-# 4. Deploys the preview app to Fly.io
+# 4. Migrates the database and deploys the preview app to Fly.io
 # 5. Cleans up resources when PR is closed
 #
 # NOTE: This workflow only runs for internal PRs (from the same repository).
@@ -95,16 +95,21 @@ env:
 
 jobs:
   # ===========================================================================
-  # Fork Check - Skip workflow for fork PRs (no secrets access)
+  # Setup Job - Skip fork PRs (no secrets access), get branch name and PR info
   # ===========================================================================
-  fork-check:
-    name: Check PR Source
+  setup:
+    name: Setup
     runs-on: ubuntu-latest
     outputs:
-      is_fork: ${{ steps.check.outputs.is_fork }}
+      is_fork: ${{ steps.fork.outputs.is_fork }}
+      fly_app: ${{ steps.names.outputs.fly_app }}
+      neon_branch: ${{ steps.names.outputs.neon_branch }}
+      redis_name: ${{ steps.names.outputs.redis_name }}
+      pr_head_ref: ${{ steps.pr_head_ref.outputs.pr_head_ref }}
+      pr_head_sha: ${{ steps.pr_head_ref.outputs.pr_head_sha }}
     steps:
       - name: Check if PR is from a fork
-        id: check
+        id: fork
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ inputs.pr_number }}
@@ -138,27 +143,14 @@ jobs:
             echo "✅ This PR is from the same repository"
           fi
 
-  # ===========================================================================
-  # Setup Job - Get branch name and PR info
-  # ===========================================================================
-  setup:
-    name: Setup
-    needs: fork-check
-    if: needs.fork-check.outputs.is_fork != 'true'
-    runs-on: ubuntu-latest
-    outputs:
-      fly_app: ${{ steps.names.outputs.fly_app }}
-      neon_branch: ${{ steps.names.outputs.neon_branch }}
-      redis_name: ${{ steps.names.outputs.redis_name }}
-      pr_head_ref: ${{ steps.pr_head_ref.outputs.pr_head_ref }}
-      pr_head_sha: ${{ steps.pr_head_ref.outputs.pr_head_sha }}
-    steps:
       - name: Checkout scripts
+        if: steps.fork.outputs.is_fork != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
 
       - name: Resolve PR head ref
+        if: steps.fork.outputs.is_fork != 'true'
         id: pr_head_ref
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
@@ -197,6 +189,7 @@ jobs:
             core.setOutput('pr_head_sha', context.sha);
 
       - name: Generate resource names
+        if: steps.fork.outputs.is_fork != 'true'
         id: names
         env:
           BRANCH_REF: ${{ steps.pr_head_ref.outputs.pr_head_ref || github.head_ref }}
@@ -219,11 +212,11 @@ jobs:
   # ===========================================================================
   build-image:
     name: Build Docker Image
-    needs: [fork-check, setup]
+    needs: setup
     if: |
       github.event.action != 'closed' &&
       inputs.action != 'cleanup' &&
-      needs.fork-check.outputs.is_fork != 'true'
+      needs.setup.outputs.is_fork != 'true'
     uses: ./.github/workflows/docker_build.yml
     with:
       # The PR's head, also when dispatched from main by PR Preview Maintenance
@@ -232,28 +225,24 @@ jobs:
     secrets: inherit
 
   # ===========================================================================
-  # Deploy to Fly.io - Deploy preview app with the built image
+  # Prepare Preview Resources - Database, Redis and Fly app, while the image builds
   # ===========================================================================
-  deploy-preview:
-    name: Deploy Preview App
-    needs: [fork-check, setup, build-image]
+  prepare-preview:
+    name: Prepare Preview Resources
+    needs: setup
     if: |
       github.event.action != 'closed' &&
       inputs.action != 'cleanup' &&
-      needs.fork-check.outputs.is_fork != 'true'
+      needs.setup.outputs.is_fork != 'true'
     runs-on: ubuntu-latest
     environment:
       name: Preview
-      url: ${{ steps.deploy.outputs.url }}
-      # Record a deployment only for runs on the PR's own branch. GitHub ties a
-      # deployment to its run's ref, so one from a dispatch on main never shows
-      # on the PR, and cleanup (which deletes by PR branch) never removes it.
-      deployment: ${{ github.event_name == 'pull_request' || github.ref_name == needs.setup.outputs.pr_head_ref }}
+      # Only needed for the secrets. The deploy job records the deployment.
+      deployment: false
     outputs:
-      url: ${{ steps.deploy.outputs.url }}
-      app_name: ${{ steps.deploy.outputs.app_name }}
+      url: ${{ steps.app.outputs.url }}
+      migrate: ${{ steps.migrations.outputs.migrate }}
     steps:
-      # Only fly.preview.toml is read from it; match the commit in the image.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -275,18 +264,6 @@ jobs:
           # into this database and role on the parent branch. Keep them in step.
           database: metaculus
           role: metaculus_owner
-
-      - name: Reset NeonDB Branch to parent
-        if: github.event_name == 'workflow_dispatch' && (inputs.reset_db == true || inputs.reset_db == 'true')
-        id: reset-branch
-        uses: neondatabase/reset-branch-action@470ab8101095ea33737c294d17364a72fd80761b # v1.3.2
-        with:
-          project_id: ${{ secrets.NEON_PROJECT_ID }}
-          branch: ${{ needs.setup.outputs.neon_branch }}
-          cs_role_name: metaculus_owner
-          cs_database: metaculus
-          parent: true
-          api_key: ${{ secrets.NEON_API_KEY }}
 
       - name: Create or Get Fly Redis Database
         id: redis
@@ -325,8 +302,8 @@ jobs:
           echo "redis_mq_url=${REDIS_URL}" >> $GITHUB_OUTPUT
           echo "Redis URL retrieved successfully"
 
-      - name: Create or update Fly app
-        id: deploy
+      - name: Create Fly app and stage its secrets
+        id: app
         run: |
           APP_NAME="${{ needs.setup.outputs.fly_app }}"
 
@@ -369,6 +346,109 @@ jobs:
             --app "${APP_NAME}" \
             --stage
 
+          echo "url=${PUBLIC_APP_URL}" >> $GITHUB_OUTPUT
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.x"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: true
+
+      # Most PRs have nothing to migrate, so the deploy job can skip it. This only
+      # reads, because the running preview still uses the database.
+      - name: Check for unapplied migrations
+        id: migrations
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+          RESET_DB: ${{ inputs.reset_db }}
+        run: |
+          if [ "${RESET_DB}" != "true" ] && uv run --frozen --no-dev python manage.py migrate --check; then
+            echo "migrate=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrate=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ===========================================================================
+  # Deploy to Fly.io - Deploy preview app with the built image
+  # ===========================================================================
+  deploy-preview:
+    name: Deploy Preview App
+    needs: [setup, build-image, prepare-preview]
+    if: |
+      github.event.action != 'closed' &&
+      inputs.action != 'cleanup' &&
+      needs.setup.outputs.is_fork != 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: Preview
+      url: ${{ steps.deploy.outputs.url }}
+      # Record a deployment only for runs on the PR's own branch. GitHub ties a
+      # deployment to its run's ref, so one from a dispatch on main never shows
+      # on the PR, and cleanup (which deletes by PR branch) never removes it.
+      deployment: ${{ github.event_name == 'pull_request' || github.ref_name == needs.setup.outputs.pr_head_ref }}
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+      app_name: ${{ steps.deploy.outputs.app_name }}
+    steps:
+      # Read for its migrations and fly.preview.toml. Match the commit in the image.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.setup.outputs.pr_head_sha }}
+
+      - name: Setup Fly.io CLI
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        with:
+          version: 0.4.14
+
+      - name: Install uv
+        if: needs.prepare-preview.outputs.migrate == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.x"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: true
+
+      # The running preview uses this database, so only change it once there is a new
+      # image to deploy. Job outputs can't pass the URL, because it's a secret.
+      - name: Get NeonDB Branch
+        if: needs.prepare-preview.outputs.migrate == 'true'
+        id: neon
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # 6.3.1
+        with:
+          project_id: ${{ secrets.NEON_PROJECT_ID }}
+          branch_name: ${{ needs.setup.outputs.neon_branch }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          database: metaculus
+          role: metaculus_owner
+
+      - name: Reset NeonDB Branch to parent
+        if: github.event_name == 'workflow_dispatch' && (inputs.reset_db == true || inputs.reset_db == 'true')
+        id: reset-branch
+        uses: neondatabase/reset-branch-action@470ab8101095ea33737c294d17364a72fd80761b # v1.3.2
+        with:
+          project_id: ${{ secrets.NEON_PROJECT_ID }}
+          branch: ${{ needs.setup.outputs.neon_branch }}
+          cs_role_name: metaculus_owner
+          cs_database: metaculus
+          parent: true
+          api_key: ${{ secrets.NEON_API_KEY }}
+
+      # Quicker than Fly's release_command, which has to pull the whole image first
+      - name: Run migrations
+        if: needs.prepare-preview.outputs.migrate == 'true'
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+        run: uv run --frozen --no-dev python manage.py migrate
+
+      - name: Deploy to Fly.io
+        id: deploy
+        run: |
+          APP_NAME="${{ needs.setup.outputs.fly_app }}"
+
           # Deploy using the pre-built image (immutable SHA tag for reproducibility)
           # Retry couple of times because Fly deploy can occasionally fail transiently.
           MAX_ATTEMPTS=3
@@ -379,6 +459,7 @@ jobs:
             --config fly.preview.toml \
             --image ${{ needs.build-image.outputs.image_url }} \
             --ha=false \
+            --no-public-ips \
             --now; do
             if [ "${ATTEMPT}" -ge "${MAX_ATTEMPTS}" ]; then
               echo "❌ Deploy failed after ${MAX_ATTEMPTS} attempts"
@@ -400,9 +481,9 @@ jobs:
           echo "✅ Machine start commands completed"
 
           # Output the app URL for other jobs
-          echo "url=${PUBLIC_APP_URL}" >> $GITHUB_OUTPUT
+          echo "url=${{ needs.prepare-preview.outputs.url }}" >> $GITHUB_OUTPUT
           echo "app_name=${APP_NAME}" >> $GITHUB_OUTPUT
-          echo "✅ Deployed to: ${PUBLIC_APP_URL}"
+          echo "✅ Deployed to: ${{ needs.prepare-preview.outputs.url }}"
 
   # ===========================================================================
   # Post Deployment Comment - Add comment to PR with preview URLs
@@ -411,11 +492,11 @@ jobs:
   # activity, so weekly maintenance redeploys skip it.
   comment-on-pr:
     name: Comment on PR
-    needs: [fork-check, setup, build-image, deploy-preview]
+    needs: [setup, build-image, deploy-preview]
     if: |
       github.event.action != 'closed' &&
       inputs.action != 'cleanup' &&
-      needs.fork-check.outputs.is_fork != 'true' &&
+      needs.setup.outputs.is_fork != 'true' &&
       (github.event_name != 'workflow_dispatch' || inputs.update_comment == true || inputs.update_comment == 'true')
     runs-on: ubuntu-latest
     steps:
@@ -473,11 +554,11 @@ jobs:
   # ===========================================================================
   cleanup-preview:
     name: Cleanup Preview Resources
-    needs: [fork-check, setup]
+    needs: setup
     # Only cleanup for internal PRs (forks never had resources created)
     if: |
       (github.event.action == 'closed' || inputs.action == 'cleanup') &&
-      needs.fork-check.outputs.is_fork != 'true'
+      needs.setup.outputs.is_fork != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Setup Fly.io CLI

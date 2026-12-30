@@ -1,6 +1,7 @@
 import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -62,7 +63,7 @@ class Command(BaseCommand):
         return template_dirs
 
     def handle(self, *args, **options):
-        converted = 0
+        mjml_paths = []
 
         for templates_path in self.get_template_paths():
             if not os.path.exists(templates_path):
@@ -71,26 +72,33 @@ class Command(BaseCommand):
             for root, _, files in os.walk(templates_path):
                 for file in sorted(files):
                     if file.endswith(".mjml"):
-                        self.convert_mjml_to_html(os.path.join(root, file))
-                        converted += 1
+                        mjml_paths.append(os.path.join(root, file))
 
         # Guards against the image being built with the templates missing, which
         # would otherwise only surface when an email fails to send.
-        if not converted:
+        if not mjml_paths:
             raise CommandError("No .mjml templates found in any app template dir.")
 
-        self.stdout.write(self.style.SUCCESS(f"Composed {converted} email templates"))
+        # Each template starts its own node process, which is most of the work
+        with ThreadPoolExecutor(os.cpu_count()) as pool:
+            list(pool.map(self.convert_mjml_to_html, mjml_paths))
+
+        self.stdout.write(
+            self.style.SUCCESS(f"Composed {len(mjml_paths)} email templates")
+        )
 
     def convert_mjml_to_html(self, mjml_file_path):
         with open(mjml_file_path, "r") as mjml_file:
             mjml_content = mjml_file.read()
 
-        # Compiling final mjml file after processing mj-include
-        mjml_content = process_mj_includes(
-            mjml_content, os.path.dirname(mjml_file_path)
-        )
-
-        html_content = mjml_render(mjml_content)
+        try:
+            # Compiling final mjml file after processing mj-include
+            mjml_content = process_mj_includes(
+                mjml_content, os.path.dirname(mjml_file_path)
+            )
+            html_content = mjml_render(mjml_content)
+        except (CommandError, FileNotFoundError) as e:
+            raise CommandError(f"{mjml_file_path}: {e}") from e
 
         if not html_content:
             raise CommandError(f"{mjml_file_path}: mjml produced no output")

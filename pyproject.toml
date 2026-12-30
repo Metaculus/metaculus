@@ -49,6 +49,7 @@ dev = [
     "django-debug-toolbar>=4.4.2,<5",
     "freezegun>=1.5.1,<2",
     "pytest-mock>=3.14.0,<4",
+    "pytest-xdist>=3.8.0,<4",
     "playwright>=1.46.0,<2",
     "ruff>=0.11.0",
     "ipython>=8.25.0,<9",
