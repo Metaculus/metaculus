@@ -229,12 +229,19 @@ class BotUpdateProfileSerializer(UserUpdateProfileSerializer):
 def validate_username(value: str) -> str:
     # create_user NFKC-normalizes too, so check the name that will be stored
     value = User.normalize_username(value)
+
+    if "@" in value:
+        raise serializers.ValidationError(
+            "Usernames can't contain @. They are public, so don't use your email "
+            "address."
+        )
+
     value = serializers.RegexField(
-        r"^\w([\w.@+-]*\w)?$",
+        r"^\w([\w.+-]*\w)?$",
         error_messages={
             "invalid": (
                 "Enter a valid username. This value may contain only letters, "
-                "numbers, and @/./+/-/_ characters."
+                "numbers, and ./+/-/_ characters."
             )
         },
     ).run_validation(value)

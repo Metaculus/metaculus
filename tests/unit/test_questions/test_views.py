@@ -18,6 +18,7 @@ from questions.serializers.common import (
     MyForecastSerializer,
     QuestionSerializer,
 )
+from questions.services.lifecycle import resolve_question
 from questions.types import OptionsHistoryType
 from questions.tasks import check_and_schedule_forecast_widrawal_due_notifications
 from tests.unit.test_auth.factories import open_tournament_post
@@ -25,7 +26,7 @@ from tests.unit.test_posts.conftest import *  # noqa
 from tests.unit.test_posts.factories import factory_post
 from tests.unit.test_projects.factories import factory_project
 from tests.unit.test_questions.conftest import *  # noqa
-from tests.unit.test_questions.factories import create_question
+from tests.unit.test_questions.factories import create_conditional, create_question
 from tests.unit.test_users.factories import factory_user
 from users.constants import ApiForecastingAccess
 from users.models import User
@@ -485,6 +486,83 @@ class TestQuestionForecast:
             content_type="application/json",
         )
         assert response.status_code == status_code
+
+
+class TestForecastResolvedQuestion:
+    @pytest.fixture(
+        params=["create-forecast", "bulk-forecast-comment", "oldapi-create-forecast"]
+    )
+    def forecast(self, request, user1_client):
+        def f(question):
+            forecasts = [{"question": question.id, "probability_yes": 0.9}]
+            args, data = {
+                "create-forecast": ([], forecasts),
+                "bulk-forecast-comment": ([], {"forecasts": forecasts}),
+                "oldapi-create-forecast": ([question.post_id], {"prediction": 0.9}),
+            }[request.param]
+
+            return user1_client.post(
+                reverse(request.param, args=args), data, format="json"
+            )
+
+        return f
+
+    @pytest.mark.parametrize(
+        "resolution, is_accepted",
+        [(None, True), ("", True), ("yes", False), ("annulled", False)],
+    )
+    def test_resolution(self, forecast, resolution, is_accepted):
+        question = open_tournament_post().question
+        # Skips `save`, which turns an empty resolution into null
+        Question.objects.filter(pk=question.pk).update(
+            resolution=resolution, actual_close_time=question.scheduled_close_time
+        )
+
+        response = forecast(question)
+
+        assert question.user_forecasts.exists() == is_accepted
+        if is_accepted:
+            assert response.status_code == 201
+        else:
+            assert "already closed to forecasting" in str(response.data)
+
+    def test_resolved_conditional_branch(self, user1_client):
+        now = timezone.now()
+        condition, child, question_yes, question_no = (
+            create_question(
+                question_type=Question.QuestionType.BINARY,
+                open_time=now - timedelta(days=1),
+                scheduled_close_time=now + timedelta(days=1),
+                scheduled_resolve_time=now + timedelta(days=1),
+            )
+            for _ in range(4)
+        )
+        factory_post(question=condition)
+        factory_post(question=child)
+        factory_post(
+            conditional=create_conditional(
+                condition=condition,
+                condition_child=child,
+                question_yes=question_yes,
+                question_no=question_no,
+            )
+        )
+
+        resolve_question(condition, "yes", now)
+        resolve_question(child, "yes", now)
+
+        question_yes.refresh_from_db()
+        assert question_yes.resolution == "yes"
+        assert question_yes.actual_close_time > now
+
+        response = user1_client.post(
+            reverse("create-forecast"),
+            [{"question": question_yes.id, "probability_yes": 0.9}],
+            format="json",
+        )
+
+        assert "already closed to forecasting" in str(response.data)
+        assert not question_yes.user_forecasts.exists()
 
 
 class TestFirstProjectForecast:

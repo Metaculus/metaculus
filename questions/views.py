@@ -246,8 +246,10 @@ def create_binary_forecast_oldapi_view(request, pk: int):
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
-    if (question.scheduled_close_time < now) or (
-        question.actual_close_time and question.actual_close_time < now
+    if (
+        question.resolution
+        or question.scheduled_close_time < now
+        or (question.actual_close_time and question.actual_close_time < now)
     ):
         return Response(
             {"error": f"Question {question.id} is already closed to forecasting !"},
@@ -368,8 +370,10 @@ def bulk_forecast_and_comment_api_view(request):
             or not question.scheduled_close_time
         ):
             errors.append(f"Question {question.id} is not open for forecasting yet.")
-        elif (question.scheduled_close_time < now) or (
-            question.actual_close_time and question.actual_close_time < now
+        elif (
+            question.resolution
+            or question.scheduled_close_time < now
+            or (question.actual_close_time and question.actual_close_time < now)
         ):
             errors.append(f"Question {question.id} is already closed to forecasting.")
 

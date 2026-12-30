@@ -7,6 +7,7 @@ from django.db import models
 from django.db.models import Count, QuerySet, Q, F, Exists, OuterRef
 from django.utils import timezone
 from django_better_admin_arrayfield.models.fields import ArrayField
+from rest_framework.renderers import JSONRenderer
 from sql_util.aggregates import SubqueryAggregate
 
 from questions.constants import QuestionStatus
@@ -24,6 +25,8 @@ if TYPE_CHECKING:
     from scoring.models import Score, ArchivedScore
 
 DEFAULT_INBOUND_OUTCOME_COUNT = 200
+# The most the question form can create
+MAX_INBOUND_OUTCOME_COUNT = 401
 
 
 def validate_options_history(value):
@@ -325,6 +328,7 @@ class Question(TimeStampedModel, TranslatedModel):  # type: ignore
         ):
             raise ValidationError("Scheduled Resolve Time must be after open_time")
 
+        self.clean_scaling()
         self.clean_resolution_bounds()
 
         if (
@@ -333,6 +337,32 @@ class Question(TimeStampedModel, TranslatedModel):  # type: ignore
             and (error := self.get_missing_dates_error())
         ):
             raise ValidationError(error)
+
+    def clean_scaling(self):
+        """
+        Checks that the scaling can be calculated and sent as JSON
+        """
+        from questions.serializers.common import QuestionSerializer
+
+        if self.type not in QUESTION_CONTINUOUS_TYPES or None in (
+            self.range_min,
+            self.range_max,
+        ):
+            return
+
+        if (
+            self.zero_point is not None
+            and self.range_min <= self.zero_point <= self.range_max
+        ):
+            raise ValidationError("Zero Point must be outside the question range.")
+
+        try:
+            JSONRenderer().render(QuestionSerializer().get_scaling(self))
+        except (ArithmeticError, ValueError, OSError):
+            raise ValidationError(
+                "This question range can't be displayed. Check Range Min, Range Max "
+                "and Zero Point."
+            )
 
     def clean_resolution_bounds(self):
         """
