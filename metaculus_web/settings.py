@@ -89,6 +89,7 @@ MIDDLEWARE = [
     "utils.middlewares.HealthCheckMiddleware",
     "utils.db_egress.DbEgressSamplingMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "utils.middlewares.AdminCSPMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",

@@ -9,6 +9,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
+from django.views.decorators.http import require_POST
 
 from projects.models import Project
 from scoring.constants import ExclusionStatuses
@@ -206,22 +207,25 @@ class LeaderboardAdmin(admin.ModelAdmin):
         "force_finalize_and_assign_medals_leaderboards",
     ]
 
+    class Media:
+        js = ["admin/js/confirm_post.js"]
+
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
             path(
                 "<int:leaderboard_id>/run-update/",
-                self.admin_site.admin_view(self.run_update_view),
+                require_POST(self.admin_site.admin_view(self.run_update_view)),
                 name="scoring_leaderboard_run_update",
             ),
             path(
                 "<int:leaderboard_id>/run-force-update/",
-                self.admin_site.admin_view(self.run_force_update_view),
+                require_POST(self.admin_site.admin_view(self.run_force_update_view)),
                 name="scoring_leaderboard_run_force_update",
             ),
             path(
                 "<int:leaderboard_id>/run-force-finalize/",
-                self.admin_site.admin_view(self.run_force_finalize_view),
+                require_POST(self.admin_site.admin_view(self.run_force_finalize_view)),
                 name="scoring_leaderboard_run_force_finalize",
             ),
         ]
@@ -262,20 +266,26 @@ class LeaderboardAdmin(admin.ModelAdmin):
     def leaderboard_action_buttons(self, obj):
         if not obj:
             return "Save the leaderboard to run actions."
-        update_url = reverse("admin:scoring_leaderboard_run_update", args=[obj.id])
-        force_update_url = reverse(
-            "admin:scoring_leaderboard_run_force_update", args=[obj.id]
-        )
-        force_finalize_url = reverse(
-            "admin:scoring_leaderboard_run_force_finalize", args=[obj.id]
-        )
-        return format_html(
-            '<a class="button" href="{}">Update Leaderboard</a>&nbsp;'
-            '<a class="button" href="{}">Force Update Leaderboard</a>&nbsp;'
-            '<a class="button" href="{}">Force Update, Finalize, and Assign Medals/Prizes</a>',
-            update_url,
-            force_update_url,
-            force_finalize_url,
+        buttons = [
+            ("run_update", "Update Leaderboard"),
+            ("run_force_update", "Force Update Leaderboard"),
+            (
+                "run_force_finalize",
+                "Force Update, Finalize, and Assign Medals/Prizes",
+            ),
+        ]
+        return format_html_join(
+            " ",
+            '<button type="button" class="button" data-post-url="{}" data-confirm="{}">'
+            "{}</button>",
+            (
+                (
+                    reverse(f"admin:scoring_leaderboard_{name}", args=[obj.id]),
+                    f"{label}: {obj}?",
+                    label,
+                )
+                for name, label in buttons
+            ),
         )
 
     leaderboard_action_buttons.short_description = "Actions"
