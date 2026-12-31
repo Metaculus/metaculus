@@ -3,8 +3,13 @@ import { getTranslations } from "next-intl/server";
 
 import cn from "@/utils/core/cn";
 
+import { SectionCard, SectionHeader } from "../../components/section";
 import { formatSignedPercent } from "../../jobs/helpers/format";
-import { type AutocastForecast } from "../data/autocast_forecasts";
+import {
+  AUTOCAST_EXTRA_FORECASTS,
+  type AutocastForecast,
+} from "../data/autocast_forecasts";
+import { type StateConfig } from "../data/states";
 
 const AUTOCAST_HOME = "https://autocast.metaculus.com";
 
@@ -118,5 +123,66 @@ export async function AiForecastPills({
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Autocast forecasts that fit no card, grouped by topic. Nothing for a state with none. */
+export async function ExtraAutocastForecasts({
+  state,
+}: {
+  state: StateConfig;
+}) {
+  const t = await getTranslations();
+  const groups = AUTOCAST_EXTRA_FORECASTS[state.slug] ?? [];
+  if (!groups.length) return null;
+
+  return (
+    <SectionCard id="more-autocast">
+      <SectionHeader>
+        {t("laborHubStateExtraAutocast", { state: state.name })}
+      </SectionHeader>
+      <p className="m-0 mt-3 max-w-3xl text-sm text-blue-700 dark:text-blue-700-dark sm:text-base">
+        {t.rich("laborHubStateExtraAutocastIntro", {
+          state: state.name,
+          autocast: (chunks) => (
+            <a
+              href={AUTOCAST_HOME}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-inherit underline decoration-blue-400 underline-offset-2 hover:text-blue-900 dark:decoration-blue-400-dark dark:hover:text-blue-900-dark"
+            >
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
+      <div className="mt-5 flex flex-col gap-5">
+        {groups.map(({ topic, forecasts }) => (
+          <div key={topic} className="flex min-w-0 flex-col gap-2">
+            <h3 className="m-0 text-xs font-semibold uppercase tracking-[0.08em] text-blue-700 dark:text-blue-700-dark">
+              {topic}
+            </h3>
+            <ul className="m-0 flex list-none flex-wrap items-center gap-2 p-0">
+              {forecasts.map((forecast) => (
+                <li key={forecast.url} className="flex min-w-0 max-w-full">
+                  <a
+                    href={forecast.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`${forecast.label}: ${forecast.value}`}
+                    className={PILL}
+                  >
+                    <span className="min-w-0 truncate">{forecast.label}</span>
+                    <span className="flex-none font-jetbrains-mono font-bold text-blue-900 dark:text-blue-900-dark">
+                      {forecast.value}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </SectionCard>
   );
 }

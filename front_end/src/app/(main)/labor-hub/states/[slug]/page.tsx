@@ -6,6 +6,7 @@ import { getPublicSettings } from "@/utils/public_settings.server";
 
 import { HubCtaCard } from "../../jobs/components/hub_cta_card";
 import { ForecastCard } from "../components/forecast_card";
+import { ExtraAutocastForecasts } from "../components/forecast_foot";
 import {
   OtherStates,
   StateCredits,
@@ -91,6 +92,8 @@ export default async function StatePage({
           </div>
         </section>
       )}
+
+      <ExtraAutocastForecasts state={state} />
 
       <StateMethodology state={state} />
 
