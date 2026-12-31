@@ -1,6 +1,11 @@
+import json
+
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.utils.html import format_html
+from django_dramatiq.admin import TaskAdmin as BaseTaskAdmin
+from django_dramatiq.models import Task
 
 from posts.models import Post
 
@@ -166,3 +171,18 @@ class UserDataAccessAdmin(admin.ModelAdmin):
     list_display = ("user", "created_at", "project", "post")
     search_fields = ("user__username", "user__email", "project__name", "post__title")
     autocomplete_fields = ("user", "project", "post")
+
+
+# Importing BaseTaskAdmin registers it, so it has to be replaced
+admin.site.unregister(Task)
+
+
+@admin.register(Task)
+class TaskAdmin(BaseTaskAdmin):
+    def message_details(self, instance):
+        details = json.dumps(instance.message._asdict(), indent=4)
+        return format_html("<pre>{}</pre>", details)
+
+    def traceback(self, instance):
+        traceback = instance.message.options.get("traceback")
+        return format_html("<pre>{}</pre>", traceback) if traceback else None
