@@ -12,10 +12,13 @@ from misc.models import ITNArticle, PostArticle
 from misc.services.itn import (
     assign_article_clusters,
     clear_old_itn_news,
+    rebuild_related_articles_for_post,
     sync_itn_news,
 )
+from questions.models import Question
 from tests.unit.test_misc.factories import factory_itn_article
 from tests.unit.test_posts.factories import factory_post
+from tests.unit.test_questions.factories import create_question
 
 
 def _article(vector, created_at, **kwargs):
@@ -70,6 +73,53 @@ def test_assign_article_clusters_skips_already_clustered_and_unembedded():
     unembedded.refresh_from_db()
     assert clustered.cluster_id == 999
     assert unembedded.cluster_id is None
+
+
+def _post(vector):
+    return factory_post(
+        question=create_question(question_type=Question.QuestionType.BINARY),
+        embedding_vector=vector,
+    )
+
+
+@freeze_time("2025-04-10")
+def test_rebuild_related_articles_for_post_rebuilds_matches():
+    post = _post([1, 0, 0])
+    near = _article([1, 0.1, 0], (2025, 4, 4))
+    far = _article([0, 1, 0], (2025, 4, 9))
+    # Matched from the post's previous vector
+    PostArticle.objects.create(post=post, article=far, distance=0.1)
+
+    rebuild_related_articles_for_post(post)
+
+    matches = list(PostArticle.objects.filter(post=post))
+    assert [m.article_id for m in matches] == [near.pk]
+    # Dated by the article, so time decay treats old coverage as old
+    assert matches[0].created_at == near.created_at
+
+
+def test_rebuild_related_articles_for_post_without_vector_clears_matches():
+    post = _post(None)
+    article = _article([1, 0, 0], (2025, 4, 4))
+    PostArticle.objects.create(post=post, article=article, distance=0.1)
+
+    rebuild_related_articles_for_post(post)
+
+    assert not PostArticle.objects.filter(post=post).exists()
+
+
+def test_rebuild_related_articles_for_post_keeps_matches_on_failure(mocker):
+    post = _post([1, 0, 0])
+    article = _article([1, 0, 0], (2025, 4, 4))
+    match = PostArticle.objects.create(post=post, article=article, distance=0.1)
+    mocker.patch.object(
+        PostArticle.objects, "bulk_create", side_effect=RuntimeError("boom")
+    )
+
+    with pytest.raises(RuntimeError):
+        rebuild_related_articles_for_post(post)
+
+    assert PostArticle.objects.filter(pk=match.pk).exists()
 
 
 @pytest.mark.parametrize("chunk_size", [1, 2, 500])
