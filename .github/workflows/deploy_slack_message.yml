@@ -1,0 +1,161 @@
+# One Slack message per production deploy, edited as the deploy progresses.
+# Called by deploy_production.yml at each stage.
+#
+# Needs a Slack app with the chat:write scope, invited to the channel:
+# - SLACK_DEPLOY_BOT_TOKEN (repository secret)
+# - SLACK_DEPLOY_CHANNEL_ID (repository variable), leave unset to turn this off
+
+name: Deploy Slack Message
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        description: '"building" posts the message, "releasing" and "finished" edit it'
+        required: true
+        type: string
+      needs:
+        description: "The calling job's needs context, as JSON"
+        required: true
+        type: string
+    outputs:
+      ts:
+        description: "ID of the posted message"
+        value: ${{ jobs.message.outputs.ts }}
+
+permissions: {}
+
+jobs:
+  message:
+    name: Slack message
+    # always(), so that failed and cancelled deploys are reported too
+    if: ${{ always() && vars.SLACK_DEPLOY_CHANNEL_ID != '' && (inputs.stage == 'building' || fromJSON(inputs.needs).slack-building.outputs.ts != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      ts: ${{ steps.post.outputs.ts }}
+    env:
+      TS: ${{ fromJSON(inputs.needs).slack-building.outputs.ts }}
+
+    steps:
+      - name: Write the message
+        id: message
+        env:
+          STAGE: ${{ inputs.stage }}
+          ACTOR: ${{ github.triggering_actor }}
+          LAST_DEPLOYED: ${{ fromJSON(inputs.needs).check-migrations.outputs.last_deployed }}
+          HAS_MIGRATIONS: ${{ fromJSON(inputs.needs).check-migrations.outputs.has_migrations }}
+          CHECK_RESULT: ${{ fromJSON(inputs.needs).check-migrations.result }}
+          BUILD_RESULT: ${{ fromJSON(inputs.needs).build.result }}
+          DEPLOY_RESULT: ${{ fromJSON(inputs.needs).deploy.result }}
+          RELEASE: ${{ fromJSON(inputs.needs).deploy.outputs.release_version }}
+          DYNOS: ${{ fromJSON(inputs.needs).deploy.outputs.dynos }}
+        run: |
+          ALERT=false
+
+          if [ "$STAGE" == "building" ]; then
+            STATUS="🟡 *${ACTOR}* is deploying to production: building"
+          elif [ "$STAGE" == "releasing" ]; then
+            STATUS="🔵 *${ACTOR}* is deploying to production: releasing"
+          elif [ "$DEPLOY_RESULT" == "success" ] && [ "$DYNOS" == "ready" ]; then
+            STATUS="✅ *${ACTOR}* deployed ${RELEASE} to production"
+            # A re-run can edit the first attempt's message, so its age would be wrong
+            if [ "$GITHUB_RUN_ATTEMPT" == "1" ]; then
+              ELAPSED=$(( $(date +%s) - ${TS%%.*} ))
+              STATUS+=" in $(( ELAPSED / 60 ))m $(( ELAPSED % 60 ))s"
+            fi
+          elif [ "$DYNOS" == "crashed" ]; then
+            ALERT=true
+            STATUS="❌ *${ACTOR}* released ${RELEASE} to production, but dynos crashed. It is still the current release, so check Heroku."
+          elif [ -n "$RELEASE" ]; then
+            ALERT=true
+            STATUS="⚠️ *${ACTOR}* released ${RELEASE} to production, but the deploy ended before all dynos were confirmed up. Check Heroku."
+          elif [ "$DEPLOY_RESULT" == "failure" ]; then
+            ALERT=true
+            STATUS="❌ Production deploy by *${ACTOR}* failed while releasing. Check Heroku for the current release."
+          elif [ "$BUILD_RESULT" == "success" ] && [ "$DEPLOY_RESULT" == "cancelled" ]; then
+            ALERT=true
+            STATUS="⚪ Production deploy by *${ACTOR}* was cancelled while releasing. Check Heroku for the current release."
+          elif [ "$CHECK_RESULT" == "failure" ]; then
+            ALERT=true
+            STATUS="❌ Production deploy by *${ACTOR}* failed at the migration check. Nothing was released."
+          elif [ "$BUILD_RESULT" == "failure" ]; then
+            ALERT=true
+            STATUS="❌ Production deploy by *${ACTOR}* failed at the build. Nothing was released."
+          else
+            STATUS="⚪ Production deploy by *${ACTOR}* was cancelled. Nothing was released."
+          fi
+
+          REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          DETAILS="<${REPO_URL}/commit/${GITHUB_SHA}|${GITHUB_SHA:0:7}> on ${GITHUB_REF_NAME}"
+
+          if [ "$LAST_DEPLOYED" == "$GITHUB_SHA" ]; then
+            DETAILS+=" · same commit as the last deploy"
+          elif [ -n "$LAST_DEPLOYED" ]; then
+            DETAILS+=" · <${REPO_URL}/compare/${LAST_DEPLOYED}...${GITHUB_SHA}|What's new>"
+          fi
+
+          # Without last_deployed, has_migrations is only a safe default
+          if [ "$HAS_MIGRATIONS" == "true" ] && [ -n "$LAST_DEPLOYED" ]; then
+            DETAILS+=" · includes migrations"
+          fi
+
+          DETAILS+=" · <${REPO_URL}/actions/runs/${GITHUB_RUN_ID}|View run>"
+
+          {
+            echo "status=$STATUS"
+            echo "details=$DETAILS"
+            echo "alert=$ALERT"
+          } >> "$GITHUB_OUTPUT"
+
+      # continue-on-error, so that a Slack problem can't fail the deploy run
+      - name: Post
+        id: post
+        if: ${{ inputs.stage == 'building' }}
+        continue-on-error: true
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_DEPLOY_BOT_TOKEN }}
+          errors: true
+          payload: |
+            channel: "${{ vars.SLACK_DEPLOY_CHANNEL_ID }}"
+            unfurl_links: false
+            unfurl_media: false
+            text: |-
+              ${{ steps.message.outputs.status }}
+              ${{ steps.message.outputs.details }}
+
+      - name: Edit
+        if: ${{ inputs.stage != 'building' }}
+        continue-on-error: true
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          method: chat.update
+          token: ${{ secrets.SLACK_DEPLOY_BOT_TOKEN }}
+          errors: true
+          payload: |
+            channel: "${{ vars.SLACK_DEPLOY_CHANNEL_ID }}"
+            ts: "${{ env.TS }}"
+            text: |-
+              ${{ steps.message.outputs.status }}
+              ${{ steps.message.outputs.details }}
+
+      # Slack doesn't notify anyone about edited messages
+      - name: Alert the channel
+        if: ${{ steps.message.outputs.alert == 'true' }}
+        continue-on-error: true
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_DEPLOY_BOT_TOKEN }}
+          errors: true
+          payload: |
+            channel: "${{ vars.SLACK_DEPLOY_CHANNEL_ID }}"
+            thread_ts: "${{ env.TS }}"
+            reply_broadcast: true
+            unfurl_links: false
+            unfurl_media: false
+            text: |-
+              ${{ steps.message.outputs.status }}
+              ${{ steps.message.outputs.details }}
