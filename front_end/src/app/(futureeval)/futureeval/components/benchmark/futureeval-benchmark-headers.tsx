@@ -81,8 +81,9 @@ export const FutureEvalProsVsBotsSectionHeader: React.FC = () => {
       title="Pros vs. Bots"
       subtitle={
         <>
-          When comparing Pros and the best custom bots, Metaculus Pro
-          Forecasters won every season so far.{" "}
+          Metaculus Pro Forecasters have outscored the best custom bots every
+          season so far, but since Spring 2026 the gap has been within the
+          margin of error.{" "}
           <Link
             className={cn(FE_TYPOGRAPHY.link, FE_COLORS.textAccent)}
             href="/futureeval/methodology#pros-vs-bots"

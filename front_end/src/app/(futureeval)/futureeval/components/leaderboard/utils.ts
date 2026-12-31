@@ -188,6 +188,16 @@ export function isAggregate(entry: Partial<LeaderboardEntry>) {
   return !entry?.user;
 }
 
+/**
+ * Display labels can repeat, so userless entries are keyed by `aggregation_method`,
+ * prefixed so a numeric third-party username can't match a user id.
+ */
+export function leaderboardRowId(entry: Partial<LeaderboardEntry>): string {
+  if (entry.user) return String(entry.user.id);
+  if (entry.aggregation_method) return `agg:${entry.aggregation_method}`;
+  return entryLabel(entry);
+}
+
 export function aggregateKind(
   entry: LeaderboardEntry
 ): "community" | "pros" | "other" | undefined {
