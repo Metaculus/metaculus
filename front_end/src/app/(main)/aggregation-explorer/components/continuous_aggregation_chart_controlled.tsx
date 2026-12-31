@@ -61,7 +61,7 @@ const ContinuousAggregationChartControlled: FC<Props> = ({
     return {
       xLabel,
       yCommunityLabel:
-        graphType === "pmf"
+        graphType === "pmf" && !hoverState.isOutOfBounds
           ? ((hoverState.yData.community ?? 0) * 200).toFixed(3)
           : getForecastPctDisplayValue(hoverState.yData.community),
     };

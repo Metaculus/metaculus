@@ -88,7 +88,9 @@ const ContinuousPredictionChart: FC<Props> = ({
 
     function getYLabel(yDataValue: number | null) {
       if (!yDataValue) return null;
-      return graphType === "pmf" && question.type !== QuestionType.Discrete
+      return graphType === "pmf" &&
+        question.type !== QuestionType.Discrete &&
+        !hoverState?.isOutOfBounds
         ? (
             yDataValue *
             (question.inbound_outcome_count ?? DefaultInboundOutcomeCount)
@@ -101,7 +103,8 @@ const ContinuousPredictionChart: FC<Props> = ({
       scaling: question.scaling,
       precision: 5,
       actual_resolve_time: question.actual_resolve_time ?? null,
-      skipQuartilesBorders: question.type !== QuestionType.Discrete,
+      skipQuartilesBorders:
+        question.type !== QuestionType.Discrete && !hoverState.isOutOfBounds,
       discreteValueOptions,
     });
 

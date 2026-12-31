@@ -54,6 +54,14 @@ import {
   interpolateYValue,
 } from "@/utils/charts/helpers";
 import { FEED_CHART_TARGET_POINTS, lttb } from "@/utils/charts/lttb";
+import {
+  addOobGutters,
+  findQuartileOobBar,
+  getOobBars,
+  getOobSide,
+  OOB_BAR_CENTER,
+  OobBar,
+} from "@/utils/charts/oob_bars";
 import { getResolutionPoint } from "@/utils/charts/resolution";
 import { isForecastActive } from "@/utils/forecasts/helpers";
 import { getPredictionDisplayValue } from "@/utils/formatters/prediction";
@@ -67,10 +75,7 @@ import {
 
 import ChartValueBox from "./primitives/chart_value_box";
 import LineCursorPoints from "./primitives/line_cursor_points";
-import OobBreakMarker, {
-  OOB_BREAK_LABEL_LINE_HEIGHT,
-  OobBreakMarkerDatum,
-} from "./primitives/oob_break_marker";
+import OobBars, { OOB_LABEL_LINE_HEIGHT } from "./primitives/oob_bars";
 import ResolutionDiamond from "./primitives/resolution_diamond";
 import ResolutionRangeBar from "./primitives/resolution_range_bar";
 
@@ -92,10 +97,8 @@ export type ContinuousAreaGraphInput = Array<{
 }>;
 
 const TOP_PADDING = 10;
-const OOB_BREAK_TOP_PADDING = 28;
-const OOB_BREAK_LABEL_MIN_HEIGHT = 150;
-const BASE_AXIS_HEADROOM_RATIO = 1.2;
-const BREAK_AXIS_HEADROOM_RATIO = 1.5;
+const OOB_LABEL_MIN_HEIGHT = 80;
+const HEADROOM_RATIO = 1.2;
 const BOTTOM_PADDING = 20;
 const HORIZONTAL_PADDING = 10;
 const CURSOR_POINT_OFFSET = 5;
@@ -182,34 +185,6 @@ const ContinuousAreaChart: FC<Props> = ({
     graphType === "cdf" ||
     (question.type === QuestionType.Discrete && !hideYAxis);
 
-  const { oobAxisTop, hasOobOverflow, oobBreakThreshold } = useMemo(() => {
-    if (question.type !== QuestionType.Discrete || graphType === "cdf") {
-      return {
-        oobAxisTop: undefined,
-        hasOobOverflow: false,
-        oobBreakThreshold: undefined,
-      };
-    }
-    const inboundMax = Math.max(
-      0,
-      ...data.map((x) => x.pmf.slice(1, -1)).flat()
-    );
-    const base = inboundMax <= 0 ? 1 : inboundMax;
-    const needsBreak = data.some(
-      (x) =>
-        (x.pmf.at(0) ?? 0) > BASE_AXIS_HEADROOM_RATIO * base ||
-        (x.pmf.at(-1) ?? 0) > BASE_AXIS_HEADROOM_RATIO * base
-    );
-    const ratio = needsBreak
-      ? BREAK_AXIS_HEADROOM_RATIO
-      : BASE_AXIS_HEADROOM_RATIO;
-    return {
-      oobAxisTop: Math.min(1, ratio * base),
-      hasOobOverflow: needsBreak,
-      oobBreakThreshold: base,
-    };
-  }, [data, question.type, graphType]);
-
   const hasUserData = useMemo(
     () => data.some((d) => d.type === "user"),
     [data]
@@ -220,14 +195,10 @@ const ContinuousAreaChart: FC<Props> = ({
       ? [...data].filter((el) => el.type === "user")
       : data;
 
-    const scaledPerDatum = parsedData.map((datum) => {
+    const chartData: NumericPredictionGraph[] = [];
+    for (const datum of parsedData) {
       const { pmf, cdf, componentCdfs } = datum;
-      // Failsafe: discrete questions have no zero point, and the OOB axis cap
-      // is computed from the raw PMF.
-      const useRescaled =
-        question.type !== QuestionType.Discrete &&
-        globalScaling &&
-        !isNil(question.scaling.zero_point);
+      const useRescaled = globalScaling && !isNil(question.scaling.zero_point);
       const scaled = useRescaled
         ? (() => {
             const cdfRescaled = rescaleCdf(cdf, question.scaling, {
@@ -237,20 +208,13 @@ const ContinuousAreaChart: FC<Props> = ({
             return { cdf: cdfRescaled, pmf: cdfToPmf(cdfRescaled) };
           })()
         : { cdf, pmf };
-      return { datum, scaled, componentCdfs };
-    });
 
-    const oobCap = oobAxisTop;
-
-    const chartData: NumericPredictionGraph[] = [];
-    for (const { datum, scaled, componentCdfs } of scaledPerDatum) {
       chartData.push(
         generateNumericAreaGraph({
           ...scaled,
           graphType,
           type: datum.type,
           question,
-          oobCap,
         })
       );
       if (componentCdfs && componentCdfs.length > 1) {
@@ -262,7 +226,6 @@ const ContinuousAreaChart: FC<Props> = ({
               graphType,
               type: "user_components",
               question,
-              oobCap,
             })
           );
         }
@@ -275,91 +238,33 @@ const ContinuousAreaChart: FC<Props> = ({
       }));
     }
     return chartData;
-  }, [data, graphType, hideCP, question, globalScaling, variant, oobAxisTop]);
+  }, [data, graphType, hideCP, question, globalScaling, variant]);
 
-  const getOobLabelColor = useCallback(
-    (chart: NumericPredictionGraph) => {
-      if (colorOverride && chart.type !== "user") return colorOverride;
-      switch (chart.color) {
-        case "orange":
-          return getThemeColor(
-            METAC_COLORS.orange[chart.type === "user_previous" ? "500" : "700"]
-          );
-        case "green":
-          return getThemeColor(METAC_COLORS.olive["800"]);
-        case "gray":
-          return getThemeColor(METAC_COLORS.gray["700"]);
-        case "purple":
-          return getThemeColor(METAC_COLORS.purple["700"]);
-        default:
-          return getThemeColor(METAC_COLORS.gray["600"]);
-      }
-    },
-    [colorOverride, getThemeColor]
-  );
+  const showOobLabels =
+    !discrete &&
+    graphType === "pmf" &&
+    !hideLabels &&
+    height >= OOB_LABEL_MIN_HEIGHT;
+  const isOobLabeled = (type: ContinuousAreaType) =>
+    showOobLabels && type !== "user_previous" && type !== "user_components";
 
-  const showOobBreakLabels = height >= OOB_BREAK_LABEL_MIN_HEIGHT;
-  const oobBreakLabels = useMemo(() => {
-    if (!discrete || !showOobBreakLabels) return [];
-    const labels: Array<{
-      key: string;
-      x: number;
-      y: number;
-      datum: OobBreakMarkerDatum;
-    }> = [];
-    for (const side of ["left", "right"] as const) {
-      const sideLabels = charts
-        .map((chart, chartIndex) => ({ chart, chartIndex }))
-        .filter(
-          ({ chart }) =>
-            chart.type !== "user_components" && !!chart.oobClamped?.[side]
-        )
-        .map(({ chart, chartIndex }) => ({
-          chart,
-          chartIndex,
-          clamp: chart.oobClamped?.[side] as OobClampedBar,
-        }))
-        .sort((a, b) => a.clamp.trueY - b.clamp.trueY);
-      sideLabels.forEach(({ chart, chartIndex, clamp }, stackIndex) => {
-        labels.push({
-          key: `${chartIndex}-${side}`,
-          x: clamp.x,
-          y: clamp.clampedY,
-          datum: {
-            trueValue: clamp.trueY,
-            formatValue: (v: number) => `${(v * 100).toFixed(1)}%`,
-            color: getOobLabelColor(chart),
-            stackIndex,
-          },
-        });
-      });
-    }
-    return labels;
-  }, [charts, discrete, showOobBreakLabels, getOobLabelColor]);
+  const paddingTop = (() => {
+    if (graphType === "cdf" || discrete) return TOP_PADDING;
+    // The headroom above the curve fits one label, more may have to be stacked
+    const labelCount =
+      question.open_lower_bound || question.open_upper_bound
+        ? charts.filter((chart) => isOobLabeled(chart.type)).length
+        : 0;
+    return Math.max(0, labelCount - 1) * OOB_LABEL_LINE_HEIGHT;
+  })();
 
-  const oobMaxStack = useMemo(
-    () =>
-      oobBreakLabels.reduce(
-        (max, l) => Math.max(max, (l.datum.stackIndex ?? 0) + 1),
-        0
-      ),
-    [oobBreakLabels]
-  );
-
-  const paddingTop =
-    graphType === "cdf" || discrete
-      ? discrete && hasOobOverflow && showOobBreakLabels
-        ? OOB_BREAK_TOP_PADDING +
-          Math.max(0, oobMaxStack - 1) * OOB_BREAK_LABEL_LINE_HEIGHT
-        : TOP_PADDING
-      : 0;
-
-  const { xDomain, yDomain } = useMemo<{
+  const { xDomain, tickDomain, yDomain } = useMemo<{
     xDomain: Tuple<number>;
+    tickDomain: Tuple<number>;
     yDomain: Tuple<number>;
   }>(() => {
     if (question.type !== QuestionType.Discrete) {
-      const xDomain: Tuple<number> =
+      const tickDomain: Tuple<number> =
         globalScaling &&
         !isNil(globalScaling.range_min) &&
         !isNil(globalScaling.range_max)
@@ -374,19 +279,23 @@ const ContinuousAreaChart: FC<Props> = ({
               }),
             ]
           : [0, 1];
+      // The cdf gets gutters too, so that toggling to it doesn't shift the x axis
+      const xDomain = addOobGutters(tickDomain, question, {
+        isSharedDomain: !!globalScaling,
+      });
       if (graphType === "cdf") {
         return {
           xDomain,
+          tickDomain,
           yDomain: [0, 1],
         };
       }
 
-      const maxValue = Math.max(
-        ...data.map((x) => x.pmf.slice(1, x.pmf.length - 1)).flat()
-      );
+      const maxValue = getMaxY(charts);
       return {
         xDomain,
-        yDomain: [0, 1.2 * (maxValue <= 0 ? 1 : maxValue)],
+        tickDomain,
+        yDomain: [0, HEADROOM_RATIO * (maxValue <= 0 ? 1 : maxValue)],
       };
     }
     let xMin = Math.min(
@@ -409,23 +318,20 @@ const ContinuousAreaChart: FC<Props> = ({
         xMax = Math.max(xMax, 1 + halfBin);
     }
     const xDomain: Tuple<number> = [xMin, xMax];
-    if (graphType === "cdf") return { xDomain, yDomain: [0, 1] };
+    if (graphType === "cdf") {
+      return { xDomain, tickDomain: xDomain, yDomain: [0, 1] };
+    }
 
+    const maxValue = getMaxY(charts);
     return {
       xDomain,
-      yDomain: [0, oobAxisTop ?? 1],
+      tickDomain: xDomain,
+      yDomain: [
+        0,
+        Math.min(1, HEADROOM_RATIO * (maxValue <= 0 ? 1 : maxValue)),
+      ],
     };
-  }, [
-    data,
-    charts,
-    graphType,
-    question.type,
-    question.resolution,
-    globalScaling,
-    question.inbound_outcome_count,
-    question.scaling,
-    oobAxisTop,
-  ]);
+  }, [data, charts, graphType, globalScaling, question]);
 
   const xScale = useMemo(
     () =>
@@ -433,14 +339,14 @@ const ContinuousAreaChart: FC<Props> = ({
         displayType: question.type,
         axisLength: chartWidth,
         direction: ScaleDirection.Horizontal,
-        domain: xDomain,
+        domain: tickDomain,
         shortLabels,
         adjustLabels: true,
         question: question,
         forceTickCount,
         alwaysShowTicks: !isNil(forceTickCount),
       }),
-    [chartWidth, question, xDomain, shortLabels, forceTickCount]
+    [chartWidth, question, tickDomain, shortLabels, forceTickCount]
   );
   const yScale = useMemo(
     () =>
@@ -454,20 +360,6 @@ const ContinuousAreaChart: FC<Props> = ({
       }),
     [height, yDomain, paddingTop]
   );
-
-  const hasRightOobBreak =
-    discrete &&
-    charts.some(
-      (chart) => chart.type !== "user_components" && !!chart.oobClamped?.right
-    ) &&
-    getOobBreakScale(height - BOTTOM_PADDING - paddingTop) > 0;
-
-  const visibleYTicks = useMemo(() => {
-    if (!hasOobOverflow || oobBreakThreshold === undefined) {
-      return yScale.ticks;
-    }
-    return yScale.ticks.filter((tick) => tick <= oobBreakThreshold);
-  }, [yScale, hasOobOverflow, oobBreakThreshold]);
 
   const resolutionPoint =
     !isNil(question.resolution) && question.resolution !== ""
@@ -553,9 +445,6 @@ const ContinuousAreaChart: FC<Props> = ({
     scaling: question.scaling,
     actual_resolve_time: null,
   });
-  // TODO: find a nice way to display the out of bounds weights as numbers
-  // const massBelowBounds = dataset[0];
-  // const massAboveBounds = dataset[dataset.length - 1];
   const horizontalPadding = useMemo(() => {
     if (alignChartTabs || showYAxis) {
       const labels = yScale.ticks.map((tick) => yScale.tickFormat(tick));
@@ -570,6 +459,57 @@ const ContinuousAreaChart: FC<Props> = ({
     return HORIZONTAL_PADDING;
   }, [yScale, showYAxis, alignChartTabs]);
 
+  // The gutters of the out of bounds bars double as padding for the y labels
+  const [paddingLeft, paddingRight] = useMemo(() => {
+    if (discrete) return [horizontalPadding, horizontalPadding];
+    const range = tickDomain[1] - tickDomain[0];
+    const rangeWidth = Math.max(0, chartWidth - 2 * horizontalPadding);
+    return [tickDomain[0] - xDomain[0], xDomain[1] - tickDomain[1]].map(
+      (gutter) =>
+        Math.max(
+          HORIZONTAL_PADDING,
+          horizontalPadding - (gutter / range) * rangeWidth
+        )
+    ) as [number, number];
+  }, [discrete, horizontalPadding, chartWidth, tickDomain, xDomain]);
+
+  const getHoverState = useCallback(
+    (x: number): ContinuousAreaHoverState => {
+      const oobSide = discrete ? null : getOobSide(x);
+      // The nearest bound, which the hovered bar or cdf edge stands for
+      const hoverX = oobSide ? (oobSide === "lower" ? 0 : 1) : x;
+      return charts.reduce<ContinuousAreaHoverState>(
+        (acc, el) => {
+          if (discrete) {
+            acc.yData[el.type] = getClosestYValue(x, el.graphLine);
+            acc.x = getClosestXValue(x, el.graphLine);
+          } else if (el.graphType === "cdf") {
+            acc.yData[el.type] = interpolateYValue(hoverX, el.graphLine);
+          } else if (oobSide) {
+            acc.yData[el.type] =
+              el.oobBars.find((bar) => bar.side === oobSide)?.mass ?? 0;
+          } else {
+            acc.yData[el.type] = getClosestYValue(x, el.graphLine);
+          }
+          return acc;
+        },
+        {
+          x: hoverX,
+          isOutOfBounds: !!oobSide && graphType === "pmf",
+          yData: {
+            community: 0,
+            user: 0,
+            user_previous: 0,
+            community_closed: 0,
+            community_resolved: 0,
+            user_components: 0,
+          },
+        }
+      );
+    },
+    [charts, discrete, graphType]
+  );
+
   const handleMouseLeave = useCallback(() => {
     onCursorChange?.(null);
     setCursorEdge(null);
@@ -582,8 +522,8 @@ const ContinuousAreaChart: FC<Props> = ({
       if (!svg) return;
       setCursorEdge(null);
       const bounds = svg.getBoundingClientRect();
-      const chartLeft = bounds.left + horizontalPadding;
-      const chartRight = bounds.right - horizontalPadding;
+      const chartLeft = bounds.left + paddingLeft;
+      const chartRight = bounds.right - paddingRight;
 
       // Used to handle cursor display when hovering chart edges
       if (
@@ -594,12 +534,16 @@ const ContinuousAreaChart: FC<Props> = ({
       ) {
         const firstBucketLocation =
           question.type !== QuestionType.Discrete
-            ? 0
+            ? question.open_lower_bound
+              ? OOB_BAR_CENTER.lower
+              : 0
             : (question.open_lower_bound ? -0.5 : 0.5) /
               ((data.at(0)?.pmf.length || 200) - 2);
         const lastBucketLocation =
           question.type !== QuestionType.Discrete
-            ? 1
+            ? question.open_upper_bound
+              ? OOB_BAR_CENTER.upper
+              : 1
             : 1 +
               (question.open_upper_bound ? 0.5 : -0.5) /
                 ((data.at(0)?.pmf.length || 200) - 2);
@@ -612,46 +556,16 @@ const ContinuousAreaChart: FC<Props> = ({
         }
         if (normalizedX !== undefined) {
           setCursorEdge(normalizedX);
-          const hoverState = charts.reduce<ContinuousAreaHoverState>(
-            (acc, el) => {
-              if (
-                el.graphType === "pmf" ||
-                question.type === QuestionType.Discrete
-              ) {
-                acc.yData[el.type] = getClosestHoverYValue(
-                  normalizedX as number,
-                  el
-                );
-                return acc;
-              }
-
-              acc.yData[el.type] = interpolateYValue(
-                normalizedX as number,
-                el.graphLine
-              );
-              return acc;
-            },
-            {
-              x: normalizedX,
-              yData: {
-                community: 0,
-                user: 0,
-                user_previous: 0,
-                community_closed: 0,
-                community_resolved: 0,
-                user_components: 0,
-              },
-            }
-          );
-          onCursorChange?.(hoverState);
+          onCursorChange?.(getHoverState(normalizedX));
         }
       }
     },
     [
-      charts,
+      getHoverState,
       onCursorChange,
       chartContainerRef,
-      horizontalPadding,
+      paddingLeft,
+      paddingRight,
       data,
       question,
     ]
@@ -689,14 +603,17 @@ const ContinuousAreaChart: FC<Props> = ({
     if (!cursorQuartileTooltip || cursorX == null || discrete) return null;
     const displayChart = charts.find((c) => c.type !== "user_components");
     if (!displayChart) return null;
-    const innerWidth = chartWidth - 2 * horizontalPadding;
+    // The bars are already labelled with their mass
+    if (getOobSide(cursorX)) return null;
+    const innerWidth = chartWidth - paddingLeft - paddingRight;
     if (innerWidth <= 0) return null;
-    const threshold = 10 / innerWidth;
+    const threshold = (10 / innerWidth) * (xDomain[1] - xDomain[0]);
     let best: { x: number; y: number | null } | null = null;
     let bestIndex = -1;
     let bestDist = Infinity;
     // verticalLines order is [lower25, median, upper75].
     for (const [index, line] of displayChart.verticalLines.entries()) {
+      if (getOobSide(line.x)) continue;
       const d = Math.abs(cursorX - line.x);
       if (d < bestDist) {
         bestDist = d;
@@ -729,7 +646,9 @@ const ContinuousAreaChart: FC<Props> = ({
     discrete,
     charts,
     chartWidth,
-    horizontalPadding,
+    paddingLeft,
+    paddingRight,
+    xDomain,
     question.type,
     question.scaling,
     t,
@@ -767,6 +686,7 @@ const ContinuousAreaChart: FC<Props> = ({
               })(),
               type: chart.type,
               graphType: chart.graphType,
+              oobBars: chart.oobBars,
             }))}
           yDomain={yDomain}
           xDomain={xDomain}
@@ -775,8 +695,8 @@ const ContinuousAreaChart: FC<Props> = ({
           barWidth={barWidth}
           paddingTop={paddingTop}
           paddingBottom={BOTTOM_PADDING}
-          paddingLeft={horizontalPadding}
-          paddingRight={horizontalPadding}
+          paddingLeft={paddingLeft}
+          paddingRight={paddingRight}
           discrete={discrete}
           suppress={!!quartileTooltip}
         />
@@ -791,56 +711,115 @@ const ContinuousAreaChart: FC<Props> = ({
         }
         if (cursorQuartileTooltip) setCursorX(x);
 
-        const hoverState = charts.reduce<ContinuousAreaHoverState>(
-          (acc, el) => {
-            if (!discrete) {
-              if (el.graphType === "pmf") {
-                acc.yData[el.type] = getClosestYValue(x, el.graphLine);
-              } else {
-                acc.yData[el.type] = interpolateYValue(x, el.graphLine);
-              }
-            } else {
-              acc.yData[el.type] = getClosestHoverYValue(x, el);
-              acc.x = getClosestXValue(x, el.graphLine);
-            }
-            return acc;
-          },
-          {
-            x,
-            yData: {
-              community: 0,
-              user: 0,
-              user_previous: 0,
-              community_closed: 0,
-              community_resolved: 0,
-              user_components: 0,
-            },
-          }
-        );
-
-        onCursorChange?.(hoverState);
+        onCursorChange?.(getHoverState(x));
       }}
     />
   );
   const todayLabelPosition = useMemo(() => {
-    const visibleChartLength = chartWidth - 2 * horizontalPadding;
-    const point = {
-      x:
-        horizontalPadding +
-        ((chartWidth - 2 * horizontalPadding) *
-          (unscaleNominalLocation(
-            Math.floor(Date.now() / 1000),
-            question.scaling
-          ) -
-            xDomain[0])) /
-          (xDomain[1] - xDomain[0]),
-      y: 0,
-    };
-    if (point.x < 0 || point.x > visibleChartLength) {
-      return null;
+    const today = getTodayLocation(question.scaling);
+    const visibleChartLength = chartWidth - paddingLeft - paddingRight;
+    const x =
+      paddingLeft +
+      (visibleChartLength * (today - xDomain[0])) / (xDomain[1] - xDomain[0]);
+    return x > visibleChartLength ? null : { x, y: 0 };
+  }, [chartWidth, paddingLeft, paddingRight, question.scaling, xDomain]);
+  const todayLocation = getTodayLocation(question.scaling);
+  const isTodayVisible =
+    withTodayLine &&
+    question.type === QuestionType.Date &&
+    todayLocation >= tickDomain[0] &&
+    todayLocation <= tickDomain[1];
+
+  const oobResolutionX = (() => {
+    const isLower = resPlacement === "left";
+    if (discrete) return isLower ? xDomain[0] : xDomain[1];
+    return isLower
+      ? Math.max(OOB_BAR_CENTER.lower, xDomain[0])
+      : Math.min(OOB_BAR_CENTER.upper, xDomain[1]);
+  })();
+
+  const getFillColor = (chart: NumericPredictionGraph) => {
+    if (colorOverride && chart.type !== "user") {
+      return colorOverride;
     }
-    return point;
-  }, [chartWidth, horizontalPadding, question.scaling, xDomain]);
+    if (extraTheme?.area?.style?.data?.fill) {
+      return extraTheme.area.style.data.fill;
+    }
+    switch (chart.color) {
+      case "orange":
+        return getThemeColor(
+          METAC_COLORS.orange[chart.type === "user" ? "500" : "400"]
+        );
+      case "green":
+        return getThemeColor(METAC_COLORS.olive["500"]);
+      case "gray":
+        return getThemeColor(METAC_COLORS.gray["500"]);
+      case "purple":
+        return getThemeColor(METAC_COLORS.purple["500"]);
+      default:
+        return undefined;
+    }
+  };
+
+  const getLineColor = (chart: NumericPredictionGraph) => {
+    if (colorOverride && chart.type !== "user") {
+      return colorOverride;
+    }
+    if (extraTheme?.line?.style?.data?.stroke) {
+      return extraTheme?.line?.style?.data?.stroke;
+    }
+    switch (chart.color) {
+      case "orange":
+        return getThemeColor(
+          METAC_COLORS.orange[
+            chart.type === "user"
+              ? "500"
+              : chart.type === "user_components"
+                ? "500"
+                : "200"
+          ]
+        );
+      case "green":
+        return getThemeColor(METAC_COLORS.olive["500"]);
+      case "gray":
+        return getThemeColor(METAC_COLORS.gray["500"]);
+      case "purple":
+        return getThemeColor(METAC_COLORS.purple["700"]);
+      default:
+        return undefined;
+    }
+  };
+
+  const getOobLabelColor = (chart: NumericPredictionGraph) => {
+    if (!isOobLabeled(chart.type)) return undefined;
+    if (colorOverride && chart.type !== "user") return colorOverride;
+    switch (chart.color) {
+      case "orange":
+        return getThemeColor(METAC_COLORS.orange["700"]);
+      case "green":
+        return getThemeColor(METAC_COLORS.olive["800"]);
+      case "purple":
+        return getThemeColor(METAC_COLORS.purple["700"]);
+      default:
+        return getThemeColor(METAC_COLORS.gray["700"]);
+    }
+  };
+
+  const oobBarsSeries = charts
+    .filter((chart) => chart.type !== "user_components")
+    .map((chart) => {
+      const outlined = outlineUser && chart.type === "user";
+      return {
+        bars: chart.oobBars,
+        fill: getFillColor(chart) as string | undefined,
+        fillOpacity: outlined ? 0 : chart.type === "user_previous" ? 0.1 : 0.3,
+        stroke: getLineColor(chart) as string | undefined,
+        strokeDasharray:
+          chart.type === "user_previous" ? CHART_DASH.quartile : undefined,
+        outlined,
+        labelColor: getOobLabelColor(chart),
+      };
+    });
 
   return (
     <div ref={chartContainerRef} className="h-full w-full" style={{ height }}>
@@ -851,9 +830,9 @@ const ContinuousAreaChart: FC<Props> = ({
           theme={actualTheme}
           padding={{
             top: paddingTop,
-            left: horizontalPadding,
+            left: paddingLeft,
             bottom: BOTTOM_PADDING,
-            right: horizontalPadding,
+            right: paddingRight,
           }}
           domain={{ x: xDomain, y: yDomain }}
           animate={animate}
@@ -881,30 +860,7 @@ const ContinuousAreaChart: FC<Props> = ({
                     data={chart.graphLine}
                     style={{
                       data: {
-                        fill: (() => {
-                          if (colorOverride && chart.type !== "user") {
-                            return colorOverride;
-                          }
-                          if (extraTheme?.area?.style?.data?.fill) {
-                            return extraTheme.area.style.data.fill;
-                          }
-                          switch (chart.color) {
-                            case "orange":
-                              return getThemeColor(
-                                METAC_COLORS.orange[
-                                  chart.type === "user" ? "500" : "400"
-                                ]
-                              );
-                            case "green":
-                              return getThemeColor(METAC_COLORS.olive["500"]);
-                            case "gray":
-                              return getThemeColor(METAC_COLORS.gray["500"]);
-                            case "purple":
-                              return getThemeColor(METAC_COLORS.purple["500"]);
-                            default:
-                              return undefined;
-                          }
-                        })(),
+                        fill: getFillColor(chart),
                         opacity:
                           outlineUser && chart.type === "user"
                             ? 0
@@ -922,57 +878,14 @@ const ContinuousAreaChart: FC<Props> = ({
                   data={chart.graphLine}
                   style={{
                     data: {
-                      fill: (() => {
-                        if (colorOverride && chart.type !== "user") {
-                          return colorOverride;
-                        }
-                        if (extraTheme?.area?.style?.data?.fill) {
-                          return extraTheme.area.style.data.fill;
-                        }
-                        switch (chart.color) {
-                          case "orange":
-                            return getThemeColor(
-                              METAC_COLORS.orange[
-                                chart.type === "user" ? "500" : "400"
-                              ]
-                            );
-                          case "green":
-                            return getThemeColor(METAC_COLORS.olive["500"]);
-                          case "gray":
-                            return getThemeColor(METAC_COLORS.gray["500"]);
-                          case "purple":
-                            return getThemeColor(METAC_COLORS.purple["500"]);
-                          default:
-                            return undefined;
-                        }
-                      })(),
+                      fill: getFillColor(chart),
                       opacity: chart.type === "user_previous" ? 0.1 : 0.3,
                     },
                   }}
                   barWidth={barWidth}
-                  getPath={
-                    chart.oobClamped
-                      ? (props) =>
-                          getDiscreteBarPath(
-                            props as unknown as BarPathProps,
-                            chart.oobClamped
-                          )
-                      : undefined
-                  }
                 />
               );
             })}
-          {oobBreakLabels.map((p) => (
-            <VictoryScatter
-              key={`oob-break-${p.key}`}
-              data={[{ x: p.x, y: p.y, ...p.datum }]}
-              dataComponent={
-                <VictoryPortal>
-                  <OobBreakMarker />
-                </VictoryPortal>
-              }
-            />
-          ))}
           {!discrete
             ? charts.map((chart, index) => (
                 <VictoryLine
@@ -980,34 +893,7 @@ const ContinuousAreaChart: FC<Props> = ({
                   data={chart.graphLine}
                   style={{
                     data: {
-                      stroke: (() => {
-                        if (colorOverride && chart.type !== "user") {
-                          return colorOverride;
-                        }
-                        if (extraTheme?.line?.style?.data?.stroke) {
-                          return extraTheme?.line?.style?.data?.stroke;
-                        }
-                        switch (chart.color) {
-                          case "orange":
-                            return getThemeColor(
-                              METAC_COLORS.orange[
-                                chart.type === "user"
-                                  ? "500"
-                                  : chart.type === "user_components"
-                                    ? "500"
-                                    : "200"
-                              ]
-                            );
-                          case "green":
-                            return getThemeColor(METAC_COLORS.olive["500"]);
-                          case "gray":
-                            return getThemeColor(METAC_COLORS.gray["500"]);
-                          case "purple":
-                            return getThemeColor(METAC_COLORS.purple["700"]);
-                          default:
-                            return undefined;
-                        }
-                      })(),
+                      stroke: getLineColor(chart),
                       strokeDasharray:
                         chart.type === "user_previous"
                           ? CHART_DASH.quartile
@@ -1017,6 +903,14 @@ const ContinuousAreaChart: FC<Props> = ({
                 />
               ))
             : null}
+          {oobBarsSeries.some(({ bars }) => bars.length > 0) && (
+            <VictoryScatter
+              data={[{ x: 0, y: 0 }]}
+              dataComponent={
+                <OobBars series={oobBarsSeries} chartWidth={chartWidth} />
+              }
+            />
+          )}
           {showYAxis && (
             // Prevent Y axis being cut off in edge cases
             <VictoryPortal>
@@ -1033,17 +927,13 @@ const ContinuousAreaChart: FC<Props> = ({
                   },
                   ticks: { stroke: "transparent" },
                   axis: {
-                    // Would show as a stray line through the right OOB
-                    // bar's break gaps.
-                    stroke: hasRightOobBreak
-                      ? "transparent"
-                      : getThemeColor(METAC_COLORS.gray["300"]),
+                    stroke: getThemeColor(METAC_COLORS.gray["300"]),
                     strokeWidth: 1,
                   },
                 }}
-                tickValues={visibleYTicks}
+                tickValues={yScale.ticks}
                 tickFormat={yScale.tickFormat}
-                axisValue={xDomain[1]}
+                axisValue={tickDomain[1]}
               />
             </VictoryPortal>
           )}
@@ -1146,6 +1036,8 @@ const ContinuousAreaChart: FC<Props> = ({
             )}
           {charts.map((chart, k) =>
             chart.verticalLines.map((line, index) => {
+              // Quartiles held by an out of bounds bar have no location to mark
+              if (!discrete && getOobSide(line.x)) return null;
               // The quartile line under the cursor becomes solid and thicker.
               const isActiveQuartile =
                 !!quartileTooltip && quartileTooltip.x === line.x;
@@ -1185,14 +1077,11 @@ const ContinuousAreaChart: FC<Props> = ({
           )}
 
           {/* Today's date dot for date questions */}
-          {question.type === QuestionType.Date && withTodayLine && (
+          {isTodayVisible && (
             <VictoryScatter
               data={[
                 {
-                  x: unscaleNominalLocation(
-                    Math.floor(Date.now() / 1000),
-                    question.scaling
-                  ),
+                  x: getTodayLocation(question.scaling),
                   y: yDomain[0], // Bottom of the chart
                   symbol: "circle",
                   size: 3,
@@ -1207,22 +1096,20 @@ const ContinuousAreaChart: FC<Props> = ({
             />
           )}
 
-          {question.type === QuestionType.Date &&
-            todayLabelPosition &&
-            withTodayLine && (
-              <VictoryPortal>
-                <VictoryLabel
-                  x={todayLabelPosition.x}
-                  y={height - BOTTOM_PADDING - 12} // Position above the dot
-                  text="Today"
-                  style={{
-                    ...CHART_FONT_STYLE.tooltip,
-                    fill: getThemeColor(METAC_COLORS.blue["700"]),
-                  }}
-                  textAnchor="middle"
-                />
-              </VictoryPortal>
-            )}
+          {isTodayVisible && todayLabelPosition && (
+            <VictoryPortal>
+              <VictoryLabel
+                x={todayLabelPosition.x}
+                y={height - BOTTOM_PADDING - 12} // Position above the dot
+                text="Today"
+                style={{
+                  ...CHART_FONT_STYLE.tooltip,
+                  fill: getThemeColor(METAC_COLORS.blue["700"]),
+                }}
+                textAnchor="middle"
+              />
+            </VictoryPortal>
+          )}
 
           {/* Resolution range, under the resolution point */}
           {resolutionRange && (
@@ -1303,10 +1190,7 @@ const ContinuousAreaChart: FC<Props> = ({
               <VictoryScatter
                 data={[
                   {
-                    x:
-                      resPlacement === "left"
-                        ? Math.min(...xDomain)
-                        : Math.max(...xDomain),
+                    x: oobResolutionX,
                     y: centerOOBResolution ? Math.max(...yDomain) / 2 : 0,
                     placement: resPlacement,
                   },
@@ -1332,10 +1216,7 @@ const ContinuousAreaChart: FC<Props> = ({
               <VictoryScatter
                 data={[
                   {
-                    x:
-                      resPlacement === "left"
-                        ? Math.min(...xDomain)
-                        : Math.max(...xDomain),
+                    x: oobResolutionX,
                     y: centerOOBResolution ? Math.max(...yDomain) / 2 : 0,
                     placement: resPlacement,
                     primary: METAC_COLORS.purple["800"],
@@ -1353,8 +1234,8 @@ const ContinuousAreaChart: FC<Props> = ({
               chartWidth={chartWidth}
               x={
                 cursorEdge < 0.5
-                  ? horizontalPadding + CURSOR_POINT_OFFSET
-                  : chartWidth - horizontalPadding + CURSOR_POINT_OFFSET
+                  ? paddingLeft + CURSOR_POINT_OFFSET
+                  : chartWidth - paddingRight + CURSOR_POINT_OFFSET
               }
               datum={{
                 x: cursorEdge,
@@ -1385,14 +1266,15 @@ const ContinuousAreaChart: FC<Props> = ({
                   })(),
                   type: chart.type,
                   graphType: chart.graphType,
+                  oobBars: chart.oobBars,
                 }))}
               chartHeight={height}
               yDomain={yDomain}
               xDomain={xDomain}
               paddingBottom={BOTTOM_PADDING}
               paddingTop={paddingTop}
-              paddingLeft={horizontalPadding}
-              paddingRight={horizontalPadding}
+              paddingLeft={paddingLeft}
+              paddingRight={paddingRight}
               discrete={discrete}
               barWidth={barWidth}
             />
@@ -1407,7 +1289,7 @@ const ContinuousAreaChart: FC<Props> = ({
                   <ChartValueBox
                     isCursorActive
                     chartWidth={chartWidth}
-                    rightPadding={horizontalPadding}
+                    rightPadding={paddingRight}
                     colorOverride={colorOverride}
                     getCursorValue={() => quartileTooltip.label}
                     topLabel={quartileTooltip.topLabel}
@@ -1422,110 +1304,26 @@ const ContinuousAreaChart: FC<Props> = ({
   );
 };
 
-type OobClampedBar = {
-  x: number;
-  clampedY: number;
-  trueY: number;
-};
-
 type NumericPredictionGraph = {
   graphLine: Line;
   verticalLines: Line;
   color: ContinuousAreaColor;
   type: ContinuousAreaType;
   graphType: ContinuousAreaGraphType;
-  oobClamped?: {
-    left?: OobClampedBar;
-    right?: OobClampedBar;
-  };
+  oobBars: OobBar[];
+  maxY: number;
 };
 
-// A clamped OOB bar's graphLine y is its drawn height; report the true mass.
-function getClosestHoverYValue(
-  x: number,
-  chart: NumericPredictionGraph
-): number {
-  const { oobClamped, graphLine } = chart;
-  if (oobClamped) {
-    const closestX = getClosestXValue(x, graphLine);
-    for (const clamp of [oobClamped.left, oobClamped.right]) {
-      if (clamp && clamp.x === closestX) return clamp.trueY;
-    }
-  }
-  return getClosestYValue(x, graphLine);
+function getMaxY(charts: NumericPredictionGraph[]): number {
+  return Math.max(
+    ...charts
+      .filter((chart) => chart.type !== "user_components")
+      .map((chart) => chart.maxY)
+  );
 }
 
-type BarPathProps = {
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-  datum?: { x?: number };
-};
-
-// The axis top is BREAK_AXIS_HEADROOM_RATIO × the tallest in-bounds bar
-// whenever a break is needed, so that bar's pixel height is
-// barHeight / BREAK_AXIS_HEADROOM_RATIO.
-const OOB_NEIGHBOR_CLEARANCE = 4;
-const OOB_BREAK_COUNT = 3;
-const OOB_GAP_HEIGHT = 6;
-const OOB_SLIVER_HEIGHT = 9;
-const OOB_GAP_SLANT = 6;
-const OOB_MIN_CAP_HEIGHT = 10;
-const OOB_BREAK_BAND_HEIGHT =
-  OOB_BREAK_COUNT * OOB_GAP_HEIGHT + (OOB_BREAK_COUNT - 1) * OOB_SLIVER_HEIGHT;
-
-const OOB_MIN_SCALED_GAP_HEIGHT = 1.5;
-
-// Shrinks the break to fit short charts; 0 means draw a plain rect.
-function getOobBreakScale(barHeight: number): number {
-  const headroom = barHeight - barHeight / BREAK_AXIS_HEADROOM_RATIO;
-  const fullSize =
-    OOB_NEIGHBOR_CLEARANCE + OOB_BREAK_BAND_HEIGHT + OOB_MIN_CAP_HEIGHT;
-  const scale = Math.min(1, headroom / fullSize);
-  return scale * OOB_GAP_HEIGHT >= OOB_MIN_SCALED_GAP_HEIGHT ? scale : 0;
-}
-
-function getDiscreteBarPath(
-  props: BarPathProps,
-  oobClamped: NumericPredictionGraph["oobClamped"]
-): string {
-  const { x0, x1, y0, y1, datum } = props;
-  const isOobEdge =
-    !!oobClamped &&
-    (oobClamped.left?.x === datum?.x || oobClamped.right?.x === datum?.x);
-
-  const plainRect = `M ${x0},${y0} L ${x0},${y1} L ${x1},${y1} L ${x1},${y0} Z`;
-  if (!isOobEdge) {
-    return plainRect;
-  }
-
-  const barHeight = y0 - y1;
-  const scale = getOobBreakScale(barHeight);
-  if (scale === 0) {
-    return plainRect;
-  }
-
-  const neighborTop = y0 - barHeight / BREAK_AXIS_HEADROOM_RATIO;
-  const bandBottom = neighborTop - OOB_NEIGHBOR_CLEARANCE * scale;
-  const gapHeight = OOB_GAP_HEIGHT * scale;
-  const sliverHeight = OOB_SLIVER_HEIGHT * scale;
-  const slant = Math.min(OOB_GAP_SLANT * scale, (x1 - x0) / 2);
-
-  const quad = (bl: number, br: number, tl: number, tr: number) =>
-    `M ${x0},${bl} L ${x0},${tl} L ${x1},${tr} L ${x1},${br} Z`;
-  const pieces: string[] = [];
-  let bottomL = y0;
-  let bottomR = y0;
-  let cut = bandBottom;
-  for (let i = 0; i < OOB_BREAK_COUNT; i++) {
-    pieces.push(quad(bottomL, bottomR, cut, cut - slant));
-    bottomL = cut - gapHeight;
-    bottomR = bottomL - slant;
-    cut = bottomL - sliverHeight;
-  }
-  pieces.push(quad(bottomL, bottomR, y1, y1));
-  return pieces.join(" ");
+function getTodayLocation(scaling: Scaling): number {
+  return unscaleNominalLocation(Math.floor(Date.now() / 1000), scaling);
 }
 
 function generateNumericAreaGraph(data: {
@@ -1534,12 +1332,16 @@ function generateNumericAreaGraph(data: {
   graphType: ContinuousAreaGraphType;
   type: ContinuousAreaType;
   question: Question | GraphingQuestionProps;
-  oobCap?: number;
 }): NumericPredictionGraph {
-  const { pmf, cdf, graphType, type, question, oobCap } = data;
+  const { pmf, cdf, graphType, type, question } = data;
+  const isDiscrete = question.type === QuestionType.Discrete;
+  const oobBars = graphType === "pmf" ? getOobBars(pmf, question) : [];
+  const maxY = Math.max(
+    ...(isDiscrete ? pmf : pmf.slice(1, -1)),
+    ...oobBars.map((bar) => bar.height)
+  );
 
   const graph: Line = [];
-  const oobClamped: { left?: OobClampedBar; right?: OobClampedBar } = {};
   if (question.type === QuestionType.Discrete) {
     if (graphType === "cdf") {
       if (question.open_lower_bound) {
@@ -1559,27 +1361,16 @@ function generateNumericAreaGraph(data: {
       }
     } else {
       if (question.open_lower_bound) {
-        const trueY = pmf.at(0) ?? 0;
-        const x = -0.5 / (cdf.length - 1);
-        const clampedY =
-          oobCap !== undefined && trueY > oobCap ? oobCap : trueY;
-        if (clampedY !== trueY) {
-          oobClamped.left = { x, clampedY, trueY };
-        }
-        graph.push({ x, y: clampedY });
+        graph.push({ x: -0.5 / (cdf.length - 1), y: pmf.at(0) ?? 0 });
       }
       pmf.slice(1, -1).forEach((value, index) => {
         graph.push({ x: (index + 0.5) / (cdf.length - 1), y: value });
       });
       if (question.open_upper_bound) {
-        const trueY = pmf.at(-1) ?? 0;
-        const x = (cdf.length - 0.5) / (cdf.length - 1);
-        const clampedY =
-          oobCap !== undefined && trueY > oobCap ? oobCap : trueY;
-        if (clampedY !== trueY) {
-          oobClamped.right = { x, clampedY, trueY };
-        }
-        graph.push({ x, y: clampedY });
+        graph.push({
+          x: (cdf.length - 0.5) / (cdf.length - 1),
+          y: pmf.at(-1) ?? 0,
+        });
       }
     }
   } else {
@@ -1614,7 +1405,6 @@ function generateNumericAreaGraph(data: {
     }
   }
 
-  const hasOobClamp = !!(oobClamped.left || oobClamped.right);
   if (type === "user_components") {
     return {
       graphLine: graph,
@@ -1622,27 +1412,22 @@ function generateNumericAreaGraph(data: {
       color: CHART_COLOR_MAP[type],
       type,
       graphType,
-      ...(hasOobClamp ? { oobClamped } : {}),
+      oobBars,
+      maxY,
     };
   }
 
   const verticalLines: Line = [];
   const quantiles = computeQuartilesFromCDF(cdf);
   if (question.type !== QuestionType.Discrete) {
-    verticalLines.push(
-      {
-        x: quantiles.lower25,
-        y: interpolateYValue(quantiles.lower25, graph),
-      },
-      {
-        x: quantiles.median,
-        y: interpolateYValue(quantiles.median, graph),
-      },
-      {
-        x: quantiles.upper75,
-        y: interpolateYValue(quantiles.upper75, graph),
-      }
-    );
+    for (const x of [quantiles.lower25, quantiles.median, quantiles.upper75]) {
+      const oobBar = findQuartileOobBar(x, oobBars);
+      verticalLines.push(
+        oobBar
+          ? { x: OOB_BAR_CENTER[oobBar.side], y: oobBar.height }
+          : { x, y: interpolateYValue(x, graph) }
+      );
+    }
   } else {
     // Discrete case uses a bar chart, so has to snap to y values
     verticalLines.push(
@@ -1667,7 +1452,8 @@ function generateNumericAreaGraph(data: {
     color: CHART_COLOR_MAP[type],
     type,
     graphType,
-    ...(hasOobClamp ? { oobClamped } : {}),
+    oobBars,
+    maxY,
   };
 }
 
