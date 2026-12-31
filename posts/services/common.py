@@ -321,6 +321,9 @@ def update_post(
 
         update_group_of_questions(post.group_of_questions, **group_of_questions)
 
+        if not post.group_of_questions.questions.exists():
+            raise ValidationError("A question group must have at least one subquestion")
+
     if notebook:
         if not post.notebook:
             raise ValidationError("Original post does is not a notebook")
