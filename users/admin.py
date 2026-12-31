@@ -463,7 +463,7 @@ class UserAdmin(admin.ModelAdmin):
         return redirect("admin:users_user_change", bot.pk)
 
     def privatize_comments(self, obj):
-        if not obj.is_bot:
+        if not obj.pk or not obj.is_bot:
             return "-"
         return format_html(
             '<button type="button" class="button" data-post-url="{}" data-confirm="{}" '

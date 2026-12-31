@@ -36,3 +36,18 @@ def test_privatize_comments() -> None:
     comment.refresh_from_db()
     assert comment.is_private
     assert LogEntry.objects.get().object_id == str(bot.pk)
+
+
+def test_add_bot_with_invalid_form(settings) -> None:
+    settings.STORAGES = {
+        **settings.STORAGES,
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    }
+    client = Client()
+    client.force_login(factory_user(is_staff=True, is_superuser=True))
+
+    response = client.post(reverse("admin:users_user_add"), {"is_bot": "on"})
+    assert response.status_code == 200
+    assert response.context["errors"]
