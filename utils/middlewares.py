@@ -132,6 +132,39 @@ def middleware_alpha_access_check(get_response):
     return middleware
 
 
+class AdminCSPMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+
+        # Django's debug error page relies on inline scripts
+        is_debug_error = settings.DEBUG and response.status_code >= 500
+        if request.path.startswith("/admin/") and not is_debug_error:
+            response["Content-Security-Policy"] = self.build_policy(request.get_host())
+
+        return response
+
+    @staticmethod
+    def build_policy(host: str) -> str:
+        return "; ".join(
+            [
+                "default-src 'self'",
+                # Not 'self': the frontend serves user content from the same origin
+                f"script-src {host}/static/ {host}/admin/jsi18n/",
+                "style-src 'self' 'unsafe-inline'",
+                "img-src 'self' data:",
+                "frame-src 'none'",
+                "object-src 'none'",
+                "base-uri 'none'",
+                "form-action 'self'",
+                "frame-ancestors 'none'",
+                "report-uri /csp-report/",
+            ]
+        )
+
+
 class HealthCheckMiddleware(MiddlewareMixin):
     """
     Health check middleware to avoid host header validation
