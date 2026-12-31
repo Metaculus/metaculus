@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import numpy as np
-from django.db.models import QuerySet, Sum, Q, F
+from django.db.models import Exists, F, OuterRef, Q, QuerySet, Sum
 from django.utils import timezone
 from scipy.stats import binom
 
@@ -330,13 +330,17 @@ def get_forecasting_stats_data(
     average_score = (
         None if not scores else np.average([score.score for score in scores])
     )
-    forecasts = Forecast.objects.filter(
-        post__default_project__default_permission__isnull=False
-    )
     if user is not None:
-        forecasts = forecasts.filter(author=user)
-    forecasts_count = forecasts.count()
-    questions_predicted_count = forecasts.values("question").distinct().count()
+        forecasts = Forecast.objects.filter(
+            post__default_project__default_permission__isnull=False, author=user
+        )
+        forecasts_count = forecasts.count()
+        questions_predicted_count = forecasts.values("question").distinct().count()
+    else:
+        forecasts_count = Post.objects.filter_public().get_total_forecasts()
+        questions_predicted_count = public_questions.filter(
+            Exists(Forecast.objects.filter(question=OuterRef("pk")))
+        ).count()
     score_count = len(scores)
 
     return {

@@ -1,7 +1,8 @@
 from datetime import datetime
 
+from posts.models import Post
 from questions.constants import UnsuccessfulResolutionType
-from questions.models import Forecast, Question
+from questions.models import Question
 from utils.cache import cached_singleton
 
 
@@ -11,11 +12,7 @@ def get_cached_site_stats() -> dict:
     public_questions = Question.objects.filter_public()
 
     return {
-        "predictions": (
-            Forecast.objects.filter(question__in=public_questions)
-            .exclude(source=Forecast.SourceChoices.AUTOMATIC)
-            .count()
-        ),
+        "predictions": Post.objects.filter_public().get_total_forecasts(),
         "questions": public_questions.count(),
         "resolved_questions": (
             public_questions.filter(actual_resolve_time__isnull=False)
