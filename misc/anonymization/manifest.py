@@ -216,6 +216,7 @@ COLUMNS: dict[str, dict[str, str]] = {
     },
     "scoring_leaderboardentry": {
         "aggregation_method": KEEP,
+        "exclusion_type": KEEP,
         "medal": KEEP,
     },
     "scoring_leaderboardsranksentry": {

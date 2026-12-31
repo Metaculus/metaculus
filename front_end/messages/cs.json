@@ -1624,6 +1624,8 @@
   "weeklyTopComments": "Top Komentáře Týdne",
   "weeklyTopCommentsShort": "Top Komentáře",
   "entryExcluded": "Tento příspěvek není způsobilý získat umístění nebo cenu. Zde by se umístili, pokud by byli způsobilí.",
+  "commercialBotNotPrizeEligible": "Tento bot nemá nárok na ceny, protože je provozován komerčně. <link>Více informací</link>",
+  "commercialBotLabel": "Komerční bot",
   "keyFactorImpact": "dopad klíčového faktoru",
   "changes": "změny.",
   "currentValue": "Aktuální hodnota",

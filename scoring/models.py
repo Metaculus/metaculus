@@ -391,6 +391,12 @@ class LeaderboardEntry(TimeStampedModel):
         </br>- (3) Exclude and Show in Advanced: only shows entry in advanced views, excludes from rank and prizes
         </br>- (4) Exclude: excludes entry from showing, rank, and prizes""",
     )
+    exclusion_type = models.CharField(
+        max_length=200,
+        null=True,
+        blank=True,
+        help_text="Type of the MedalExclusionRecord that set exclusion_status, if any.",
+    )
 
     class Medals(models.TextChoices):
         GOLD = "gold"
@@ -508,6 +514,7 @@ class MedalExclusionRecord(models.Model):
         STAFF = "staff"
         PROJECT_OWNER = "project_owner"
         DISQUALIFIED = "disqualified"
+        COMMERCIAL_BOT = "commercial_bot"
         OTHER = "other"
 
     exclusion_type = models.CharField(

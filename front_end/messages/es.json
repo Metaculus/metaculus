@@ -1591,6 +1591,8 @@
   "lastQuestionResolved": "Última Pregunta Resuelta",
   "lastQuestionResolves": "Última Pregunta Se Resuelve",
   "entryExcluded": "Esta entrada no es elegible para obtener rango o premio. Aquí es donde se habrían colocado si fueran elegibles.",
+  "commercialBotNotPrizeEligible": "Este bot no es elegible para premios porque se opera comercialmente. <link>Más información</link>",
+  "commercialBotLabel": "Bot comercial",
   "expandAll": "Expandir todo",
   "collapseAll": "Colapsar todo",
   "recency_weighted": "Ponderación de recencia",
