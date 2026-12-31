@@ -4,14 +4,17 @@ from datetime import timedelta
 from admin_auto_filters.filters import AutocompleteFilterFactory
 from django.contrib import admin, messages
 from django.contrib.admin.models import CHANGE, LogEntry
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
 from django.utils.html import format_html
+from django.views.decorators.http import require_POST
 from sql_util.aggregates import SubqueryAggregate
 
 from authentication.jwt_session import revoke_all_user_tokens
 from authentication.services.common import generate_password_reset_link
+from comments.services.common import privatize_user_comments
 from projects.models import ProjectUserPermission
 from questions.models import Forecast
 from users.models import User, UserCampaignRegistration, UserSpamActivity
@@ -212,7 +215,6 @@ class BotInline(admin.TabularInline):
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    change_form_template = "admin/users/user_change_form.html"
     list_display = [
         "username",
         "id",
@@ -259,12 +261,16 @@ class UserAdmin(admin.ModelAdmin):
     readonly_fields = [
         "view_comments",
         "view_forecasts",
+        "privatize_comments",
         "old_usernames",
         "auth_revoked_at",
         "email_changed_at",
     ]
     autocomplete_fields = ["bot_owner"]
     inlines = [BotInline, ProjectUserPermissionInline]
+
+    class Media:
+        js = ["admin/js/confirm_post.js"]
 
     def get_inlines(self, request, obj):
         if not obj or obj.is_bot:
@@ -437,27 +443,36 @@ class UserAdmin(admin.ModelAdmin):
     generate_password_reset_links.short_description = "Generate password reset link"
 
     def get_urls(self):
-        urls = super().get_urls()
-        custom_urls = [
+        return [
             path(
                 "<int:user_id>/privatize-comments/",
-                self.admin_site.admin_view(self.privatize_comments_view),
+                require_POST(self.admin_site.admin_view(self.privatize_comments_view)),
                 name="privatize-user-comments",
             ),
+            *super().get_urls(),
         ]
-        return custom_urls + urls
 
-    def privatize_comments_view(self, request, user_id):
-        from comments.services.common import privatize_user_comments
+    def privatize_comments_view(self, request, user_id: int):
+        bot = get_object_or_404(User, pk=user_id, is_bot=True)
+        if not self.has_change_permission(request, bot):
+            raise PermissionDenied
 
-        user = get_object_or_404(User, pk=user_id)
-        count = privatize_user_comments(user)
-        self.message_user(
-            request,
-            f"Privatized {count} comment(s) for {user.username}.",
-            level=messages.SUCCESS,
+        count = privatize_user_comments(bot)
+        self.log_change(request, bot, f"Privatized {count} comment(s).")
+        self.message_user(request, f"Privatized {count} comment(s) for {bot.username}.")
+        return redirect("admin:users_user_change", bot.pk)
+
+    def privatize_comments(self, obj):
+        if not obj.is_bot:
+            return "-"
+        return format_html(
+            '<button type="button" class="button" data-post-url="{}" data-confirm="{}" '
+            'style="background:#ba2121;color:#fff;padding:5px 10px;border-radius:4px;">'
+            "Privatize comments</button>",
+            reverse("admin:privatize-user-comments", args=[obj.pk]),
+            f"Privatize all eligible comments for {obj.username}? Comments with "
+            "replies from other users will be skipped. This cannot be undone.",
         )
-        return redirect("admin:users_user_change", user_id)
 
     def get_fields(self, request, obj=None):
         fields = list(super().get_fields(request, obj))
