@@ -27,6 +27,7 @@ class AggregationEntry:
     pmf: np.ndarray | list[float]
     num_forecasters: int
     timestamp: float
+    end_timestamp: float = float("inf")
 
 
 @dataclass(frozen=True)
@@ -144,7 +145,10 @@ def get_geometric_means(
         timesteps.add(forecast.start_time.timestamp())
         if forecast.end_time:
             timesteps.add(forecast.end_time.timestamp())
-    for timestep in sorted(timesteps):
+    sorted_timesteps = sorted(timesteps)
+    for timestep, next_timestep in zip(
+        sorted_timesteps, sorted_timesteps[1:] + [float("inf")]
+    ):
         prediction_values = [
             (
                 [resolution_range.probability(f.get_pmf())]
@@ -156,12 +160,15 @@ def get_geometric_means(
             and (f.end_time is None or f.end_time.timestamp() > timestep)
         ]
         if not prediction_values:
-            continue  # TODO: doesn't account for going from 1 active forecast to 0
+            continue  # nobody is active: a gap between entries
         geometric_mean = gmean(prediction_values, axis=0)
         predictors = len(prediction_values)
         geometric_means.append(
             AggregationEntry(
-                geometric_mean, predictors if predictors > 1 else 0, timestep
+                geometric_mean,
+                predictors if predictors > 1 else 0,
+                timestep,
+                next_timestep,
             )
         )
     return geometric_means
@@ -299,37 +306,24 @@ def evaluate_forecasts_peer_accuracy(
         p = resolution_probability(
             forecast.get_pmf(), resolution_bucket, resolution_range
         )
-        interval_scores: list[float | None] = []
-        for gm in geometric_mean_forecasts:
-            if forecast_start <= gm.timestamp < forecast_end:
-                gmp = geometric_mean_probability(
-                    gm, resolution_bucket, resolution_range
-                )
-                interval_score = (
-                    100
-                    * (gm.num_forecasters / (gm.num_forecasters - 1))
-                    * np.log(p / gmp)
-                )
-                if question_type in QUESTION_CONTINUOUS_TYPES:
-                    interval_score /= 2
-                interval_scores.append(interval_score)
-            else:
-                interval_scores.append(None)
-
         forecast_score: float = 0.0
         forecast_coverage: float = 0.0
-        times = [
-            gm.timestamp
-            for gm in geometric_mean_forecasts
-            if gm.timestamp < actual_close_time
-        ] + [actual_close_time]
-        for i in range(len(times) - 1):
-            interval_score = interval_scores[i]
-            if interval_score is None:
+        for gm in geometric_mean_forecasts:
+            # A forecast that isn't in base_forecasts (e.g. a bot's) can start or
+            # end partway through an interval, or stand while no base forecast does
+            duration = min(gm.end_timestamp, forecast_end) - max(
+                gm.timestamp, forecast_start
+            )
+            if duration <= 0:
                 continue
-            interval_duration = times[i + 1] - times[i]
-            forecast_score += interval_score * interval_duration / total_duration
-            forecast_coverage += interval_duration / total_duration
+            gmp = geometric_mean_probability(gm, resolution_bucket, resolution_range)
+            interval_score = (
+                100 * (gm.num_forecasters / (gm.num_forecasters - 1)) * np.log(p / gmp)
+            )
+            if question_type in QUESTION_CONTINUOUS_TYPES:
+                interval_score /= 2
+            forecast_score += interval_score * duration / total_duration
+            forecast_coverage += duration / total_duration
         forecast_scores.append(ForecastScore(forecast_score, forecast_coverage))
 
     return forecast_scores
