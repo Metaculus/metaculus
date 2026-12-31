@@ -38,6 +38,17 @@ class TestAdminCSPMiddleware:
 
         assert response.has_header("Content-Security-Policy") is expected
 
+    def test_reports_to_backend_sentry(self, settings):
+        settings.SENTRY_DNS = None
+        assert "report-uri" not in AdminCSPMiddleware.build_policy("testserver")
+
+        settings.SENTRY_DNS = "https://key@o1.ingest.sentry.io/42"
+        settings.METACULUS_ENV = "prod"
+        assert AdminCSPMiddleware.build_policy("testserver").endswith(
+            "; report-uri https://o1.ingest.sentry.io/api/42/security/"
+            "?sentry_key=key&sentry_environment=prod"
+        )
+
     def test_policy_blocks_inline_scripts(self, client):
         policy = client.get("/admin/")["Content-Security-Policy"]
         directives = dict(item.split(" ", 1) for item in policy.split("; "))

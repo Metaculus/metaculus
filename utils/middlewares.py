@@ -1,5 +1,6 @@
 import logging
 from contextvars import ContextVar
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.http import JsonResponse, HttpResponse, Http404
@@ -7,6 +8,7 @@ from django.utils.deprecation import MiddlewareMixin
 from django.utils.translation import activate
 from rest_framework.request import Request as DRFRequest
 from rest_framework.settings import api_settings
+from sentry_sdk.utils import Dsn
 
 logger = logging.getLogger(__name__)
 
@@ -146,22 +148,36 @@ class AdminCSPMiddleware:
 
         return response
 
+    @classmethod
+    def build_policy(cls, host: str) -> str:
+        directives = [
+            "default-src 'self'",
+            # Not 'self': the frontend serves user content from the same origin
+            f"script-src {host}/static/ {host}/admin/jsi18n/",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data:",
+            "frame-src 'none'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+        if settings.SENTRY_DNS:
+            directives.append(f"report-uri {cls.get_report_uri()}")
+
+        return "; ".join(directives)
+
     @staticmethod
-    def build_policy(host: str) -> str:
-        return "; ".join(
-            [
-                "default-src 'self'",
-                # Not 'self': the frontend serves user content from the same origin
-                f"script-src {host}/static/ {host}/admin/jsi18n/",
-                "style-src 'self' 'unsafe-inline'",
-                "img-src 'self' data:",
-                "frame-src 'none'",
-                "object-src 'none'",
-                "base-uri 'none'",
-                "form-action 'self'",
-                "frame-ancestors 'none'",
-                "report-uri /csp-report/",
-            ]
+    def get_report_uri() -> str:
+        """https://docs.sentry.io/platforms/python/security-policy-reporting/"""
+        dsn = Dsn(settings.SENTRY_DNS)
+        params = {"sentry_key": dsn.public_key}
+        if settings.METACULUS_ENV:
+            params["sentry_environment"] = settings.METACULUS_ENV
+
+        return (
+            f"{dsn.scheme}://{dsn.netloc}{dsn.path}api/{dsn.project_id}/security/"
+            f"?{urlencode(params)}"
         )
 
 
