@@ -20,10 +20,12 @@ import {
 import serverMiscApi from "@/services/api/misc/misc.server";
 import ServerProfileApi from "@/services/api/profile/profile.server";
 import ServerProjectsApi from "@/services/api/projects/projects.server";
+import { getConsumerSidebarVariantForRequest } from "@/services/consumer_sidebar_variant.server";
 import { SearchParams } from "@/types/navigation";
 import { TilePlacement } from "@/types/projects";
 import { QuestionOrder } from "@/types/question";
 import { InterfaceType } from "@/types/users";
+import cn from "@/utils/core/cn";
 
 import FeedFilters from "./components/feed_filters";
 import StickyFilterBar from "./components/sticky_filter_bar";
@@ -72,10 +74,13 @@ export default async function Questions(props: {
     searchParams,
     feedFilterOptions
   );
-  const [sidebarItems, categories] = await Promise.all([
+  const [sidebarItems, categories, sidebarVariant] = await Promise.all([
     serverMiscApi.getSidebarItems(),
     ServerProjectsApi.getCategories(),
+    getConsumerSidebarVariantForRequest(user),
   ]);
+  // The rail arm's narrow sidebar leaves room for a wider feed
+  const isWideFeed = sidebarVariant === "rail";
 
   return (
     <>
@@ -86,6 +91,7 @@ export default async function Questions(props: {
             <FeedSidebar
               items={sidebarItems}
               categories={categories}
+              variant={sidebarVariant}
               mobileActions={
                 isPostsFeed ? (
                   <FeedFilters withProjectFilters variant="mobileActions" />
@@ -125,10 +131,15 @@ export default async function Questions(props: {
               </div>
             ) : (
               <div className="min-w-0 grow">
-                <StickyFilterBar desktopOnly>
+                <StickyFilterBar desktopOnly wide={isWideFeed}>
                   <FeedFilters withProjectFilters />
                 </StickyFilterBar>
-                <div className="isolate mx-auto min-h-[calc(100vh-300px)] w-full max-w-5xl overflow-x-hidden px-2 pb-2 pt-0 no-scrollbar sm:px-4 sm:pb-4 sm:pt-0">
+                <div
+                  className={cn(
+                    "isolate mx-auto min-h-[calc(100vh-300px)] w-full overflow-x-hidden px-2 pb-2 pt-0 no-scrollbar sm:px-4 sm:pb-4 sm:pt-0",
+                    isWideFeed ? "max-w-[85rem]" : "max-w-5xl"
+                  )}
+                >
                   <Suspense
                     key={JSON.stringify(searchParams)}
                     fallback={
@@ -141,6 +152,7 @@ export default async function Questions(props: {
                       clientFilterOptions={feedFilterOptions}
                       isFeedQueryProvided
                       tilePlacement={TilePlacement.QUESTIONS_FEED}
+                      wideGrid={isWideFeed}
                       prefetchTiles={Object.keys(searchParams).every(
                         (key) => key === POST_PAGE_FILTER
                       )}

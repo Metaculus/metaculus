@@ -450,6 +450,7 @@
   "notebooks": "筆記本",
   "otherWithCount": "{count, plural, =1 {# 別的} other {# 其他} }",
   "feedHome": "信息流首頁",
+  "metaculusProjects": "Metaculus 專案",
   "topics": "話題",
   "categories": "類別",
   "Categories": "類別",

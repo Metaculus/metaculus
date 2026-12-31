@@ -29,9 +29,33 @@ export const EXPERIMENT_VARIANTS = AUTOTRANSLATION_VARIANTS;
 export type ExperimentVariant = AutotranslationVariant;
 export type ExperimentAssignment = AutotranslationAssignment;
 
+// Consumer feed sidebar experiment: control keeps today's sidebar, "rail"
+// is a narrow icon rail, "grid" is a nine-tile grid over a category list.
+// Anonymous visitors are enrolled by the middleware like the experiments
+// above; logged-in Consumer View users are evaluated by user id on the feed.
+export const CONSUMER_SIDEBAR_FLAG_KEY = "consumer_sidebar_experiment";
+export const CONSUMER_SIDEBAR_COOKIE_NAME = "metaculus_consumer_sidebar_ab";
+export const CONSUMER_SIDEBAR_HEADER = "x-consumer-sidebar-variant";
+export const CONSUMER_SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 182; // 26 weeks
+
+export const CONSUMER_SIDEBAR_VARIANTS = ["control", "rail", "grid"] as const;
+export type ConsumerSidebarVariant = (typeof CONSUMER_SIDEBAR_VARIANTS)[number];
+export type ConsumerSidebarAssignment = {
+  distinctId: string;
+  variant: ConsumerSidebarVariant;
+};
+
 export function parseAssignment(
   raw: string | undefined
-): AutotranslationAssignment | null {
+): AutotranslationAssignment | null;
+export function parseAssignment<V extends string>(
+  raw: string | undefined,
+  variants: readonly V[]
+): { distinctId: string; variant: V } | null;
+export function parseAssignment(
+  raw: string | undefined,
+  variants: readonly string[] = AUTOTRANSLATION_VARIANTS
+): { distinctId: string; variant: string } | null {
   if (!raw) return null;
 
   const separatorIndex = raw.lastIndexOf(":");
@@ -39,8 +63,8 @@ export function parseAssignment(
 
   try {
     const distinctId = decodeURIComponent(raw.slice(0, separatorIndex));
-    const variant = raw.slice(separatorIndex + 1) as AutotranslationVariant;
-    if (!distinctId || !AUTOTRANSLATION_VARIANTS.includes(variant)) {
+    const variant = raw.slice(separatorIndex + 1);
+    if (!distinctId || !variants.includes(variant)) {
       return null;
     }
     return { distinctId, variant };
@@ -49,8 +73,9 @@ export function parseAssignment(
   }
 }
 
-export function serializeAssignment(
-  assignment: AutotranslationAssignment
-): string {
+export function serializeAssignment(assignment: {
+  distinctId: string;
+  variant: string;
+}): string {
   return `${encodeURIComponent(assignment.distinctId)}:${assignment.variant}`;
 }

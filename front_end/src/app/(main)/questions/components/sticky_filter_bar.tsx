@@ -13,7 +13,8 @@ const glassClasses = cn(
 const StickyFilterBar: React.FC<{
   children: React.ReactNode;
   desktopOnly?: boolean;
-}> = ({ children, desktopOnly }) => {
+  wide?: boolean;
+}> = ({ children, desktopOnly, wide }) => {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const stickyRef = useRef<HTMLDivElement | null>(null);
   const obsRef = useRef<IntersectionObserver | null>(null);
@@ -84,7 +85,12 @@ const StickyFilterBar: React.FC<{
           desktopOnly && "max-sm:hidden"
         )}
       >
-        <div className="mx-auto max-w-5xl px-2 pb-2 pt-0 [--posts-filter-rail-bleed-left:0.5rem] sm:p-4 sm:[--posts-filter-rail-bleed-left:1rem]">
+        <div
+          className={cn(
+            "mx-auto px-2 pb-2 pt-0 [--posts-filter-rail-bleed-left:0.5rem] sm:p-4 sm:[--posts-filter-rail-bleed-left:1rem]",
+            wide ? "max-w-[85rem]" : "max-w-5xl"
+          )}
+        >
           {children}
         </div>
       </div>
