@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       has_migrations: ${{ steps.check.outputs.has_migrations }}
+      last_deployed: ${{ steps.check.outputs.last_deployed }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +63,8 @@ jobs:
     environment: prod_env
     outputs:
       released_at: ${{ steps.release.outputs.finished_at }}
+      release_version: ${{ steps.release.outputs.release_version }}
+      dynos: ${{ steps.release.outputs.dynos }}
     env:
       HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
       HEROKU_APP: metaculus-web
@@ -185,3 +188,32 @@ jobs:
           fi
 
           echo "✅ Cloudflare pages purged successfully"
+
+  # Slack messages. No other job may depend on these, so that Slack can't delay
+  # or block a deploy.
+  slack-building:
+    needs: check-migrations
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/deploy_slack_message.yml
+    with:
+      stage: building
+      needs: ${{ toJSON(needs) }}
+    secrets: inherit
+
+  slack-releasing:
+    needs: [slack-building, check-migrations, build]
+    uses: ./.github/workflows/deploy_slack_message.yml
+    with:
+      stage: releasing
+      needs: ${{ toJSON(needs) }}
+    secrets: inherit
+
+  slack-finished:
+    # Waits for slack-releasing too, so a slow edit can't overwrite the result
+    needs: [slack-building, slack-releasing, check-migrations, build, deploy]
+    if: ${{ always() }}
+    uses: ./.github/workflows/deploy_slack_message.yml
+    with:
+      stage: finished
+      needs: ${{ toJSON(needs) }}
+    secrets: inherit

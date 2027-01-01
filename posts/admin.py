@@ -1,12 +1,13 @@
 from admin_auto_filters.filters import AutocompleteFilterFactory
 from django import forms
 from django.contrib import admin, messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse, path
 from django.utils.html import format_html, format_html_join
+from django.views.decorators.http import require_POST
 
 from posts.models import Post, Notebook
 from posts.services.common import soft_delete_post, trigger_update_post_translations
@@ -80,6 +81,9 @@ class PostAdmin(CustomTranslationAdmin):
         "mark_as_deleted",
     ]
 
+    class Media:
+        js = ["admin/js/confirm_post.js"]
+
     def hotness_explanation(self, obj):
         explanation = explain_post_hotness(obj)
 
@@ -125,8 +129,10 @@ class PostAdmin(CustomTranslationAdmin):
             "admin:posts_post_update_pseudo_materialized_fields", args=[obj.pk]
         )
         return format_html(
-            '<a class="button" href="{}">{}</a>',
+            '<button type="button" class="button" data-post-url="{}" data-confirm="{}">'
+            "{}</button>",
             url,
+            "Update cached fields of this post?",
             (
                 "Update Cached Fields (e.g. open time, scheduled close time, "
                 "forecasters_count, etc.)"
@@ -210,8 +216,10 @@ class PostAdmin(CustomTranslationAdmin):
         custom_urls = [
             path(
                 "<int:post_id>/update-pseudo-materialized-fields/",
-                self.admin_site.admin_view(
-                    self.process_update_pseudo_materialized_fields_request
+                require_POST(
+                    self.admin_site.admin_view(
+                        self.process_update_pseudo_materialized_fields_request
+                    )
                 ),
                 name="posts_post_update_pseudo_materialized_fields",
             ),
@@ -225,6 +233,8 @@ class PostAdmin(CustomTranslationAdmin):
         if not post:
             messages.error(request, "Post not found.")
             return redirect("admin:posts_post_changelist")
+        if not self.has_change_permission(request, post):
+            raise PermissionDenied
         post.update_pseudo_materialized_fields()
         post.update_cached_fields()
         messages.success(request, "Updated Cached Fields")

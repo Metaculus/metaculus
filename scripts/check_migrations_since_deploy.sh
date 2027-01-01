@@ -22,7 +22,8 @@
 #
 # Output:
 #   Prints "true" if migrations detected, "false" otherwise.
-#   Also sets GITHUB_OUTPUT if running in GitHub Actions.
+#   Also sets GITHUB_OUTPUT if running in GitHub Actions: has_migrations, and
+#   last_deployed (the last deployed commit) if it could be compared.
 #
 # Exit codes:
 #   0 - Check completed (result in stdout)
@@ -103,6 +104,10 @@ git fetch --shallow-since="$FETCH_SINCE_DATE" origin "$REF_NAME" 2>/dev/null || 
 
 # Get all changed files (fails with safe_default if history is unavailable)
 ALL_CHANGES=$(git diff "$LAST_DEPLOYED" "$CURRENT_SHA" --name-only 2>/dev/null) || safe_default "Failed to diff commits"
+
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "last_deployed=$LAST_DEPLOYED" >> "$GITHUB_OUTPUT"
+fi
 
 # Filter for migration files
 MIGRATION_CHANGES=$(echo "$ALL_CHANGES" | grep -E '/migrations/.*\.py$' || true)

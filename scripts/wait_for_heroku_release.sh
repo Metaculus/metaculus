@@ -16,6 +16,10 @@
 # Environment:
 #   HEROKU_API_KEY - Heroku API key (required, used by heroku CLI)
 #
+# Output (GITHUB_OUTPUT, if running in GitHub Actions):
+#   release_version - Set once the new release is current (e.g. "v123")
+#   dynos           - "ready", "crashed" or "timeout"
+#
 # Exit codes:
 #   0 - Release succeeded (dynos may still be starting if dyno startup times out)
 #   1 - Release failed, release completion timed out, or dyno crash detected
@@ -33,6 +37,12 @@ if [ -z "$APP_NAME" ]; then
   echo "Usage: $0 <app_name> [max_attempts]"
   exit 1
 fi
+
+set_output() {
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    echo "$1=$2" >> "$GITHUB_OUTPUT"
+  fi
+}
 
 # Release Completion: Wait for Heroku release to complete
 echo "Release Completion: Waiting for Heroku release to complete on ${APP_NAME}..."
@@ -52,6 +62,7 @@ for ((i = 1; i <= MAX_ATTEMPTS; i++)); do
 
   if [ "$status" == "succeeded" ] && [ "$current" == "true" ]; then
     echo "::notice::✅ Release v${target_release} completed successfully and is now current."
+    set_output release_version "v${target_release}"
     break
   fi
 
@@ -86,6 +97,7 @@ for ((i = 1; i <= MAX_ATTEMPTS; i++)); do
   if [ "$crashed_count" -gt 0 ]; then
     crashed_names=$(echo "$crashed_dynos" | jq -r '.[] | "\(.type).\(.name // .number)"' | tr '\n' ',' | sed 's/,$//')
     echo "::error::❌ Dyno crash detected! $crashed_count dyno(s) crashed: $crashed_names"
+    set_output dynos crashed
     
     # Add error summary if available
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -121,6 +133,7 @@ for ((i = 1; i <= MAX_ATTEMPTS; i++)); do
   # Success: all dynos up AND all web dynos on target release (preboot complete)
   if [ "$all_up" == "true" ] && [ "$old_web_count" -eq 0 ]; then
     echo "::notice::✅ All $up_count dynos are up! Web dynos on release v${target_release}. Traffic is now routed to new dynos."
+    set_output dynos ready
     
     # Add success summary if available
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -152,6 +165,7 @@ done
 # GitHub Actions annotations for visibility
 WARNING_MSG="⚠️ Timed out waiting for dynos to start after $MAX_ATTEMPTS attempts. Heroku release completed successfully, but dynos may still be initializing. The deployment will continue, but please verify dyno status manually."
 echo "::warning::${WARNING_MSG}"
+set_output dynos timeout
 
 # Also add to GitHub Actions summary if available
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

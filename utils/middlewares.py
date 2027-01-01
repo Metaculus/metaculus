@@ -1,5 +1,6 @@
 import logging
 from contextvars import ContextVar
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.http import JsonResponse, HttpResponse, Http404
@@ -7,6 +8,7 @@ from django.utils.deprecation import MiddlewareMixin
 from django.utils.translation import activate
 from rest_framework.request import Request as DRFRequest
 from rest_framework.settings import api_settings
+from sentry_sdk.utils import Dsn
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +132,53 @@ def middleware_alpha_access_check(get_response):
         return response
 
     return middleware
+
+
+class AdminCSPMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+
+        # Django's debug error page relies on inline scripts
+        is_debug_error = settings.DEBUG and response.status_code >= 500
+        if request.path.startswith("/admin/") and not is_debug_error:
+            response["Content-Security-Policy"] = self.build_policy(request.get_host())
+
+        return response
+
+    @classmethod
+    def build_policy(cls, host: str) -> str:
+        directives = [
+            "default-src 'self'",
+            # Not 'self': the frontend serves user content from the same origin
+            f"script-src {host}/static/ {host}/admin/jsi18n/",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data:",
+            "frame-src 'none'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+        if settings.SENTRY_DNS:
+            directives.append(f"report-uri {cls.get_report_uri()}")
+
+        return "; ".join(directives)
+
+    @staticmethod
+    def get_report_uri() -> str:
+        """https://docs.sentry.io/platforms/python/security-policy-reporting/"""
+        dsn = Dsn(settings.SENTRY_DNS)
+        params = {"sentry_key": dsn.public_key}
+        if settings.METACULUS_ENV:
+            params["sentry_environment"] = settings.METACULUS_ENV
+
+        return (
+            f"{dsn.scheme}://{dsn.netloc}{dsn.path}api/{dsn.project_id}/security/"
+            f"?{urlencode(params)}"
+        )
 
 
 class HealthCheckMiddleware(MiddlewareMixin):
