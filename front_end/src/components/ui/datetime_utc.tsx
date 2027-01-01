@@ -1,5 +1,5 @@
 "use client";
-import { format, formatISO, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
 import { isNil } from "lodash";
 import { useTranslations } from "next-intl";
@@ -69,11 +69,12 @@ const DatetimeUtc = forwardRef<HTMLInputElement, DatetimeUtcProps>(
             return;
           }
 
+          // formatISO would emit a fractional-minute offset for historical
+          // local-mean-time zones (e.g. year "0002" mid-typing), which
+          // new Date() can't parse, so serialize as UTC instead
           const utcDateString = utc
             ? fromZonedTime(localDateString, "UTC").toISOString()
-            : formatISO(new Date(localDateString), {
-                representation: "complete",
-              });
+            : new Date(localDateString).toISOString();
 
           onChange(utcDateString);
         }

@@ -1,6 +1,6 @@
 "use client";
 
-import { addDays, isAfter, isBefore, isEqual } from "date-fns";
+import { addDays, isAfter, isBefore, isEqual, isValid } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { useLocale, useTranslations } from "next-intl";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
@@ -365,12 +365,15 @@ const PostApprovalModal: FC<{
                       new Date(default_project.forecasting_end_date)
                     )
                   : "",
-              question_close_date: approvalData.scheduled_close_time
-                ? formatDate(
-                    locale,
-                    new Date(approvalData.scheduled_close_time)
-                  )
-                : "",
+              // evaluated on every render, so never format an invalid date
+              question_close_date:
+                approvalData.scheduled_close_time &&
+                isValid(new Date(approvalData.scheduled_close_time))
+                  ? formatDate(
+                      locale,
+                      new Date(approvalData.scheduled_close_time)
+                    )
+                  : "",
               b: (child) => <b>{child}</b>,
             })}
           </p>
