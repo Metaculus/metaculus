@@ -1420,6 +1420,32 @@ def get_aggregations_at_time(
 ) -> dict[AggregationMethod, AggregateForecast]:
     """set include_stats to True if you want to include num_forecasters, q1s, medians,
     and q3s"""
+    return get_aggregations_at_times(
+        question,
+        [time],
+        aggregation_methods,
+        only_include_user_ids=only_include_user_ids,
+        include_stats=include_stats,
+        histogram=histogram,
+        include_bots=include_bots,
+        only_bots=only_bots,
+        joined_before=joined_before,
+    )[time]
+
+
+def get_aggregations_at_times(
+    question: Question,
+    times: list[datetime],
+    aggregation_methods: list[AggregationMethod],
+    only_include_user_ids: list[int] | set[int] | None = None,
+    include_stats: bool = False,
+    histogram: bool = False,
+    # None: the question's setting, overridden by Aggregation.always_include_bots
+    include_bots: bool | None = False,
+    only_bots: bool = False,
+    joined_before: datetime | None = None,
+) -> dict[datetime, dict[AggregationMethod, AggregateForecast]]:
+    """get_aggregations_at_time for each of times, loading the forecasts once"""
     if include_bots is None:
         # The question's setting, which methods that always include bots override
         with_bots, others = _split_always_including_bots(aggregation_methods)
@@ -1431,17 +1457,19 @@ def get_aggregations_at_time(
                 only_bots=only_bots,
                 joined_before=joined_before,
             )
-            aggregations = get_aggregations_at_time(
-                question, time, with_bots, include_bots=True, **kwargs
+            aggregations = get_aggregations_at_times(
+                question, times, with_bots, include_bots=True, **kwargs
             )
-            aggregations |= get_aggregations_at_time(
-                question, time, others, include_bots=False, **kwargs
-            )
+            for time, other_aggregations in get_aggregations_at_times(
+                question, times, others, include_bots=False, **kwargs
+            ).items():
+                aggregations[time] |= other_aggregations
             return aggregations
         include_bots = question.include_bots_in_aggregates or bool(with_bots)
 
     forecasts = (
-        question.user_forecasts.filter_active_at(time)
+        question.user_forecasts.filter(start_time__lte=max(times))
+        .filter(Q(end_time__gt=min(times)) | Q(end_time__isnull=True))
         .order_by("start_time")
         .only(*AGGREGATION_FORECAST_FIELDS)
     )
@@ -1456,6 +1484,35 @@ def get_aggregations_at_time(
         forecasts = forecasts.exclude_blacklisted_users()
         if not include_bots:
             forecasts = forecasts.exclude(author__is_bot=True)
+    forecasts = list(forecasts)
+    return {
+        time: _aggregations_of_active_forecasts(
+            question,
+            time,
+            [
+                forecast
+                for forecast in forecasts
+                if forecast.start_time <= time
+                and (forecast.end_time is None or forecast.end_time > time)
+            ],
+            aggregation_methods,
+            include_stats=include_stats,
+            histogram=histogram,
+            joined_before=joined_before,
+        )
+        for time in times
+    }
+
+
+def _aggregations_of_active_forecasts(
+    question: Question,
+    time: datetime,
+    forecasts: list[Forecast],
+    aggregation_methods: list[AggregationMethod],
+    include_stats: bool,
+    histogram: bool,
+    joined_before: datetime | None,
+) -> dict[AggregationMethod, AggregateForecast]:
     if len(forecasts) == 0:
         return dict()
     forecast_set = ForecastSet(
