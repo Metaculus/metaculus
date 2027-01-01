@@ -22,7 +22,12 @@ from questions.models import Question, UserForecastNotification
 from users.models import User
 from utils.dtypes import dataclass_from_dict
 from utils.email import send_notification_email_with_template
-from utils.formatters import abbreviated_number, format_value_unit
+from utils.formatters import (
+    abbreviated_number,
+    format_value_unit,
+    percent_text,
+    compact_percent_text,
+)
 from utils.frontend import build_post_comment_url, build_post_url, build_news_url
 
 logger = logging.getLogger(__name__)
@@ -151,7 +156,10 @@ class CPChangeData:
             return "-"
 
         if self.question.type in ("multiple_choice", "binary"):
-            return f"{round(value * 100, 2)}%"
+            # A change in probability is in percentage points, never "%".
+            if change:
+                return f"{percent_text(value)} pp"
+            return f"{percent_text(value)}%"
 
         if self.question.type == Question.QuestionType.DATE:
             if change:
@@ -337,10 +345,9 @@ class NotificationTypeSimilarPostsMixin:
                         # Get the last forecast (list is sorted by start_time)
                         latest_forecast = forecasts[-1]
                         if latest_forecast.forecast_values:
-                            probability = round(
-                                latest_forecast.forecast_values[1] * 100
+                            post_data["probability"] = compact_percent_text(
+                                latest_forecast.forecast_values[1]
                             )
-                            post_data["probability"] = probability
 
                 similar_posts.append(post_data)
 
